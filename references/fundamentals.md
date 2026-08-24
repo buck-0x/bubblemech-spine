@@ -65,7 +65,7 @@ A single framework-agnostic `linear-tracking` SKILL.md that auto-triggers on the
 | Framework term | Fundamentals term |
 |---|---|
 | superpowers: feature / plan task | container work item / unit of work |
-| mattpocock-skills: parent issue / ticket (tracer bullet) | container work item / unit of work |
+| mattpocock-skills: source parent ticket / ticket (tracer bullet) | container work item / unit of work |
 | mattpocock-skills: blocking edge | `blocks` relation |
 | mattpocock-skills: triage role label | Linear label of the same name |
 

@@ -14,7 +14,7 @@ Configure this repo so mattpocock-skills track work in Linear. Run only when you
 
 ### 1. Verify Linear access
 
-Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` in this skill's plugin, one directory up from this skill under `references/`). If neither works, stop and tell your human partner what is missing; do not write any files.
+Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). If neither works, stop and tell your human partner what is missing; do not write any files.
 
 ### 2. Confirm team and project
 
