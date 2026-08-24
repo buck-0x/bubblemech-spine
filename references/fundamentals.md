@@ -1,0 +1,72 @@
+# Linear Tracking Fundamentals
+
+Framework-agnostic invariants for agent skill frameworks that track work in Linear. Extracted from the superpowers `linear-workflow` skill; every framework binding (a template or skill that adapts a specific framework) must honor all eight invariants below.
+
+## Source-of-truth principle
+
+Linear is the source of truth for what work exists and where it stands. The repo holds code; Linear holds work items, their status, and long-form work documents. Link between them; never duplicate content. A work item links to the PR and to any spec document; the PR description remains the authoritative changelog.
+
+## Config-as-flag
+
+A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). Its presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
+
+- superpowers: `.superpowers/linear.yml`
+- mattpocock-skills: `docs/agents/issue-tracker.md`
+
+Read the config at session start. If it is missing, the integration does not apply.
+
+## Entity mapping
+
+| Concept | Linear entity |
+|---|---|
+| Container work item (feature, epic, parent ticket) | Parent issue |
+| Unit of work (task, ticket, tracer-bullet slice) | Sub-issue of the parent, or standalone issue if there is no container |
+| Ordering / dependency edge | `blocks` relation; no relation means parallelizable |
+| Long-form document (spec, plan header) | Linear Document in the project, linked from issues, never pasted into them |
+| Session or completion report | Comment on the issue |
+
+## Core metadata
+
+- Every agent-created issue gets an `agent` label.
+- Agents self-assign to the authenticated Linear user unless config says otherwise.
+- **Needs Human**: a custom workflow state (Started category). Flip an issue to it whenever the agent stops for input: blocker, failed verification, review gate, unclear instruction. Always pair the flip with a comment stating the exact question. This state is how stalled work stays visible.
+- Trust Linear, not memory: humans move issues too. Re-read an issue's status before acting on it; never cache status across a session boundary.
+
+## No-duplication comments
+
+One comment per work item at completion: what was done, a verification output summary, and commit SHAs. Mid-task chatter stays out of Linear. Checklist progress belongs in the issue description (tick items as steps complete), not in comments.
+
+## Access ladder
+
+Try in order; never silently drop tracking:
+
+1. Linear MCP tools available in the session (tool names contain `Linear` or `linear`): use them.
+2. No MCP but `LINEAR_API_KEY` is set: use the GraphQL API via curl. Exact queries and mutations live in the binding's GraphQL reference; read it before the first call.
+3. Neither, or Linear unreachable mid-task: tell your human partner, fall back to the framework's file-based tracking for the artifacts, and leave a `SYNC-TODO:` line in your final report so the artifacts get uploaded when access returns.
+
+Work is never blocked on Linear availability.
+
+## GitHub integration rule
+
+When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for the container. In Review and Done happen automatically via PR events; never set them manually. Without the integration, agents set states themselves at each transition.
+
+## Escalation criteria
+
+A template binding (conventions carried in a config file the framework's skills read) is the default. Escalate to a neutral-core skill binding when any of these appear:
+
+- Status transitions, Needs Human flips, or completion comments are being skipped during implementation sessions because the config file was not in context.
+- Skills outside the framework's tracker-aware set are doing Linear work with no conventions applied.
+- The human finds themselves repeating Linear instructions across sessions.
+
+### Shape of the neutral-core skill (specified, not built)
+
+A single framework-agnostic `linear-tracking` SKILL.md that auto-triggers on the presence of the repo's Linear config file. It carries the eight invariants in this document as agent instructions, plus one binding table per framework mapping that framework's vocabulary onto the entity mapping:
+
+| Framework term | Fundamentals term |
+|---|---|
+| superpowers: feature / plan task | container work item / unit of work |
+| mattpocock-skills: parent issue / ticket (tracer bullet) | container work item / unit of work |
+| mattpocock-skills: blocking edge | `blocks` relation |
+| mattpocock-skills: triage role label | Linear label of the same name |
+
+Implementing it later should be mechanical: copy the invariants, add the binding table, write the trigger description.
