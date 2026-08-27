@@ -1,0 +1,79 @@
+---
+name: migrate-linear-tracking
+description: Migrate a repo's existing tracked work into Linear under linear-tracking conventions. Handles three sources, alone or together: a hand-rolled Linear docs/agents/issue-tracker.md (retrofit, wayfinder preserved), superpowers spec/plan files, and mattpocock .scratch ticket files. Inventories first and writes nothing until your human partner approves the manifest. Run when your human partner asks to migrate existing tracking into Linear.
+disable-model-invocation: true
+---
+
+# Migrate Linear Tracking
+
+Bring this repo's existing tracked work into Linear under the linear-tracking conventions. Five stages, in order, with a hard read-only boundary before stage 3: no writes to Linear or the repo before the manifest is approved.
+
+**Announce at start:** "Using the migrate-linear-tracking skill to migrate this repo's tracked work into Linear."
+
+## 1. Detect
+
+Verify Linear access first via the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). If neither works, stop and tell your human partner; write nothing.
+
+Probe the repo for all three sources. Read each detected lane's reference (plugin root, two directories up) before inventorying it; multiple detected lanes proceed together under one manifest.
+
+| Lane | Signals | Reference |
+|---|---|---|
+| Retrofit | `docs/agents/issue-tracker.md` naming Linear as the tracker | `references/migrate-retrofit.md` |
+| superpowers | `docs/superpowers/specs/` or `docs/superpowers/plans/` (or older `docs/specs/`, `docs/plans/`); `.superpowers/` without `linear.yml` | `references/migrate-superpowers.md` |
+| Scratch | ticket files under `.scratch/*/issues/` | `references/migrate-scratch.md` |
+
+If `docs/agents/issue-tracker.md` exists but names GitHub, GitLab, or local files, importing into Linear is a tracker switch: record it as a flagged item for the confirm gate ("this repo currently tracks in <tracker>; migrating re-points it to Linear").
+
+If nothing is detected, say so and suggest `/setup-linear-tracking` instead; there is nothing to migrate.
+
+## 2. Inventory (read-only, both sides)
+
+Build one migration manifest per the lane references. It must include:
+
+- Retrofit: config validation results (stale entries flagged), the repo-reachable candidate issue set with one exact proposed change per open issue, the closed-issue count with opt-in, and proposed near-miss mappings for existing states and labels.
+- Imports: each feature or plan found, its open and completed item counts, the proposed Linear structure (parents, sub-issues, `blocks` edges, Documents), and cycle-check results.
+- Dedup: candidates matched against the team's existing issues by title and by provenance line are listed as "annotate source, link, do not create".
+- Already-migrated items (either marker present) listed as "skipped".
+
+Group large manifests by feature or plan with counts; offer drill-down before asking for approval.
+
+## 3. Confirm
+
+Present the manifest and let your human partner choose:
+
+- Per feature or plan: import scope (open only; open plus completed; everything).
+- Per issue: each retrofit backfill change.
+- Flagged items, always called out individually and never auto-approved: replacing an explicit MCP-only or "do not fall back" rule with the access ladder (it may encode a deliberate no-API-keys policy), and any tracker switch.
+
+Nothing is written before this gate passes. Record exactly what was approved; the execute stage applies that and nothing more.
+
+## 4. Execute
+
+1. **Provision** the team following `skills/setup-linear-tracking/SKILL.md` steps 1 through 4 (sibling skill, one directory up), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next.
+2. **Write the go-forward config.** Repos with mattpocock-skills (and every retrofit) get the merged `docs/agents/issue-tracker.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` copied from the plugin's `references/graphql.md` if missing. superpowers-only repos get `.superpowers/linear.yml` per the superpowers reference. A repo using both frameworks gets both files.
+3. **Import** approved items per lane rules: issues created in dependency order (blockers first) with native `blocks` relations, the `agent` label plus the mapped triage label, and self-assignment (assignment failure is non-fatal; note it in the report). Specs become Linear Documents; opted-in completed items are created directly in Done.
+4. **Backfill** retrofit changes per the retrofit reference's Backfill rules: re-read each issue immediately before writing; apply only what was approved; additive only.
+5. **Annotate each source item immediately** after its issue or Document is created, using `> Migrated: <IDENTIFIER>`; never batch annotations.
+6. **Commit** the repo changes (config files, annotations) as their own commit; if the working tree is dirty, warn your human partner first and keep migration changes out of their uncommitted work:
+
+```bash
+git add docs/agents/ .superpowers/ docs/superpowers/ .scratch/ 2>/dev/null; git add -u
+git commit -m "chore: migrate existing tracking into Linear"
+```
+
+## 5. Report
+
+Summarize what landed, with Linear links per created or changed item. Anything that could not land gets a `SYNC-TODO:` line so it is uploaded when access returns; Linear becoming unreachable mid-execute means stop, report what landed, and rely on the markers to make the re-run resume cleanly. Note non-fatal issues (assignment failures, provisioning steps that needed admin permissions) plainly.
+
+## Common Mistakes
+
+| Mistake | Instead |
+|---|---|
+| Writing to Linear or the repo before the confirm gate | Inventory and confirm first; the boundary is hard |
+| Sweeping the whole team for retrofit candidates | Repo-reachable candidates only |
+| Rewriting or renaming wayfinder labels | Additive only; wayfinder vocabulary is live |
+| Batching source annotations at the end of the run | Annotate immediately after each creation |
+| Trusting the old adapter's config values | Validate against live Linear at inventory |
+| Creating labels or states the team nearly has | Propose mappings; record accepted ones as overrides |
+| Auto-merging away an explicit MCP-only rule | Flag it at the confirm gate; it may be policy |
+| Guessing edge direction from "Blocked by" lists | The blocker blocks the blocked issue; cycle-check first |
