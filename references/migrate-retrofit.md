@@ -7,6 +7,7 @@ Read when `/migrate-linear-tracking` detects a `docs/agents/issue-tracker.md` th
 - `docs/agents/issue-tracker.md` exists and names Linear as the tracker (case-insensitive match on "linear" in the first heading or opening paragraph).
 - Also read `docs/agents/triage-labels.md` when present; hand-rolled repos keep their label vocabulary there, and the merge must fold it in.
 - If the file names GitHub, GitLab, or local files instead, this lane does not apply; the import lanes may still apply, and re-pointing the file at Linear is a tracker switch that must be flagged at the confirm gate.
+- An adapter that already carries this plugin's template structure (the `WAYFINDING-SECTION` marker or the template's section headings) is already conformant: skip the file merge and inventory only provisioning and backfill gaps.
 
 ## Inventory
 

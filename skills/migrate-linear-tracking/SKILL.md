@@ -50,16 +50,19 @@ Nothing is written before this gate passes. Record exactly what was approved; th
 ## 4. Execute
 
 1. **Provision** the team following `skills/setup-linear-tracking/SKILL.md` steps 1 through 4 (sibling skill, one directory up), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next.
-2. **Write the go-forward config.** Repos with mattpocock-skills (and every retrofit) get the merged `docs/agents/issue-tracker.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` copied from the plugin's `references/graphql.md` if missing. superpowers-only repos get `.superpowers/linear.yml` per the superpowers reference. A repo using both frameworks gets both files.
+2. **Write the go-forward config.** Repos with mattpocock-skills (and every retrofit) get the merged `docs/agents/issue-tracker.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` copied from the plugin's `references/graphql.md` if missing; if the retrofit lane was not detected, read `references/migrate-retrofit.md`'s Merge rules now before writing the file. superpowers-only repos get `.superpowers/linear.yml` per the superpowers reference. A repo using both frameworks gets both files.
 3. **Import** approved items per lane rules: issues created in dependency order (blockers first) with native `blocks` relations, the `agent` label plus the mapped triage label, and self-assignment (assignment failure is non-fatal; note it in the report). Specs become Linear Documents; opted-in completed items are created directly in Done.
 4. **Backfill** retrofit changes per the retrofit reference's Backfill rules: re-read each issue immediately before writing; apply only what was approved; additive only.
 5. **Annotate each source item immediately** after its issue or Document is created, using `> Migrated: <IDENTIFIER>`; never batch annotations.
-6. **Commit** the repo changes (config files, annotations) as their own commit; if the working tree is dirty, warn your human partner first and keep migration changes out of their uncommitted work:
+6. **Commit** the repo changes (config files, annotations) as their own commit; if the working tree is dirty, warn your human partner first. Stage only the files this skill wrote or annotated, each by exact path; never use `git add -u` or directory-wide adds, which would sweep unrelated work into the commit or miss new files:
 
 ```bash
-git add docs/agents/ .superpowers/ docs/superpowers/ .scratch/ 2>/dev/null; git add -u
+git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md .superpowers/linear.yml
+git add <each source file you annotated, by exact path>
 git commit -m "chore: migrate existing tracking into Linear"
 ```
+
+(Keep whichever of the first line's paths the run actually wrote; drop the ones it did not.)
 
 ## 5. Report
 

@@ -18,7 +18,7 @@ Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with 
 
 ### 2. Confirm team and project
 
-List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, offer to create one named after the repo, or record `none` if this repo tracks at team level. Capture the team key, team id, project name, and project id.
+List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, offer to create one named after the repo, or record `none` if this repo tracks at team level. Capture the team key, team id, project name, and project id (`none` for both project values when tracking at team level).
 
 ### 3. Provision labels and the Needs Human state
 

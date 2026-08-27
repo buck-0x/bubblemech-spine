@@ -1,6 +1,6 @@
 # Migration Lane: superpowers File Artifacts
 
-Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `docs/superpowers/specs/`, `docs/superpowers/plans/` (or the older layout `docs/specs/`, `docs/plans/` in repos that predate the superpowers paths), or a `.superpowers/` directory without `linear.yml`.
+Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `docs/superpowers/specs/`, `docs/superpowers/plans/` (or the older layout `docs/specs/`, `docs/plans/` in repos that predate the superpowers paths), or a `.superpowers/` directory without `linear.yml`; for the older layout, claim this lane only when the files match the plan grammar (`### Task N:` headings with `- [ ]` steps).
 
 ## What the artifacts look like
 

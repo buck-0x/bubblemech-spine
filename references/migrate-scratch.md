@@ -31,7 +31,7 @@ Path: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dep
 
 | Ticket element | Linear entity |
 |---|---|
-| Ticket file | Issue, created in dependency order (blockers first); sub-issue when the feature set records a known parent issue, standalone otherwise |
+| Ticket file | Issue, created in dependency order (blockers first); sub-issue when a parent issue is named in the ticket files or by your human partner at the confirm gate, standalone otherwise |
 | Blocked-by entry | Native `blocks` relation, blocker blocks blocked |
 | Acceptance criteria | Markdown checklist in the issue description |
 | Status triage role | Linear label (plus the `agent` label on every created issue; self-assign, and treat assignment failure as non-fatal) |
