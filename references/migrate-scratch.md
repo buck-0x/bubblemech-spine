@@ -1,0 +1,43 @@
+# Migration Lane: mattpocock Local Tickets
+
+Read when `/migrate-linear-tracking` detects local ticket files under `.scratch/*/issues/`. These are the files mattpocock-skills' `to-tickets` writes when the tracker is "local files".
+
+## Ticket file format
+
+Path: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Body, quoting the to-tickets template (the em dashes below are part of that upstream format; match them exactly):
+
+```markdown
+# <NN> — <Ticket title>
+
+**What to build:** the end-to-end behaviour this ticket makes work.
+
+**Blocked by:** the numbers/titles of the tickets that gate this one, or "None — can start immediately".
+
+**Status:** ready-for-agent
+
+- [ ] Acceptance criterion 1
+- [ ] Acceptance criterion 2
+```
+
+## Parsing rules
+
+- **Title:** the text after the dash in the H1; truncate to 255 characters for the Linear title.
+- **Edges:** each entry in "Blocked by" names a blocker; create the native relation with the blocker issue blocking this ticket's issue (mind the direction). The literal "None" value means no relations; absence of a relation means parallelizable.
+- **Cycle check:** build the edge graph across the feature set and reject cycles at inventory time; a cycle is a manifest error the human resolves at the confirm gate, not something to repair silently.
+- **Status:** the `**Status:**` value is a triage role; map it to the Linear label of the same name, or to its recorded override.
+- **Completion:** a ticket counts as completed when every acceptance checkbox is ticked. Import scope (open only; open plus completed; everything) is chosen per feature-slug set at the confirm gate; opted-in completed tickets are created directly in Done.
+
+## Mapping
+
+| Ticket element | Linear entity |
+|---|---|
+| Ticket file | Issue, created in dependency order (blockers first); sub-issue when the feature set records a known parent issue, standalone otherwise |
+| Blocked-by entry | Native `blocks` relation, blocker blocks blocked |
+| Acceptance criteria | Markdown checklist in the issue description |
+| Status triage role | Linear label (plus the `agent` label on every created issue; self-assign, and treat assignment failure as non-fatal) |
+
+## Provenance and annotation
+
+- `.scratch/` is typically gitignored, so the provenance line uses the untracked form: `Migrated from <repo-relative path> (untracked, YYYY-MM-DD)`. Use the tracked form `Migrated from <repo-relative path> @ <short-sha>` only when the file is actually committed.
+- Annotate each ticket file directly under its H1 with `> Migrated: <IDENTIFIER>`, immediately after its issue is created, never batched. A crash mid-run then leaves at most one unannotated issue, which the inventory's Linear-side provenance search still catches.
+- Dedup at inventory: search the team's issues for the provenance path and for matching titles; hits are proposed as "annotate source, link, do not create".
