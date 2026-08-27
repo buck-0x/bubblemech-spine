@@ -1,0 +1,40 @@
+# Migration Lane: Hand-Rolled Linear Adapter (Retrofit)
+
+Read when `/migrate-linear-tracking` detects a `docs/agents/issue-tracker.md` that already points at Linear but predates this plugin. The goal is threefold: upgrade the file to plugin conventions, provision the team, and backfill existing issues. Never break a workflow the file already carries; the wayfinder vocabulary in particular is live and load-bearing.
+
+## Detection
+
+- `docs/agents/issue-tracker.md` exists and names Linear as the tracker (case-insensitive match on "linear" in the first heading or opening paragraph).
+- Also read `docs/agents/triage-labels.md` when present; hand-rolled repos keep their label vocabulary there, and the merge must fold it in.
+- If the file names GitHub, GitLab, or local files instead, this lane does not apply; the import lanes may still apply, and re-pointing the file at Linear is a tracker switch that must be flagged at the confirm gate.
+
+## Inventory
+
+All read-only, against both the repo and Linear.
+
+1. **Validate the config against live Linear.** Confirm the named team exists and note whether every label, state, and project the file names still exists. Flag stale entries in the manifest instead of trusting them. This is a deliberate exception to the trust-the-config rule: migration is exactly the moment the config is suspect.
+2. **Build the candidate issue set, repo-reachable only.** Never sweep the team.
+   - Issues labelled `wayfinder:map` in the configured team, plus all their sub-issues.
+   - Issue identifiers referenced in repo files: match `<TEAM_KEY>-[0-9]+` across the repo, restricted to the configured team key.
+3. **Propose one exact change per candidate.** The default proposal is: add the `agent` label to issues the agent workflow created (heuristic: carries a `wayfinder:` label, or was created by the authenticated Linear user or app user). On open tickets with an assignee, propose labels only; never assignees or states, because /wayfinder's frontier query filters on assignee and open blockers and adding a label does not affect it.
+4. **Default-skip closed issues.** Done and Canceled candidates appear in the manifest as a count with an opt-in, not as individual proposals.
+5. **Map near-misses instead of creating parallels.** An existing state such as `Blocked` or `Waiting` is proposed as the Needs Human mapping; a label differing only in case or spacing (`Needs Triage` vs `needs-triage`) is proposed for reuse. Accepted mappings are recorded as overrides in the merged adapter file, and provisioning honors them by creating nothing that has a mapping.
+6. **Cross-team references stay text.** Writes only ever touch the configured team; identifiers from other teams remain plain text in descriptions.
+
+## Merge rules
+
+The upgraded `docs/agents/issue-tracker.md` is a merge, not a replacement:
+
+- **Skeleton:** the plugin's `templates/issue-tracker.linear.md`, with real values filled in: team key and id; project name and id, or `none` for both when the repo tracks at team level; `{{GITHUB_INTEGRATION}}` per the human's answer; accepted label and state mappings listed as overrides in the Triage labels section.
+- **Preserve verbatim** every repo-specific section that does not conflict with fundamentals. The Wayfinding operations section is a first-class binding: place it where the template's `WAYFINDING-SECTION` comment marker sits, replacing the marker, and never rewrite its labels, operations, or vocabulary.
+- **Fundamentals win on conflict.** The access ladder replaces any MCP-only rule; missing conventions are added: Needs Human plus exact-question comment, one completion comment per issue, self-assignment, the GitHub integration rule, trust Linear over memory.
+- **Two merges are always flagged at the confirm gate, never automatic:**
+  - Replacing an explicit "do not fall back" or MCP-only rule with the access ladder; the old rule may encode a deliberate no-API-keys policy.
+  - Any tracker switch (Detection, last bullet).
+- Copy the plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` if that file is missing, so the merged file's access ladder resolves.
+
+## Backfill
+
+- Re-read each issue immediately before writing to it; a human may have moved it between confirm and execute.
+- Apply only the per-issue changes approved at the confirm gate; nothing else, however sensible it seems in the moment.
+- Additive only: add labels, never remove or rename existing ones, and never touch wayfinder labels.
