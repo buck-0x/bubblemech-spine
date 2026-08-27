@@ -18,7 +18,7 @@ Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with 
 
 ### 2. Confirm team and project
 
-List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, or offer to create one named after the repo. Capture the team key, team id, project name, and project id.
+List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, offer to create one named after the repo, or record `none` if this repo tracks at team level. Capture the team key, team id, project name, and project id.
 
 ### 3. Provision labels and the Needs Human state
 
@@ -33,7 +33,7 @@ Ask your human partner whether the Linear GitHub integration is installed for th
 
 ### 5. Write the config files
 
-1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`. If triage-label overrides were chosen in step 3, list them in the Triage labels section.
+1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`; for a team-level repo, substitute `none` for both project placeholders. If triage-label overrides were chosen in step 3, list them in the Triage labels section.
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
 3. Show your human partner both files, let them edit, then commit:
 

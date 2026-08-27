@@ -5,7 +5,7 @@ Issues for this repo live in Linear. This file is the tracker contract that `to-
 ## Where issues live
 
 - Team: `{{TEAM_KEY}}` (id `{{TEAM_ID}}`)
-- Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`)
+- Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); when both read `none`, this repo tracks at team level: create issues on the team and set a project only when the work clearly belongs to one
 - GitHub integration installed: `{{GITHUB_INTEGRATION}}`
 
 Trust these values; do not probe Linear to rediscover them.
@@ -32,7 +32,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - Blocking edges are native `blocks` relations: the blocker issue blocks the blocked issue. No relation means the tickets can run in parallel.
 - If the source is an existing Linear issue, create each ticket as a sub-issue of it; do not close or modify the parent.
 - Every issue gets the `agent` label plus `ready-for-agent` (unless instructed otherwise); self-assign to the authenticated Linear user.
-- Long-form specs go in a Linear Document in the project, linked from the parent issue; never paste a spec into an issue description.
+- Long-form specs go in a Linear Document in the project when one is set, linked from the parent issue; never paste a spec into an issue description. With no project, keep the spec in the repo and link a permalink from the parent issue.
 
 ## Working conventions (every session)
 
@@ -41,6 +41,8 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs. Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
+
+<!-- WAYFINDING-SECTION: repos using /wayfinder keep a preserved "Wayfinding operations" section here; see the linear-tracking plugin's references/migrate-retrofit.md -->
 
 ## If this file is not enough
 

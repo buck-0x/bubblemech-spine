@@ -8,7 +8,7 @@ Linear is the source of truth for what work exists and where it stands. The repo
 
 ## Config-as-flag
 
-A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). Its presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
+A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). A project is optional; team-level tracking is legitimate, and the config records `none` in that case. Its presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
 
 - superpowers: `.superpowers/linear.yml`
 - mattpocock-skills: `docs/agents/issue-tracker.md`
@@ -22,7 +22,7 @@ Read the config at session start. If it is missing, the integration does not app
 | Container work item (feature, epic, parent ticket) | Parent issue |
 | Unit of work (task, ticket, tracer-bullet slice) | Sub-issue of the parent, or standalone issue if there is no container |
 | Ordering / dependency edge | `blocks` relation; no relation means parallelizable |
-| Long-form document (spec, plan header) | Linear Document in the project, linked from issues, never pasted into them |
+| Long-form document (spec, plan header) | Linear Document in the project when one is set (otherwise a repo permalink), linked from issues, never pasted into them |
 | Session or completion report | Comment on the issue |
 
 ## Core metadata
