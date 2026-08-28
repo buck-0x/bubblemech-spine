@@ -1,7 +1,7 @@
 # migrate-linear-tracking Skill: Design
 
 **Date:** 2026-08-27
-**Status:** Approved for planning
+**Status:** Approved for planning; superseded in part by `docs/specs/2026-08-28-spec-plan-retirement-design.md` (decision 6: no `.superpowers/linear.yml` exists to write, superpowers-only repos get the adapter file; the spec row of the import entity mapping: permalink in flight, Document only at retirement; source disposition: deletion allowed with manifest approval; acceptance test 3: replaced)
 
 ## Purpose
 
