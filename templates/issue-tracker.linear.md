@@ -32,7 +32,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - Blocking edges are native `blocks` relations: the blocker issue blocks the blocked issue. No relation means the tickets can run in parallel.
 - If the source is an existing Linear issue, create each ticket as a sub-issue of it; do not close or modify the parent.
 - Every issue gets the `agent` label plus `ready-for-agent` (unless instructed otherwise); self-assign to the authenticated Linear user.
-- Long-form specs go in a Linear Document in the project when one is set, linked from the parent issue; never paste a spec into an issue description. With no project, keep the spec in the repo and link a permalink from the parent issue.
+- An in-flight spec's single source of truth is its repo file: link a repo permalink from the parent issue. Never paste a spec into an issue description, and never copy an in-flight spec into a Linear Document; the Document is created only at retirement (see "Retiring specs and plans" below).
 
 ## Working conventions (every session)
 
@@ -41,6 +41,37 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs. Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
+
+## Retiring specs and plans
+
+Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire.
+
+1. Create a Linear Document titled `Spec: <feature>` in the project, containing the spec file's full body, and link it from the parent issue. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds a short summary plus a commit-pinned permalink instead; never a partial body. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
+2. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
+3. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file.
+4. Commit the deletions and the ledger row together, staging each path exactly:
+
+```bash
+git add docs/agents/design-history.md <spec path> <plan path>
+git commit -m "chore: retire <feature> spec and plan"
+```
+
+Order matters: create the Document before deleting files, so a crash leaves a harmless duplicate Document (caught by title dedup on the next attempt), never a lost spec. If Linear is unreachable, skip retirement, leave the files in place, and add a `SYNC-TODO:` line to your report. Never create per-spec stub files; the ledger is the only pointer the repo keeps.
+
+Ledger format:
+
+```markdown
+# Design History
+
+Retired specs live in Linear Documents; this ledger is the index.
+Fetch the Document when you need historical design rationale. Do not
+treat entries here as open work.
+
+| Spec | Linear Document | Completed | Last version |
+|---|---|---|---|
+```
+
+Each row holds: the spec title; the Linear Document URL (or `none`, when the repo tracks without a project); the completion date; a commit-pinned permalink to the file's last version (`https://github.com/<org>/<repo>/blob/<sha>/<path>`, using the current HEAD SHA at retirement time, which survives the deletion).
 
 <!-- WAYFINDING-SECTION: repos using /wayfinder keep a preserved "Wayfinding operations" section here; see the linear-tracking plugin's references/migrate-retrofit.md -->
 
