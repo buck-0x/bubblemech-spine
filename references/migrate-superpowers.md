@@ -14,33 +14,27 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 | Plan (one feature) | Parent issue; description = plan header plus a link to the spec Document |
 | Plan task | Sub-issue titled `Task N: <name>`; description = that task's steps as a markdown checklist |
 | Task ordering | `blocks` relations following task order (Task N blocks Task N+1) unless the plan marks tasks as parallelizable |
-| Spec | Linear Document titled `Spec: <feature>` in the repo's project, linked from the parent issue |
+| Spec (its plan has open work) | Stays in the repo; the parent issue links a repo permalink. No Document is created for an in-flight spec |
+| Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
 
 ## Completion rules
 
 - A plan task counts as completed only when every one of its checkboxes is ticked. A task with any unchecked box imports as open, with its already-ticked boxes pre-ticked in the sub-issue description.
 - Import scope is chosen per plan at the confirm gate: open work only; open plus completed; everything. Opted-in completed tasks are created directly in the Done state.
+- A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves the files in place, annotated as usual.
 
 ## Oversized or asset-laden specs
 
-When a spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds a short summary plus a permalink to the file in the repo instead of the full body. Never paste a partial body.
+When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds a short summary plus a commit-pinned permalink to the file's last version instead of the full body. Never paste a partial body. (In-flight specs never get a Document, so this rule only applies at retirement.)
 
-## Go-forward config: `.superpowers/linear.yml`
+## Go-forward config: the adapter file
 
-superpowers-only repos get the config file superpowers' own `linear-workflow` skill reads, so go-forward tracking activates natively. Emit exactly this schema:
-
-```yaml
-team: TEAM_KEY             # Linear team key
-project: "project-name"    # this repo's Linear project, name or ID
-github_integration: true   # or false; ask the human, do not guess
-estimation: none           # the team's estimation setting, read from Linear
-```
+superpowers-only repos get `docs/agents/issue-tracker.md` (the same adapter every other lane gets), written from `templates/issue-tracker.linear.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` if missing. No superpowers skill reads a Linear config file natively (verified against `obra/superpowers`, 2026-08-28), so the adapter file is the go-forward contract for sessions in these repos too; there is no `.superpowers/linear.yml` and nothing must emit one.
 
 Notes:
 
-- superpowers requires a project (its spec Documents live in one). Confirm an existing project with the human or create one named after the repo; the `none` sentinel from the mattpocock template does not apply here.
-- Read the team's estimation setting from Linear; if it cannot be read, ask the human.
-- If the repo also uses mattpocock-skills, write the mattpocock adapter file as well; the two configs coexist, one per framework.
+- A project is optional here as everywhere: retired-spec Documents need a project, so when the team tracks without one, retirement skips the Document and the ledger permalink is the archive (adapter template, "Retiring specs and plans").
+- If the repo also uses mattpocock-skills, the single adapter file serves both; there is no second config.
 
 ## Provenance and annotation
 
@@ -48,5 +42,6 @@ Notes:
 - Annotate sources immediately after each creation, never batched:
   - Parent issue created: add `> Migrated: <IDENTIFIER>` directly under the plan's H1 title.
   - Sub-issue created: add `> Migrated: <IDENTIFIER>` directly under that task's `### Task N:` heading.
-  - Spec Document created: add `> Migrated: <Document URL>` directly under the spec's H1 title.
+  - Spec retired (Document created, files deleted): no source annotation is possible; the ledger row plus the issue-side provenance line carry the linkage. Annotate nothing.
+  - Spec left in flight: no Document exists; the parent issue's permalink is the only Linear-side reference, and the spec file gets no annotation.
 - Dedup at inventory: search the team's issues for the provenance path and for matching titles; hits are proposed as "annotate source, link, do not create".
