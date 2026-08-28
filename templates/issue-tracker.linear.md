@@ -48,7 +48,7 @@ Spec and plan files live in the repo only while their work is in flight; leftove
 
 1. Create a Linear Document titled `Spec: <feature>` in the project, containing the spec file's full body, and link it from the parent issue. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds a short summary plus a commit-pinned permalink instead; never a partial body. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
 2. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
-3. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file.
+3. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no Document, no ledger row.
 4. Commit the deletions and the ledger row together, staging each path exactly:
 
 ```bash

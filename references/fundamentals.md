@@ -23,7 +23,7 @@ Read the config at session start. If it is missing, the integration does not app
 | Unit of work (task, ticket, tracer-bullet slice) | Sub-issue of the parent, or standalone issue if there is no container |
 | Ordering / dependency edge | `blocks` relation; no relation means parallelizable |
 | In-flight long-form document (spec, plan header) | Repo file, linked from issues by permalink, never pasted into them and never copied to a Document while work is in flight |
-| Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project, indexed by one row in the repo's `docs/agents/design-history.md` ledger; the plan file is deleted, not archived |
+| Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project (or the ledger's commit-pinned permalink when the repo tracks without a project), indexed by one row in the repo's `docs/agents/design-history.md` ledger; the plan file is deleted, not archived |
 | Session or completion report | Comment on the issue |
 
 ## Core metadata

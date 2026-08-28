@@ -11,7 +11,7 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 
 | Artifact | Linear entity |
 |---|---|
-| Plan (one feature) | Parent issue; description = plan header plus a link to the spec Document |
+| Plan (one feature) | Parent issue; description = plan header plus a repo permalink to the spec file |
 | Plan task | Sub-issue titled `Task N: <name>`; description = that task's steps as a markdown checklist |
 | Task ordering | `blocks` relations following task order (Task N blocks Task N+1) unless the plan marks tasks as parallelizable |
 | Spec (its plan has open work) | Stays in the repo; the parent issue links a repo permalink. No Document is created for an in-flight spec |
@@ -21,7 +21,7 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 
 - A plan task counts as completed only when every one of its checkboxes is ticked. A task with any unchecked box imports as open, with its already-ticked boxes pre-ticked in the sub-issue description.
 - Import scope is chosen per plan at the confirm gate: open work only; open plus completed; everything. Opted-in completed tasks are created directly in the Done state.
-- A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves the files in place, annotated as usual.
+- A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves both files in place with no spec annotation; the parent issue's provenance line and permalink carry the linkage. During migration, retirement deletions and ledger rows ride the single migration commit rather than per-feature retirement commits.
 
 ## Oversized or asset-laden specs
 
