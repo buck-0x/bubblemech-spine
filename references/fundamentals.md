@@ -1,6 +1,6 @@
 # Linear Tracking Fundamentals
 
-Framework-agnostic invariants for agent skill frameworks that track work in Linear. Extracted from the superpowers `linear-workflow` skill; every framework binding (a template or skill that adapts a specific framework) must honor all eight invariants below.
+Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor all eight invariants below.
 
 ## Source-of-truth principle
 
@@ -10,8 +10,8 @@ Linear is the source of truth for what work exists and where it stands. The repo
 
 A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). A project is optional; team-level tracking is legitimate, and the config records `none` in that case. Its presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
 
-- superpowers: `.superpowers/linear.yml`
 - mattpocock-skills: `docs/agents/issue-tracker.md`
+- superpowers: also `docs/agents/issue-tracker.md`; no superpowers skill reads a Linear config natively, so sessions in superpowers repos read the adapter file directly
 
 Read the config at session start. If it is missing, the integration does not apply.
 
@@ -22,7 +22,8 @@ Read the config at session start. If it is missing, the integration does not app
 | Container work item (feature, epic, parent ticket) | Parent issue |
 | Unit of work (task, ticket, tracer-bullet slice) | Sub-issue of the parent, or standalone issue if there is no container |
 | Ordering / dependency edge | `blocks` relation; no relation means parallelizable |
-| Long-form document (spec, plan header) | Linear Document in the project when one is set (otherwise a repo permalink), linked from issues, never pasted into them |
+| In-flight long-form document (spec, plan header) | Repo file, linked from issues by permalink, never pasted into them and never copied to a Document while work is in flight |
+| Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project, indexed by one row in the repo's `docs/agents/design-history.md` ledger; the plan file is deleted, not archived |
 | Session or completion report | Comment on the issue |
 
 ## Core metadata
