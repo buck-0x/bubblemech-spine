@@ -1,6 +1,6 @@
 # linear-tracking
 
-Track agent work in Linear from any skill framework. This plugin extracts the transferable fundamentals of the superpowers `linear-workflow` skill and ships a template-driven adapter for [mattpocock-skills](https://github.com/mattpocock/skills).
+Track agent work in Linear from any skill framework. This plugin defines framework-agnostic Linear tracking fundamentals and ships a template-driven adapter for [mattpocock-skills](https://github.com/mattpocock/skills) and [superpowers](https://github.com/obra/superpowers) repos.
 
 ## What's inside
 
@@ -12,7 +12,7 @@ Track agent work in Linear from any skill framework. This plugin extracts the tr
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
 | `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear |
 | `references/migrate-retrofit.md` | Retrofit lane: upgrading hand-rolled Linear adapter files, wayfinder preserved |
-| `references/migrate-superpowers.md` | Import lane: superpowers specs/plans, including the `.superpowers/linear.yml` it emits |
+| `references/migrate-superpowers.md` | Import lane: superpowers specs/plans, including retroactive retirement of completed ones |
 | `references/migrate-scratch.md` | Import lane: mattpocock `.scratch` ticket files |
 
 ## How it works
@@ -51,7 +51,9 @@ Migration acceptance (see the spec for full detail):
 
 4. Retrofit: in a repo with a hand-rolled Linear adapter and a wayfinder map, run `/migrate-linear-tracking`. Verify the merged `issue-tracker.md` preserves the Wayfinding section verbatim, provisioning gaps were filled or mapped, the MCP-only override was flagged at confirm, and backfill touched only approved issues (labels only on claimed tickets, closed issues skipped).
 5. Import: in a repo with one superpowers plan (one partially-checked task) and one `.scratch` ticket set with blocking edges, run `/migrate-linear-tracking`. Verify structure, edge direction, provenance lines, source annotations, Done-state creation for opted-in completed items, and that a second run proposes nothing.
-6. superpowers config: in a superpowers-only repo, verify the emitted `.superpowers/linear.yml` matches linear-workflow's documented schema (team, project, github_integration, estimation) and that a superpowers session with the file present activates Linear tracking.
+6. superpowers config: in a superpowers-only repo, verify `docs/agents/issue-tracker.md` is written per the merge rules and no `.superpowers/linear.yml` is emitted.
+7. Retirement, go-forward: complete a plan's parent issue, run a session against the adapter; verify the Document content matches the spec file (or summary plus permalink when oversized), the `docs/agents/design-history.md` row is well-formed, spec and plan files are deleted in one commit, and a re-run proposes nothing.
+8. Retirement, migration: in a repo with one completed and one in-flight plan, verify the completed pair is proposed as an opt-in retirement and the in-flight pair is imported with a permalink link and its files left in place.
 
 ## Escalation path
 

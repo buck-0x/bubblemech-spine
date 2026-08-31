@@ -1,5 +1,7 @@
 # linear-tracking Plugin: Design
 
+> Correction (2026-08-28): this spec cites a superpowers `linear-workflow` skill and `.superpowers/linear.yml`; later verification against obra/superpowers found neither exists. See docs/specs/2026-08-28-spec-plan-retirement-design.md.
+
 **Date:** 2026-08-24
 **Status:** Approved for planning
 
