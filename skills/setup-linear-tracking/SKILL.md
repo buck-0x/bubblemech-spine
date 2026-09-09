@@ -31,9 +31,13 @@ Look up the team's existing labels and workflow states first; create only what i
 
 Ask your human partner whether the Linear GitHub integration is installed for this repo (you cannot cheaply discover this). Record the answer as `true` or `false`.
 
-### 5. Write the config files
+### 5. Offer the wayfinder binding
 
-1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`; for a team-level repo, substitute `none` for both project placeholders. If triage-label overrides were chosen in step 3, list them in the Triage labels section.
+Ask your human partner whether this repo uses `/wayfinder` (or plans to). Record yes or no; this decides step 6's marker handling. Wayfinder labels (`wayfinder:map`, `wayfinder:<type>`) are created on demand by the binding itself, so provision nothing here.
+
+### 6. Write the config files
+
+1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`; for a team-level repo, substitute `none` for both project placeholders. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
 3. Show your human partner both files, let them edit, then commit:
 
@@ -57,3 +61,5 @@ Either order works:
 | Creating duplicate triage labels when the team has its own | Ask about overrides; reuse existing labels |
 | Guessing whether the GitHub integration is installed | Ask your human partner; record the answer |
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
+| Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
+| Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |

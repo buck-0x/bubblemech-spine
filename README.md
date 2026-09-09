@@ -9,6 +9,7 @@ Track agent work in Linear from any skill framework. This plugin defines framewo
 | `references/fundamentals.md` | The framework-agnostic invariants any Linear binding must honor, plus the escalation criteria and the specified (unbuilt) neutral-core skill |
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
+| `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
 | `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear |
 | `references/migrate-retrofit.md` | Retrofit lane: upgrading hand-rolled Linear adapter files, wayfinder preserved |
@@ -18,6 +19,8 @@ Track agent work in Linear from any skill framework. This plugin defines framewo
 ## How it works
 
 mattpocock-skills' designed extension point is `docs/agents/issue-tracker.md`: its `to-tickets`, `triage`, `to-spec`, and `qa` skills read that file and follow it. This plugin's setup skill writes a Linear-flavored version of that file, so no upstream changes and no behavior patching are needed. The template carries the core conventions (entity mapping, `blocks` edges, `agent` label, Needs Human state, completion comments, access ladder) and ends with a self-diagnosis escape hatch that flags when the template approach has hit its limit.
+
+`/wayfinder` uses the same file: it consults the tracker doc's "Wayfinding operations" section for how the map, decision tickets, blocking edges, and frontier queries are expressed. Setup offers to instantiate `templates/wayfinding-section.linear.md` there (map issue labelled `wayfinder:map`, tickets as sub-issues created unassigned, native `blocks` edges, claim by assignment); repos with a hand-rolled section keep theirs verbatim via the migration skill's retrofit lane.
 
 ## Install
 
@@ -46,14 +49,15 @@ Run in a scratch repo with mattpocock-skills installed:
 1. Run `/setup-linear-tracking`. Verify `docs/agents/issue-tracker.md` exists with real team/project identifiers (no `{{...}}` tokens left), `docs/agents/linear-graphql.md` exists, and the `agent` + triage labels and the Needs Human state exist in Linear.
 2. Run `/to-tickets` on a small plan. Verify in Linear: one issue per ticket, created in dependency order, native `blocks` relations for the edges, `agent` + `ready-for-agent` labels, correct parent linkage if the source was an existing issue.
 3. Simulate a stop-and-ask moment during work on one issue. Verify the issue lands in Needs Human with a comment stating the exact question.
+4. Wayfinding: run `/setup-linear-tracking` answering yes to the wayfinder question, then `/wayfinder` with a small idea. Verify `docs/agents/issue-tracker.md` carries the Wayfinding operations section (no marker left), the map issue exists labelled `wayfinder:map`, tickets are unassigned sub-issues with one `wayfinder:<type>` label each plus `agent` (no triage labels), blocking edges are native `blocks` relations, and the frontier query returns exactly the open, unblocked, unassigned children.
 
 Migration acceptance (see the spec for full detail):
 
-4. Retrofit: in a repo with a hand-rolled Linear adapter and a wayfinder map, run `/migrate-linear-tracking`. Verify the merged `issue-tracker.md` preserves the Wayfinding section verbatim, provisioning gaps were filled or mapped, the MCP-only override was flagged at confirm, and backfill touched only approved issues (labels only on claimed tickets, closed issues skipped).
-5. Import: in a repo with one superpowers plan (one partially-checked task) and one `.scratch` ticket set with blocking edges, run `/migrate-linear-tracking`. Verify structure, edge direction, provenance lines, source annotations, Done-state creation for opted-in completed items, and that a second run proposes nothing.
-6. superpowers config: in a superpowers-only repo, verify `docs/agents/issue-tracker.md` is written per the merge rules and no `.superpowers/linear.yml` is emitted.
-7. Retirement, go-forward: complete a plan's parent issue, run a session against the adapter; verify the Document content matches the spec file (or summary plus permalink when oversized), the `docs/agents/design-history.md` row is well-formed, spec and plan files are deleted in one commit, and a re-run proposes nothing.
-8. Retirement, migration: in a repo with one completed and one in-flight plan, verify the completed pair is proposed as an opt-in retirement and the in-flight pair is imported with a permalink link and its files left in place.
+5. Retrofit: in a repo with a hand-rolled Linear adapter and a wayfinder map, run `/migrate-linear-tracking`. Verify the merged `issue-tracker.md` preserves the Wayfinding section verbatim, provisioning gaps were filled or mapped, the MCP-only override was flagged at confirm, and backfill touched only approved issues (labels only on claimed tickets, closed issues skipped).
+6. Import: in a repo with one superpowers plan (one partially-checked task) and one `.scratch` ticket set with blocking edges, run `/migrate-linear-tracking`. Verify structure, edge direction, provenance lines, source annotations, Done-state creation for opted-in completed items, and that a second run proposes nothing.
+7. superpowers config: in a superpowers-only repo, verify `docs/agents/issue-tracker.md` is written per the merge rules and no `.superpowers/linear.yml` is emitted.
+8. Retirement, go-forward: complete a plan's parent issue, run a session against the adapter; verify the Document content matches the spec file (or summary plus permalink when oversized), the `docs/agents/design-history.md` row is well-formed, spec and plan files are deleted in one commit, and a re-run proposes nothing.
+9. Retirement, migration: in a repo with one completed and one in-flight plan, verify the completed pair is proposed as an opt-in retirement and the in-flight pair is imported with a permalink link and its files left in place.
 
 ## Escalation path
 

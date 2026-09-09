@@ -126,6 +126,44 @@ mutation {
 }
 ```
 
+## Wayfinding
+
+Only relevant when the tracker file carries a "Wayfinding operations" section.
+
+Find the live map(s) on a team:
+
+```graphql
+query {
+  issues(filter: {
+    team: { key: { eq: "TEAM_KEY" } },
+    labels: { name: { eq: "wayfinder:map" } },
+    state: { type: { nin: ["completed", "canceled"] } }
+  }) { nodes { id identifier title url } }
+}
+```
+
+Frontier candidates (open, unassigned children of the map, with their blockers):
+
+```graphql
+query {
+  issue(id: "MAP_ID") {
+    children(first: 100, filter: {
+      assignee: { null: true },
+      state: { type: { nin: ["completed", "canceled"] } }
+    }) {
+      nodes {
+        id identifier title url
+        inverseRelations { nodes { type issue { identifier state { type } } } }
+      }
+    }
+  }
+}
+```
+
+Filter client-side: a candidate is on the frontier when every `inverseRelations` node of `type` `blocks` has a blocker whose `state.type` is `completed` or `canceled`. (Relations on the blocker side appear under `relations`; relations pointing at an issue, i.e. its blockers, appear under `inverseRelations`.)
+
+Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assigneeId: null` respectively.
+
 ## Notes
 
 - Escape the JSON when embedding GraphQL in `-d`; prefer a heredoc into a variable, or `--data @file`.

@@ -28,6 +28,7 @@ The upgraded `docs/agents/issue-tracker.md` is a merge, not a replacement:
 
 - **Skeleton:** the plugin's `templates/issue-tracker.linear.md`, with real values filled in: team key and id; project name and id, or `none` for both when the repo tracks at team level; `{{GITHUB_INTEGRATION}}` per the human's answer; accepted label and state mappings listed as overrides in the Triage labels section.
 - **Preserve verbatim** every repo-specific section that does not conflict with fundamentals. The Wayfinding operations section is a first-class binding: place it where the template's `WAYFINDING-SECTION` comment marker sits, replacing the marker, and never rewrite its labels, operations, or vocabulary.
+- **No existing Wayfinding section, but the repo uses (or wants) `/wayfinder`:** offer the plugin's `templates/wayfinding-section.linear.md` at the marker instead. This is an addition, so it needs a yes at the confirm gate; a hand-rolled section, when present, always wins over the template.
 - **Fundamentals win on conflict.** The access ladder replaces any MCP-only rule; missing conventions are added: Needs Human plus exact-question comment, one completion comment per issue, self-assignment, the GitHub integration rule, trust Linear over memory.
 - **Two merges are always flagged at the confirm gate, never automatic:**
   - Replacing an explicit "do not fall back" or MCP-only rule with the access ladder; the old rule may encode a deliberate no-API-keys policy.
