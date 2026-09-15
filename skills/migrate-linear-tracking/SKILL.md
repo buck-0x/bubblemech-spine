@@ -31,7 +31,7 @@ If nothing is detected, say so and suggest `/setup-linear-tracking` instead; the
 Build one migration manifest per the lane references. It must include:
 
 - Retrofit: config validation results (stale entries flagged), the repo-reachable candidate issue set with one exact proposed change per open issue, the closed-issue count with opt-in, and proposed near-miss mappings for existing states and labels.
-- Imports: each feature or plan found, its open and completed item counts, the proposed Linear structure (parents, sub-issues, `blocks` edges), and cycle-check results. Fully completed plans additionally carry a proposed retirement (spec archived as a Linear Document, ledger row in `docs/agents/design-history.md`, spec and plan files deleted), listed as its own opt-in item.
+- Imports: each feature or plan found, its open and completed item counts, the proposed Linear structure (parents, sub-issues, `blocks` edges), and cycle-check results. Fully completed plans additionally carry a proposed retirement (spec archived as a Linear Document, ledger row in `docs/agents/design-history.md`, spec and plan files deleted), listed as its own opt-in item that names its reconciliation tier, `reconciled` or `not reconciled`, per the superpowers reference's "Reconciliation tiers at retirement".
 - Dedup: candidates matched against the team's existing issues by title and by provenance line are listed as "annotate source, link, do not create".
 - Already-migrated items (either marker present) listed as "skipped".
 
@@ -42,7 +42,7 @@ Group large manifests by feature or plan with counts; offer drill-down before as
 Present the manifest and let your human partner choose:
 
 - Per feature or plan: import scope (open only; open plus completed; everything).
-- Per fully completed plan: retirement (archive spec, delete files, ledger row); never bundled into import scope, always its own yes/no. File deletion happens only through this approval.
+- Per fully completed plan: retirement (reconcile the spec's Deviations section at the stated tier, archive spec, delete files, ledger row); never bundled into import scope, always its own yes/no. File deletion happens only through this approval.
 - Per issue: each retrofit backfill change.
 - Flagged items, always called out individually and never auto-approved: replacing an explicit MCP-only or "do not fall back" rule with the access ladder (it may encode a deliberate no-API-keys policy), and any tracker switch.
 
@@ -52,7 +52,7 @@ Nothing is written before this gate passes. Record exactly what was approved; th
 
 1. **Provision** the team following `skills/setup-linear-tracking/SKILL.md` steps 1 through 4 (sibling skill, one directory up), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next.
 2. **Write the go-forward config.** Every lane gets the merged `docs/agents/issue-tracker.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` copied from the plugin's `references/graphql.md` if missing; if the retrofit lane was not detected, read `references/migrate-retrofit.md`'s Merge rules now before writing the file. superpowers-only repos get this same adapter file (no superpowers skill reads a Linear config natively; see the superpowers reference); nothing emits a `.superpowers/linear.yml`.
-3. **Import** approved items per lane rules: issues created in dependency order (blockers first) with native `blocks` relations, the `agent` label plus the mapped triage label, and self-assignment (assignment failure is non-fatal; note it in the report). In-flight specs stay in the repo, linked by permalink from their parent issues; opted-in completed items are created directly in Done. Approved retirements then run per the adapter's "Retiring specs and plans" section: Document first, ledger row, file deletions, in that order.
+3. **Import** approved items per lane rules: issues created in dependency order (blockers first) with native `blocks` relations, the `agent` label plus the mapped triage label, and self-assignment (assignment failure is non-fatal; note it in the report). In-flight specs stay in the repo, linked by permalink from their parent issues; opted-in completed items are created directly in Done. Approved retirements then run per the adapter's "Retiring specs and plans" section: reconciliation commit first (the spec file alone, at the approved tier), then Document, ledger row, file deletions, in that order.
 4. **Backfill** retrofit changes per the retrofit reference's Backfill rules: re-read each issue immediately before writing; apply only what was approved; additive only.
 5. **Annotate each source item immediately** after its issue is created, using `> Migrated: <IDENTIFIER>`; never batch annotations.
 6. **Commit** the repo changes (config files, annotations) as their own commit; if the working tree is dirty, warn your human partner first. Stage only the files this skill wrote or annotated, each by exact path; never use `git add -u` or directory-wide adds, which would sweep unrelated work into the commit or miss new files:
