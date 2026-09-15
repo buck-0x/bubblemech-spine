@@ -34,7 +34,7 @@ Either way the section is committed alone before the migration commit, per Compl
 
 ## Oversized or asset-laden specs
 
-When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds the preface, a short summary, the full `## Deviations` section verbatim, and a commit-pinned permalink to the file's last version instead of the full body. Never paste a partial copy of the frozen sections. (In-flight specs never get a Document, so this rule only applies at retirement.)
+When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds the preface, a short summary, the full `## Deviations` section verbatim, and a commit-pinned permalink to the file's last version instead of the full body; never a partial copy of the frozen sections. (In-flight specs never get a Document, so this rule only applies at retirement.)
 
 ## Go-forward config: the adapter file
 
