@@ -28,7 +28,7 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 Completed plans found at inventory predate the Deviations rule, and migration creates most sub-issues itself, in Done, with no PR or commit evidence. The manifest names one of two tiers per proposed retirement:
 
 - **reconciled:** dedup matched pre-existing Linear issues for this plan's tasks and they carry PR attachments or completion comments with commit SHAs. Run the adapter's full reconciliation pass (frozen-region check, evidence ladder, reconstructed entries, `None recorded` when nothing diverged).
-- **not reconciled:** anything else. Write the `## Deviations` section with the single line `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` Never write `None recorded` from silence, and never reconstruct deviations from git archaeology.
+- **not reconciled:** anything else. Append the line `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` to the `## Deviations` section, creating the section if absent and keeping any existing entries. Never write `None recorded` from silence, and never reconstruct deviations from git archaeology.
 
 Either way the section is committed alone before the migration commit, per Completion rules.
 

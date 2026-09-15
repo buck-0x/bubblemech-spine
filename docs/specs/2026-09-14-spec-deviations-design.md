@@ -28,7 +28,7 @@ Two constraints from the retirement design still hold and shape the fix:
 8. **Oversized specs keep the Deviations section verbatim.** When the Document holds a summary plus permalink instead of the full body, it still carries the preface and the full `## Deviations` section unsummarized. The existing rule "never a partial body" is reworded to "never a partial copy of the frozen sections"; the Deviations section is the one part that is always copied whole. When the project is `none`, no Document exists and the reconciliation commit's permalink in the ledger is the archive.
 9. **Migration reconciles in two tiers.** Completed plans found at inventory predate this rule. Migration creates most sub-issues itself, in Done, with no PR or SHA evidence, so a real reconciliation pass is possible only when dedup matched pre-existing issues that carry PR links or completion comments. The opt-in retirement line item names its tier in the manifest:
    - Dedup matched existing issues with evidence: full reconciliation pass as at go-forward retirement.
-   - Otherwise: write `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` Never write `None recorded` from silence.
+   - Otherwise: append the line `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` to the `## Deviations` section, creating it if absent and keeping any existing entries. Never write `None recorded` from silence.
    In both tiers the reconciled spec file is committed alone (`chore: reconcile <feature> spec deviations`) before the migration commit that deletes it, and the ledger permalink pins that SHA; otherwise the edit would be lost with the deletion.
 10. **The rule lives in the issue-tracker adapter**, alongside the retirement rule it extends. Superpowers' own skills are untouched; brainstorming never sees the section because it is created after approval.
 
@@ -50,7 +50,7 @@ names what the spec said, what was built instead, and why.
 
 - **Frozen region:** from the spec's first `##` heading through the line before `## Deviations` (or end of file when the section does not exist). The header block above the first `##` heading is exempt.
 - **Baseline:** the last commit that touched the spec file before the parent issue was created, found with `git log -1 --before=<parent createdAt> --format=%H -- <spec path>`, where `createdAt` comes from the parent issue. If that returns nothing (spec committed after the parent issue existed), fall back to the commit that added the file (`git log --diff-filter=A --format=%H -- <spec path>`). This tolerates review edits made between the spec's first commit and ticket publication, which is this repo's own convention.
-- **Check:** at retirement, diff the frozen region of the working file against the baseline's frozen region. Any difference is reported as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>` and is not reverted. The human decides.
+- **Check:** at retirement, extract the frozen region from the baseline (`git show <sha>:<path>`) and from the working file with `awk '/^## Deviations$/{exit} /^## /{on=1} on'`, and compare them with `diff -B` so blank-line-only differences are ignored. Any output is reported as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>` and is not reverted. The human decides.
 
 ## Evidence ladder for the reconciliation pass
 

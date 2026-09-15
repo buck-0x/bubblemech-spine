@@ -38,7 +38,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 
 - **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition.
 - **Needs Human:** whenever you stop for input (blocker, failed verification, review gate, unclear instruction), set the issue to the Needs Human state AND post a comment stating the exact question.
-- **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs. Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
+- **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
 
@@ -70,7 +70,7 @@ names what the spec said, what was built instead, and why.
 Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire.
 
 1. **Reconcile the Deviations section**, then commit the spec file alone.
-   - Frozen-region check: the baseline is the last commit that touched the spec before the parent issue was created, `git log -1 --before=<parent createdAt> --format=%H -- <spec path>` (`createdAt` from the parent issue); if that returns nothing, use the commit that added the file, `git log --diff-filter=A --format=%H -- <spec path>`. Diff the frozen region (first `##` heading through the line before `## Deviations`) of the working file against the baseline's. Any difference goes in your report as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>`; never revert it.
+   - Frozen-region check: the baseline is the last commit that touched the spec before the parent issue was created, `git log -1 --before=<parent createdAt> --format=%H -- <spec path>` (`createdAt` from the parent issue); if that returns nothing, use the commit that added the file, `git log --diff-filter=A --format=%H -- <spec path>`. Extract the frozen region (first `##` heading through the line before `## Deviations`) from the baseline and from the working file and compare them, ignoring blank-line-only differences: `diff -B <(git show <baseline sha>:<spec path> | awk '/^## Deviations$/{exit} /^## /{on=1} on') <(awk '/^## Deviations$/{exit} /^## /{on=1} on' <spec path>)`. Any output goes in your report as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>`; never revert it.
    - Evidence, per sub-issue, first rung that yields anything: (1) a PR attachment on the issue: `gh pr view <number> --json title,body,files`; (2) commit SHAs in the completion comment: `git show --stat <sha>` each; (3) neither: add the entry `Unverifiable: <id> has no PR link or completion comment.` and move on. If `gh` is unavailable when a PR exists, fall to rung 2 and note `gh unavailable` in the entry. A sub-issue in Canceled is examined for a Dropped entry regardless of rung; the cancellation is the evidence.
    - Walk the spec's decisions, requirements, interfaces, and scope items against the evidence for Changed, Dropped, and Added items (see "Recording deviations"). Append each unrecorded one as a bullet ending in `(reconstructed at retirement)`.
    - If the section does not exist and nothing diverged, create it with the single line `None recorded; reconciled against all sub-issue evidence at retirement.`
@@ -81,10 +81,15 @@ Spec and plan files live in the repo only while their work is in flight; leftove
    git commit -m "chore: reconcile <feature> spec deviations"
    ```
 
-2. Create a Linear Document titled `Spec: <feature>` in the project and link it from the parent issue. The body opens with the preface below, then the spec file's full content, Deviations included. When Changed or Dropped entries touch a majority of the spec's numbered decisions (or of its top-level sections, when it has none), add the preface's second line. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink; never a partial copy of the frozen sections. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
+2. Create a Linear Document titled `Spec: <feature>` in the project and link it from the parent issue. The body opens with the preface below, then the spec file's full content, Deviations included. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink; never a partial copy of the frozen sections. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
 
    ```markdown
    > Design as approved on <spec date>. The Deviations section at the end records where the build departed from it. For what shipped, the parent issue <parent URL> and its PRs or commits are authoritative.
+   ```
+
+   Only when Changed or Dropped entries touch a majority of the spec's numbered decisions (or of its top-level sections, when it has none), add a second preface line:
+
+   ```markdown
    > Substantially diverged; read the Deviations section first.
    ```
 
