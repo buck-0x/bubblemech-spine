@@ -1,7 +1,7 @@
 # Spec/Plan Retirement Lifecycle
 
 **Date:** 2026-08-28
-**Status:** Approved
+**Status:** Approved; superseded in part by `docs/specs/2026-09-14-spec-deviations-design.md` (decision 3: the archived body opens with a preface and includes the reconciled `## Deviations` section, and the ledger permalink pins the reconciliation commit; decision 6: "never a partial body" becomes "never a partial copy of the frozen sections"; error handling: the reconciliation commit precedes Document creation)
 
 ## Problem
 
