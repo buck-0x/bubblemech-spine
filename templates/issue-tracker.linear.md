@@ -65,7 +65,6 @@ names what the spec said, what was built instead, and why.
 - **Added: bulk-delete endpoint.** No spec basis. Why: needed for the migration script in ENG-147. Commit 3f9a2c1.
 ```
 
-
 ## Retiring specs and plans
 
 Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire.
