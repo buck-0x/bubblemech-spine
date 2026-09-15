@@ -29,6 +29,7 @@ Two constraints from the retirement design still hold and shape the fix:
 9. **Migration reconciles in two tiers.** Completed plans found at inventory predate this rule. Migration creates most sub-issues itself, in Done, with no PR or SHA evidence, so a real reconciliation pass is possible only when dedup matched pre-existing issues that carry PR links or completion comments. The opt-in retirement line item names its tier in the manifest:
    - Dedup matched existing issues with evidence: full reconciliation pass as at go-forward retirement.
    - Otherwise: write `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` Never write `None recorded` from silence.
+   In both tiers the reconciled spec file is committed alone (`chore: reconcile <feature> spec deviations`) before the migration commit that deletes it, and the ledger permalink pins that SHA; otherwise the edit would be lost with the deletion.
 10. **The rule lives in the issue-tracker adapter**, alongside the retirement rule it extends. Superpowers' own skills are untouched; brainstorming never sees the section because it is created after approval.
 
 ## Deviations section format
