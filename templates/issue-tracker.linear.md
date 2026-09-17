@@ -77,8 +77,8 @@ Spec and plan files live in the repo only while their work is in flight; leftove
    - Commit only if the file changed, staging the spec path alone; when the pass changed nothing (the section already held every deviation), skip the commit. Either way the spec's last version is the most recent commit touching it, and that SHA is the ledger permalink. Push before continuing, since the permalink resolves only once the SHA is on the remote, and merge the retiring branch without squashing (or retire on the default branch) so the SHA survives:
 
    ```bash
-   git diff --quiet -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
-   git push
+   git diff --quiet HEAD -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
+   git push -u origin HEAD
    git log -1 --format=%H -- <spec path>
    ```
 
@@ -101,6 +101,7 @@ Spec and plan files live in the repo only while their work is in flight; leftove
 ```bash
 git add docs/agents/design-history.md <spec path> <plan path>
 git commit -m "chore: retire <feature> spec and plan"
+git push
 ```
 
 Order matters: the reconciliation commit (when one is needed) precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; a crash after step 2 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`. If Linear is unreachable, skip retirement, leave the files in place, and add a `SYNC-TODO:` line to your report. Never create per-spec stub files; the ledger is the only pointer the repo keeps.

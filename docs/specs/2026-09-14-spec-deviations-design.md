@@ -70,15 +70,15 @@ The reconciliation step is new and ends in its own commit when it changed the fi
 2. **Reconciliation pass.** Run the frozen-region check. Then, for each sub-issue, gather evidence per the ladder and walk the spec's decisions, requirements, interfaces, and scope items against it for Changed, Dropped, and Added items. Append unrecorded deviations as reconstructed entries. If the section does not exist and nothing diverged, write the `None recorded` line. Commit the spec file alone if it changed; when the pass changed nothing, skip the commit:
 
    ```bash
-   git diff --quiet -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
-   git push
+   git diff --quiet HEAD -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
+   git push -u origin HEAD
    git log -1 --format=%H -- <spec path>
    ```
 
    The last command prints the spec's last version, which is the ledger permalink's SHA; it replaces the template's "current HEAD SHA at retirement time". The push matters because the permalink resolves only once the SHA is on the remote, and the retiring branch must merge without squashing (or retirement happens on the default branch) so the SHA survives.
 3. Create the Linear Document from the file's full body, Deviations included, opening with the preface. Oversized rule per decision 8. (Extended.)
 4. Ledger row, permalink pinned to the spec's last-version SHA. (Adjusted.)
-5. Delete spec and plan files; one retirement commit. (Unchanged.)
+5. Delete spec and plan files; one retirement commit, pushed. (Unchanged apart from the push.)
 
 Ordering guarantees: the reconciliation commit (when one is needed) precedes Document creation, which precedes deletion. A crash after step 2 leaves a committed reconciled spec in the repo; a crash after step 3 leaves a harmless duplicate Document caught by title dedup. Nothing is lost at any point, including for `none`-project repos where step 3 is skipped.
 
