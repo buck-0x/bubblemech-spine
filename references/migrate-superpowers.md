@@ -15,17 +15,26 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 | Plan task | Sub-issue titled `Task N: <name>`; description = that task's steps as a markdown checklist |
 | Task ordering | `blocks` relations following task order (Task N blocks Task N+1) unless the plan marks tasks as parallelizable |
 | Spec (its plan has open work) | Stays in the repo; the parent issue links a repo permalink. No Document is created for an in-flight spec |
-| Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
+| Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: `## Deviations` reconciled and committed at the tier named in the manifest (below), Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
 
 ## Completion rules
 
 - A plan task counts as completed only when every one of its checkboxes is ticked. A task with any unchecked box imports as open, with its already-ticked boxes pre-ticked in the sub-issue description.
 - Import scope is chosen per plan at the confirm gate: open work only; open plus completed; everything. Opted-in completed tasks are created directly in the Done state.
-- A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves both files in place with no spec annotation; the parent issue's provenance line and permalink carry the linkage. During migration, retirement deletions and ledger rows ride the single migration commit rather than per-feature retirement commits.
+- A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves both files in place with no spec annotation; the parent issue's provenance line and permalink carry the linkage. During migration, each retired spec's reconciliation edit is committed alone first (`chore: reconcile <feature> spec deviations`, one commit per plan, so the edit is not lost with the deletion, and the ledger permalink pins that SHA; when the pass changed nothing, no commit is made and the permalink pins the last commit that touched the spec); the deletions and ledger rows then ride the single migration commit rather than per-feature retirement commits.
+
+## Reconciliation tiers at retirement
+
+Completed plans found at inventory predate the Deviations rule, and migration creates most sub-issues itself, in Done, with no PR or commit evidence. The manifest names one of two tiers per proposed retirement:
+
+- **reconciled:** every one of this plan's tasks dedup-matched a pre-existing Linear issue, and each carries a PR attachment or a completion comment with commit SHAs; a partial match is `not reconciled`. Run the adapter's full reconciliation pass (frozen-region check, evidence ladder, reconstructed entries, `None recorded` when nothing diverged).
+- **not reconciled:** anything else. Append the line `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` to the `## Deviations` section, creating the section if absent and keeping any existing entries. Never write `None recorded` from silence, and never reconstruct deviations from git archaeology.
+
+Either way the section is committed alone before the migration commit, per Completion rules.
 
 ## Oversized or asset-laden specs
 
-When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds a short summary plus a commit-pinned permalink to the file's last version instead of the full body. Never paste a partial body. (In-flight specs never get a Document, so this rule only applies at retirement.)
+When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds the preface, a short summary, the full `## Deviations` section verbatim, and a commit-pinned permalink to the file's last version instead of the full body; never a partial copy of the frozen sections. (In-flight specs never get a Document, so this rule only applies at retirement.)
 
 ## Go-forward config: the adapter file
 

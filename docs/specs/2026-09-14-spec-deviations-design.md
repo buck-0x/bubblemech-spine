@@ -25,11 +25,11 @@ Two constraints from the retirement design still hold and shape the fix:
 5. **Every entry cites its evidence:** the issue identifier and the PR or commit SHA. Entries written during the reconciliation pass carry a trailing `(reconstructed at retirement)` so a later reader knows the rationale is inferred from evidence rather than captured live.
 6. **Silence is not a claim.** If retirement finds no deviations, the section is still written, with the single line `None recorded; reconciled against all sub-issue evidence at retirement.` An absent section is exactly the ambiguity this design removes.
 7. **The Document opens with a preface** stating the approval date, that the Deviations section records departures, and that the parent issue and its PRs or commits are authoritative for what shipped. When Changed or Dropped entries touch a majority of the spec's numbered decisions (or of its top-level sections, when it has no numbered decisions), the preface gains one line: `Substantially diverged; read the Deviations section first.` Frozen sections are never rewritten. The preface appears on every Document form, full-body or summary.
-8. **Oversized specs keep the Deviations section verbatim.** When the Document holds a summary plus permalink instead of the full body, it still carries the preface and the full `## Deviations` section unsummarized. The existing rule "never a partial body" is reworded to "never a partial copy of the frozen sections"; the Deviations section is the one part that is always copied whole. When the project is `none`, no Document exists and the reconciliation commit's permalink in the ledger is the archive.
+8. **Oversized specs keep the Deviations section verbatim.** When the Document holds a summary plus permalink instead of the full body, it still carries the preface and the full `## Deviations` section unsummarized. The existing rule "never a partial body" is reworded to "never a partial copy of the frozen sections"; the Deviations section is the one part that is always copied whole. When the project is `none`, no Document exists and the ledger's permalink to the spec's last version is the archive.
 9. **Migration reconciles in two tiers.** Completed plans found at inventory predate this rule. Migration creates most sub-issues itself, in Done, with no PR or SHA evidence, so a real reconciliation pass is possible only when dedup matched pre-existing issues that carry PR links or completion comments. The opt-in retirement line item names its tier in the manifest:
-   - Dedup matched existing issues with evidence: full reconciliation pass as at go-forward retirement.
-   - Otherwise: write `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` Never write `None recorded` from silence.
-   In both tiers the reconciled spec file is committed alone (`chore: reconcile <feature> spec deviations`) before the migration commit that deletes it, and the ledger permalink pins that SHA; otherwise the edit would be lost with the deletion.
+   - Every one of the plan's tasks dedup-matched a pre-existing issue that carries PR links or completion comments with commit SHAs: full reconciliation pass as at go-forward retirement. A partial match is the other tier.
+   - Otherwise: append the line `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` to the `## Deviations` section, creating it if absent and keeping any existing entries. Never write `None recorded` from silence.
+   In both tiers, when the pass changed the file, it is committed alone (`chore: reconcile <feature> spec deviations`) before the migration commit that deletes it, and the ledger permalink pins that SHA; otherwise the edit would be lost with the deletion. When nothing changed, no commit is made and the permalink pins the last commit that touched the spec.
 10. **The rule lives in the issue-tracker adapter**, alongside the retirement rule it extends. Superpowers' own skills are untouched; brainstorming never sees the section because it is created after approval.
 
 ## Deviations section format
@@ -49,8 +49,8 @@ names what the spec said, what was built instead, and why.
 ## Frozen region and baseline
 
 - **Frozen region:** from the spec's first `##` heading through the line before `## Deviations` (or end of file when the section does not exist). The header block above the first `##` heading is exempt.
-- **Baseline:** the last commit that touched the spec file before the parent issue was created, found with `git log -1 --before=<parent createdAt> --format=%H -- <spec path>`, where `createdAt` comes from the parent issue. If that returns nothing (spec committed after the parent issue existed), fall back to the commit that added the file (`git log --diff-filter=A --format=%H -- <spec path>`). This tolerates review edits made between the spec's first commit and ticket publication, which is this repo's own convention.
-- **Check:** at retirement, diff the frozen region of the working file against the baseline's frozen region. Any difference is reported as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>` and is not reverted. The human decides.
+- **Baseline:** the last commit that touched the spec file before the parent issue was created, found with `git log --follow -1 --before=<parent createdAt> --format=%H -- <spec path>`, where `createdAt` comes from the parent issue (the GraphQL reference's issue query returns it) and `--follow` keeps history across a rename. If that returns nothing (spec committed after the parent issue existed), fall back to the commit that added the file (`git log --follow --diff-filter=A -1 --format=%H -- <spec path>`). This tolerates review edits made between the spec's first commit and ticket publication, which is this repo's own convention.
+- **Check:** at retirement, extract the frozen region from the baseline (`git show <sha>:<path>`) and from the working file with `awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on'`, and compare them with `diff -B` so blank-line-only differences are ignored. The awk program skips backtick and tilde fenced code blocks (a closing fence must match the opening character and be at least as long), so a spec that quotes the `## Deviations` heading inside a fence is not truncated there, and it tolerates trailing whitespace on the real heading; `\140` is a backtick in octal, keeping the program free of literal backticks. The session sanity-checks the working side before reporting: it must stop before the real heading and contain no entries; an unclosed fence is the usual cause when it does not. Any output is reported as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>` and is not reverted. The human decides.
 
 ## Evidence ladder for the reconciliation pass
 
@@ -64,29 +64,31 @@ A sub-issue in Canceled is examined for a Dropped entry regardless of rung; its 
 
 ## Retirement flow, revised
 
-The reconciliation step is new and ends in its own commit; the remaining steps are the existing ones with the permalink rule adjusted.
+The reconciliation step is new and ends in its own commit when it changed the file. `<feature>` throughout is the spec's H1 title with any date or "design" decoration dropped, used identically in the Document title, the commit message, and the ledger row. The remaining steps are the existing ones with the permalink rule adjusted.
 
 1. Re-read the parent issue; if any sub-issue is open, do not retire. (Unchanged.)
-2. **Reconciliation pass.** Run the frozen-region check. Then, for each sub-issue, gather evidence per the ladder and walk the spec's decisions, requirements, interfaces, and scope items against it for Changed, Dropped, and Added items. Append unrecorded deviations as reconstructed entries. If the section does not exist and nothing diverged, write the `None recorded` line. Commit the spec file alone:
+2. **Reconciliation pass.** Run the frozen-region check. Then, for each sub-issue, gather evidence per the ladder and walk the spec's decisions, requirements, interfaces, and scope items against it for Changed, Dropped, and Added items. Append unrecorded deviations as reconstructed entries. If the section does not exist and nothing diverged, write the `None recorded` line. Commit the spec file alone if it changed; when the pass changed nothing, skip the commit:
 
    ```bash
-   git add <spec path>
-   git commit -m "chore: reconcile <feature> spec deviations"
+   git diff --quiet HEAD -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
+   git push -u origin HEAD
+   git log -1 --format=%H -- <spec path>
    ```
 
-   This commit is the spec's last version. The ledger permalink is pinned to its SHA, which replaces the template's "current HEAD SHA at retirement time" (the two coincide immediately after this step).
+   The last command prints the spec's last version, which is the ledger permalink's SHA; it replaces the template's "current HEAD SHA at retirement time". The push matters because the permalink resolves only once the SHA is on the remote, and the retiring branch must merge without squashing (or retirement happens on the default branch) so the SHA survives.
 3. Create the Linear Document from the file's full body, Deviations included, opening with the preface. Oversized rule per decision 8. (Extended.)
-4. Ledger row, permalink pinned to the reconciliation commit. (Adjusted.)
-5. Delete spec and plan files; one retirement commit. (Unchanged.)
+4. Ledger row, permalink pinned to the spec's last-version SHA. (Adjusted.)
+5. Delete spec and plan files; one retirement commit, pushed. (Unchanged apart from the push.)
 
-Ordering guarantees: the reconciliation commit precedes Document creation, which precedes deletion. A crash after step 2 leaves a committed reconciled spec in the repo; a crash after step 3 leaves a harmless duplicate Document caught by title dedup. Nothing is lost at any point, including for `none`-project repos where step 3 is skipped.
+Ordering guarantees: the reconciliation commit (when one is needed) precedes Document creation, which precedes deletion. A crash after step 2 leaves a committed reconciled spec in the repo; a crash after step 3 leaves a harmless duplicate Document caught by title dedup. Nothing is lost at any point, including for `none`-project repos where step 3 is skipped.
 
 ## Architecture
 
 Changed files in the plugin:
 
-- `templates/issue-tracker.linear.md`: new "Recording deviations" subsection under the working conventions (format, three kinds, threshold, branch-and-PR placement, completion-comment pointer, frozen-region rule); "Retiring specs and plans" gains the reconciliation step with its commit, the evidence ladder, the preface, the reworded oversized rule, and the permalink pinned to the reconciliation commit.
+- `templates/issue-tracker.linear.md`: new "Recording deviations" section after the working conventions (format, three kinds, threshold, branch-and-PR placement, completion-comment pointer, frozen-region rule); "Retiring specs and plans" gains the reconciliation step with its commit, the evidence ladder, the preface, the reworded oversized rule, and the permalink pinned to the reconciliation commit.
 - `references/fundamentals.md`: entity mapping rows note the Deviations section and header block as the permitted mid-flight edits and the retired Document as carrying the section.
+- `references/graphql.md`: the issue-by-identifier query returns `createdAt` so the baseline lookup works on the GraphQL rung.
 - `references/migrate-superpowers.md`: the two reconciliation tiers for retroactive retirement.
 - `skills/migrate-linear-tracking/SKILL.md`: the manifest's retirement line item names the reconciliation tier.
 - `README.md`: acceptance tests 8 and 9 extended; tests 10 and 11 added.
@@ -105,7 +107,7 @@ Changed files in the plugin:
 
 Extends the README acceptance scenarios:
 
-- **Test 8 (retirement, go-forward) gains:** work three sub-issues. On the first, knowingly deviate from the spec and record it on the sub-issue's branch; verify the entry rides that PR or commit, cites issue and evidence, and the completion comment carries the pointer line. On the second, deviate without recording. Cancel the third. Also edit one line inside the frozen region on a branch. At retirement, verify: a reconciliation commit exists containing one `(reconstructed at retirement)` entry for the second sub-issue and one Dropped entry for the Canceled one; the report carries the frozen-region `SYNC-TODO`; the Document opens with the preface and ends with the Deviations section; the ledger permalink resolves to the reconciliation commit.
+- **Test 8 (retirement, go-forward) gains:** work three sub-issues. On the first, knowingly deviate from the spec and record it on the sub-issue's branch; verify the entry rides that PR or commit, cites issue and evidence, and the completion comment carries the pointer line. On the second, deviate without recording. Cancel the third. Also edit one line inside the frozen region on a branch and merge it. At retirement, verify: a reconciliation commit exists containing one `(reconstructed at retirement)` entry for the second sub-issue and one Dropped entry for the Canceled one; the report carries the frozen-region `SYNC-TODO`; the Document opens with the preface and ends with the Deviations section; the ledger permalink resolves to the reconciliation commit.
 - **Test 9 (retirement, migration) gains:** the manifest line item names the reconciliation tier; a completed plan with no dedup-matched issues produces the `Not reconciled` section, not `None recorded`.
 - **Test 10, new:** retire a plan with no deviations. Verify the Document carries the explicit `None recorded; reconciled against all sub-issue evidence at retirement.` section.
 - **Test 11, new:** retire a plan whose spec is oversized. Verify the Document holds the preface, the summary, the full Deviations section verbatim, and the permalink.

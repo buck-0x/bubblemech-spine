@@ -38,25 +38,73 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 
 - **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition.
 - **Needs Human:** whenever you stop for input (blocker, failed verification, review gate, unclear instruction), set the issue to the Needs Human state AND post a comment stating the exact question.
-- **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs. Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
+- **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
 
+## Recording deviations
+
+While a plan is in flight its spec file is frozen: everything from the first `##` heading down to the line before `## Deviations` (or to end of file when that section does not exist) stays exactly as approved. Only two parts may change: the header block above the first `##` heading (title, Date, Status, superseded annotations) and the `## Deviations` section. Never rewrite the frozen sections to match the build; the spec records intent, and the Deviations section records reality.
+
+When you knowingly depart from the spec while working a sub-issue, record it before moving on. Create the section on first need (never leave it empty), append one bullet on the sub-issue's branch so it rides that PR or commit, and add one line to the sub-issue's completion comment: `Deviation recorded in spec: <short name>` (if Linear is unreachable for that comment, the file entry is still the record; add a `SYNC-TODO:` line to your report). Three kinds count; implementation details the spec never pinned down (file names, internal helpers, test structure) do not:
+
+- **Changed:** the build contradicts a spec decision, requirement, interface, or scope boundary.
+- **Dropped:** a spec item that shipped nowhere. A sub-issue closed as Canceled is always a Dropped candidate.
+- **Added:** a shipped capability with no spec basis.
+
+Every entry cites the issue identifier and the PR or commit SHA. The section is always the file's last section:
+
+```markdown
+## Deviations
+
+Departures from the design above, recorded as they happened. Each entry
+names what the spec said, what was built instead, and why.
+
+- **Spec section 3, retry policy.** Spec: exponential backoff with jitter. Built: fixed 2s retry, three attempts. Why: the upstream API rate-limits per minute, so jitter bought nothing. Issue: ENG-142, PR #88.
+- **Dropped: spec section 5, CSV export.** Not built. Why: deferred after the customer withdrew the requirement. Issue: ENG-150 (closed as Canceled).
+- **Added: bulk-delete endpoint.** No spec basis. Why: needed for the migration script in ENG-147. Commit 3f9a2c1.
+```
+
 ## Retiring specs and plans
 
-Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire.
+Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire. `<feature>` below is the spec's H1 title with any date or "design" decoration dropped; use the same string in the Document title, the reconciliation commit, and the ledger row.
 
-1. Create a Linear Document titled `Spec: <feature>` in the project, containing the spec file's full body, and link it from the parent issue. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds a short summary plus a commit-pinned permalink instead; never a partial body. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
-2. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
-3. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no Document, no ledger row.
-4. Commit the deletions and the ledger row together, staging each path exactly:
+1. **Reconcile the Deviations section**, then commit the spec file alone when it changed.
+   - Frozen-region check: the baseline is the last commit that touched the spec before the parent issue was created, `git log --follow -1 --before=<parent createdAt> --format=%H -- <spec path>` (`createdAt` from the parent issue; the issue query in `docs/agents/linear-graphql.md` returns it, and `--follow` keeps a renamed spec's history); if that returns nothing, use the commit that added the file, `git log --follow --diff-filter=A -1 --format=%H -- <spec path>`. Extract the frozen region (first `##` heading through the line before `## Deviations`) from the baseline and from the working file and compare them, ignoring blank-line-only differences: `diff -B <(git show <baseline sha>:<spec path> | awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on') <(awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on' <spec path>)` (the awk program skips backtick and tilde fenced code blocks so a quoted `## Deviations` heading does not end the region early, and it tolerates trailing whitespace on the real heading; `\140` is a backtick, spelled in octal so the program itself contains none). Sanity-check the working side first: it must stop before the real `## Deviations` heading and contain none of its entries; if it does not, an unclosed fence is the usual cause, so fix the fence and rerun rather than reporting. Any output goes in your report as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>`; never revert it.
+   - Evidence, per sub-issue, first rung that yields anything: (1) a PR attachment on the issue: `gh pr view <number> --json title,body,files`; (2) commit SHAs in the completion comment: `git show --stat <sha>` each; (3) neither: add the entry `Unverifiable: <id> has no PR link or completion comment.` and move on. If `gh` is unavailable when a PR exists, fall to rung 2 and note `gh unavailable` in the entry. A sub-issue in Canceled is examined for a Dropped entry regardless of rung; the cancellation is the evidence.
+   - Walk the spec's decisions, requirements, interfaces, and scope items against the evidence for Changed, Dropped, and Added items (see "Recording deviations"). Append each unrecorded one as a bullet ending in `(reconstructed at retirement)`.
+   - If the section does not exist and nothing diverged, create it with the single line `None recorded; reconciled against all sub-issue evidence at retirement.`
+   - Commit only if the file changed, staging the spec path alone; when the pass changed nothing (the section already held every deviation), skip the commit. Either way the spec's last version is the most recent commit touching it, and that SHA is the ledger permalink. Push before continuing, since the permalink resolves only once the SHA is on the remote, and merge the retiring branch without squashing (or retire on the default branch) so the SHA survives:
+
+   ```bash
+   git diff --quiet HEAD -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
+   git push -u origin HEAD
+   git log -1 --format=%H -- <spec path>
+   ```
+
+2. Create a Linear Document titled `Spec: <feature>` in the project and link it from the parent issue. The body opens with the preface below, then the spec file's full content, Deviations included. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink (the spec's last-version SHA from step 1); never a partial copy of the frozen sections. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
+
+   ```markdown
+   > Design as approved on <spec date>. The Deviations section at the end records where the build departed from it. For what shipped, the parent issue <parent URL> and its PRs or commits are authoritative.
+   ```
+
+   Only when Changed or Dropped entries touch a majority of the spec's numbered decisions (or of its top-level sections, when it has none), add a second preface line:
+
+   ```markdown
+   > Substantially diverged; read the Deviations section first.
+   ```
+
+3. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
+4. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no reconciliation, no Document, no ledger row.
+5. Commit the deletions and the ledger row together, staging each path exactly:
 
 ```bash
 git add docs/agents/design-history.md <spec path> <plan path>
 git commit -m "chore: retire <feature> spec and plan"
+git push
 ```
 
-Order matters: create the Document before deleting files, so a crash leaves a harmless duplicate Document (caught by title dedup on the next attempt), never a lost spec. If Linear is unreachable, skip retirement, leave the files in place, and add a `SYNC-TODO:` line to your report. Never create per-spec stub files; the ledger is the only pointer the repo keeps.
+Order matters: the reconciliation commit (when one is needed) precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; a crash after step 2 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`. If Linear is unreachable, skip retirement, leave the files in place, and add a `SYNC-TODO:` line to your report. Never create per-spec stub files; the ledger is the only pointer the repo keeps.
 
 Ledger format:
 
@@ -71,7 +119,7 @@ treat entries here as open work.
 |---|---|---|---|
 ```
 
-Each row holds: the spec title; the Linear Document URL (or `none`, when the repo tracks without a project); the completion date; a commit-pinned permalink to the file's last version (`https://github.com/<org>/<repo>/blob/<sha>/<path>`, using the current HEAD SHA at retirement time, which survives the deletion).
+Each row holds: the spec title; the Linear Document URL (or `none`, when the repo tracks without a project); the completion date; a commit-pinned permalink to the file's last version (`https://github.com/<org>/<repo>/blob/<sha>/<path>`, where `<sha>` is the spec's last-version SHA from step 1 (the reconciliation commit, or the last commit that touched the spec when the pass changed nothing), which survives the deletion).
 
 <!-- WAYFINDING-SECTION: repos using /wayfinder replace this marker with a "Wayfinding operations" section. Fresh setup: instantiate the linear-tracking plugin's templates/wayfinding-section.linear.md. Retrofit: preserve the existing hand-rolled section verbatim per references/migrate-retrofit.md. -->
 
