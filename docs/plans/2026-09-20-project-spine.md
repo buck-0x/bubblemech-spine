@@ -10,13 +10,14 @@
 
 ## Prerequisite
 
-`docs/plans/2026-09-15-spec-deviations.md` must be fully executed first. Task 2 below edits the retirement section as that plan leaves it (numbered steps 1 through 5, step 1 being the reconciliation commit). Check before starting:
+`docs/plans/2026-09-15-spec-deviations.md` is executed and merged (PR #1 plus follow-up fixes). Task 2 below edits the retirement section as merged: numbered steps 1 through 5, step 1 being the conditional reconciliation commit that pushes. Confirm before starting:
 
 ```bash
 grep -c '^## Recording deviations$' templates/issue-tracker.linear.md
+grep -c 'git push -u origin HEAD' templates/issue-tracker.linear.md
 ```
 
-Expected: `1`. If `0`, stop and execute the deviations plan.
+Expected: `1`, `1`. If either is `0`, stop; the template is not in the state this plan anchors on.
 
 ## Global Constraints
 
@@ -213,19 +214,20 @@ insert:
 
 - [ ] **Step 3: Insert the spine step into the retirement flow and renumber**
 
-In `## Retiring specs and plans`, directly after the reconciliation commit block that ends step 1:
+In `## Retiring specs and plans`, directly after the reconciliation command block that ends step 1:
 
 ````markdown
    ```bash
-   git add <spec path>
-   git commit -m "chore: reconcile <feature> spec deviations"
+   git diff --quiet HEAD -- <spec path> || { git add <spec path>; git commit -m "chore: reconcile <feature> spec deviations"; }
+   git push -u origin HEAD
+   git log -1 --format=%H -- <spec path>
    ```
 ````
 
 insert (keeping one blank line before and after):
 
 ```markdown
-2. **Amend the spine**, when `docs/agents/spine.md` exists; otherwise skip this step. Follow the Spine section's plan-retirement bullet: dispose of each Deviations entry and each `SPINE-TODO:` line, re-verify `A` pointers, then run `amend-spine` with trigger `plan retired: <parent ID>`. This ends in its own `chore: amend spine (plan retired: <parent ID>)` commit, which does not touch the spec file.
+2. **Amend the spine**, when `docs/agents/spine.md` exists; otherwise skip this step. Follow the Spine section's plan-retirement bullet: dispose of each Deviations entry and each `SPINE-TODO:` line, re-verify `A` pointers, then run `amend-spine` with trigger `plan retired: <parent ID>`. This ends in its own pushed `chore: amend spine (plan retired: <parent ID>)` commit, which does not touch the spec file, so the SHA from step 1 stays the spec's last version.
 ```
 
 Then renumber the following four steps. Replace the start of each line exactly:
@@ -242,13 +244,13 @@ Then renumber the following four steps. Replace the start of each line exactly:
 Replace:
 
 ```markdown
-Order matters: the reconciliation commit precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; a crash after step 2 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`.
+Order matters: the reconciliation commit (when one is needed) precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; a crash after step 2 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`.
 ```
 
 with:
 
 ```markdown
-Order matters: the reconciliation commit precedes the spine amendment, the amendment precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; after step 2, a committed spine amendment as well; a crash after step 3 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`.
+Order matters: the reconciliation commit (when one is needed) precedes the spine amendment, the amendment precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; after step 2, a committed spine amendment as well; a crash after step 3 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`.
 ```
 
 The paragraph continues after the anchored sentences (`If Linear is unreachable, ...`); leave the remaining sentences in place.
@@ -361,7 +363,7 @@ Append to the end of `docs/agents/spine-log.md`:
 - Why: <the why input>.
 ```
 
-Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no changes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section instead reads `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
+Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no changes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
 
 ### 5. Regenerate the CLAUDE.md block
 
@@ -377,16 +379,17 @@ The rendered block must stay under 40 lines. If it does not, tell your human par
 
 Move each section's statements into `docs/agents/spine/<section>.md` with these exact file names: `purpose.md`, `constraints.md`, `architecture.md`, `vocabulary.md`, `working.md`. Each file starts with the section heading as an H1 and keeps every line, IDs included. `spine.md` keeps its header block and replaces each section body with one line: `See docs/agents/spine/<file>`. The split is a patch bump with log bullet `- Split sections into docs/agents/spine/ (file exceeded 300 lines).` After a split, `add`, `supersede`, `withdraw`, and `edit` operate on the section files; everything else in this skill is unchanged.
 
-### 7. Commit
+### 7. Commit and push
 
-Stage by exact path and commit alone:
+Stage by exact path, commit alone, and push so the amendment is visible to other sessions immediately (the retirement flow around this step pushes at each stage too):
 
 ```bash
 git add docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md
 git commit -m "chore: amend spine (<trigger>)"
+git push
 ```
 
-On a split, also stage `docs/agents/spine/purpose.md docs/agents/spine/constraints.md docs/agents/spine/architecture.md docs/agents/spine/vocabulary.md docs/agents/spine/working.md`.
+If the branch has no upstream yet, use `git push -u origin HEAD`. On a split, also stage `docs/agents/spine/purpose.md docs/agents/spine/constraints.md docs/agents/spine/architecture.md docs/agents/spine/vocabulary.md docs/agents/spine/working.md`.
 
 ### 8. After committing
 
@@ -709,9 +712,10 @@ Show your human partner the four files, let them edit, then:
 ```bash
 git add docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md docs/agents/issue-tracker.md
 git commit -m "chore: ratify project spine"
+git push
 ```
 
-If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well.
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`.
 
 ## Common Mistakes
 

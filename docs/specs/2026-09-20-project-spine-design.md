@@ -147,7 +147,7 @@ Takes a trigger (`spec approved: <path>`, `plan retired: <ID>`, `human request`,
 2. Bump the version: **major** when a `P` or `C` statement is superseded or withdrawn; **minor** when statements are added or an `A`, `V`, or `W` statement is superseded or withdrawn; **patch** for wording, pointer fixes, block regeneration, the split, and an empty change set (a no-change retirement).
 3. Append the log entry: date, version, trigger, IDs touched, dispositions, why.
 4. Regenerate the CLAUDE.md block and stamp.
-5. Commit `spine.md`, `spine-log.md`, and CLAUDE.md (plus the new section files on a split): `chore: amend spine (<trigger>)`. Nothing else in the commit.
+5. Commit `spine.md`, `spine-log.md`, and CLAUDE.md (plus the new section files on a split): `chore: amend spine (<trigger>)`. Nothing else in the commit. Push it, matching the retirement flow's push-at-each-stage habit.
 6. If `spine.md` now exceeds 300 lines and the trigger was not `split`, offer the split as a follow-up amendment.
 
 ## Amendment triggers
@@ -161,7 +161,7 @@ Takes a trigger (`spec approved: <path>`, `plan retired: <ID>`, `human request`,
 3. Collect any `SPINE-TODO:` lines from the sub-issues' completion comments and dispose of each the same way.
 4. Run `amend-spine` with trigger `plan retired: <ID>`. When nothing changes, the log still gets the `No spine changes` entry.
 
-Ordering in the revised retirement flow: reconcile Deviations (commit) → amend spine (commit) → create Document → ledger row → delete spec and plan (commit). The spine commit does not touch the spec file, so the ledger permalink still pins the reconciliation commit.
+Ordering in the revised retirement flow: reconcile Deviations (commit when changed, push), then amend spine (commit, push), then create Document, then ledger row, then delete spec and plan (commit, push). The spine commit does not touch the spec file, so the ledger permalink still pins the spec's last version from the reconciliation step.
 
 **Human request.** Run `amend-spine` with trigger `human request`.
 
