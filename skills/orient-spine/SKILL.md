@@ -1,6 +1,6 @@
 ---
 name: orient-spine
-description: Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand.
+description: "Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand."
 ---
 
 # Orient Spine

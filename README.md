@@ -31,7 +31,14 @@ The project spine gives sessions orientation. `docs/agents/spine.md` holds ID-st
 
 ## Install
 
-Install the plugin in your harness (for Claude Code: add this directory as a plugin, or install from your marketplace). Then, in a repo that uses mattpocock-skills, run:
+This repo is its own Claude Code marketplace (`.claude-plugin/marketplace.json`). Add it, then install the plugin:
+
+```
+/plugin marketplace add buck-0x/linear-tracking
+/plugin install linear-tracking@linear-tracking
+```
+
+For a local checkout, point the marketplace at the directory instead: `/plugin marketplace add /path/to/linear-tracking`. Then, in a repo that uses mattpocock-skills, run:
 
 ```
 /setup-linear-tracking

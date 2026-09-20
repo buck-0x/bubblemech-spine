@@ -1,6 +1,6 @@
 ---
 name: setup-linear-tracking
-description: Configure a repo that uses mattpocock-skills to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking.
+description: "Configure a repo that uses mattpocock-skills to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking."
 disable-model-invocation: true
 ---
 

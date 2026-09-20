@@ -1,6 +1,6 @@
 ---
 name: amend-spine
-description: Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to (spec approval, plan retirement), or when your human partner asks for a spine change. Never run it on your own initiative outside those events.
+description: "Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to (spec approval, plan retirement), or when your human partner asks for a spine change. Never run it on your own initiative outside those events."
 ---
 
 # Amend Spine
