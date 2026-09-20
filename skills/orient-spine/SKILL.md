@@ -64,8 +64,8 @@ git remote
 
 ### 4. Recent history and open conflicts
 
-- The last five entries of `docs/agents/spine-log.md` (date, version, trigger, first bullet).
-- The last five rows of `docs/agents/design-history.md` when it exists (spec title, completed date).
+- The last five entries of `docs/agents/spine-log.md` (date, version, trigger, first bullet). The file is newest last; present them newest first.
+- The last five rows of `docs/agents/design-history.md` when it exists (spec title, completed date), newest first.
 - In-flight spec header blocks (`docs/specs/*.md`, `docs/superpowers/specs/*.md`; the lines above the first `##` heading): for each line whose label is `Spine conflict:` (with or without the header block's `**` bold markers), queue the warning `unresolved spine conflict: <ID> in <path>`.
 
 ### 5. Print the briefing
@@ -90,8 +90,8 @@ Spine <version>, last amended <date>. <Purpose: the P statements joined into one
 |---|---|---|
 
 ## Recent
-- Amendments: <date> <version> <trigger> <first bullet>, ...
-- Retired: <spec title> (<date>), ...
+- Amendments (newest first): <date> <version> <trigger> <first bullet>, ...
+- Retired (newest first): <spec title> (<date>), ...
 
 ## Warnings
 - <each queued warning, or "none">

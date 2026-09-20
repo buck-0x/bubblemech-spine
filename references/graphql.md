@@ -188,10 +188,10 @@ Issues by number, for the `branch without claim` check (one call for every ident
 query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } } } }
 ```
 
-Project URL, description, and latest update (`createdAt` is the default order and its direction is not documented, so fetch a few and take the node with the latest `createdAt` client-side):
+Project URL, description, and latest update (connections come back newest first, so the single node is the latest; if a live run ever shows the oldest instead, use `last: 1`):
 
 ```graphql
-query { project(id: "PROJECT_ID") { url description projectUpdates(first: 5) { nodes { health body createdAt } } } }
+query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
 ```
 
 Append a line to the project description (read `description` first; send the whole new text; `LINK` is the default-branch link to `docs/agents/spine.md`):

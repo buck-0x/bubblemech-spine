@@ -468,7 +468,7 @@ query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: {
 Project URL, description, and latest update:
 
 ```graphql
-query { project(id: "PROJECT_ID") { url description projectUpdates(first: 5) { nodes { health body createdAt } } } }
+query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
 ```
 
 Append a line to the project description (read `description` first; send the whole new text):
@@ -483,7 +483,7 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 ```bash
 grep -n '^## ' references/graphql.md
 grep -c 'children: { length: { gt: 0 } }' references/graphql.md
-grep -c 'projectUpdates(first: 5)' references/graphql.md
+grep -c 'projectUpdates(first: 1, orderBy: createdAt)' references/graphql.md
 ```
 
 Expected: headings in the order Lookups, Mutations, Wayfinding, Spine, Notes; `1`; `1`.
