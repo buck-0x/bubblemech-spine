@@ -1,0 +1,79 @@
+---
+name: setup-spine
+description: Create a project spine for a repo that tracks work in Linear via linear-tracking. Introspects the repo and Linear project, interviews your human partner section by section, writes docs/agents/spine.md and docs/agents/spine-log.md, generates the CLAUDE.md block, and wires the Spine section into docs/agents/issue-tracker.md. Run once per repo, when your human partner asks to set up the spine.
+disable-model-invocation: true
+---
+
+# Setup Spine
+
+Ratify this repo's project spine: the ID-stable statements a fresh session reads to know what the project is, what it must not do, how it is shaped, what its words mean, and where the working rules live. Run only when your human partner asks.
+
+**Announce at start:** "Using the setup-spine skill to ratify this repo's project spine."
+
+## Process
+
+### 1. Preconditions
+
+- `docs/agents/issue-tracker.md` exists and names Linear; otherwise stop and suggest `/setup-linear-tracking` first.
+- `docs/agents/spine.md` does not exist; if it does, stop, write nothing, and point at `amend-spine`.
+- Working tree clean for `docs/agents/`, `CLAUDE.md`; otherwise warn before continuing.
+
+### 2. Introspect
+
+Read, when present, and draft candidate statements tagged with their source in brackets:
+
+| Source | Feeds |
+|---|---|
+| README (first sections, purpose, install, out of scope) | `P`, `C` |
+| CLAUDE.md, AGENTS.md | `W` pointers; any hard rules become `C` candidates |
+| `docs/agents/issue-tracker.md` | `W-1` pointer; team, project, GitHub integration as `V` rows |
+| `docs/agents/design-history.md` rows | retired features as `A` candidates when the code still exists |
+| In-flight specs and plans (`docs/specs/`, `docs/plans/`, `docs/superpowers/`) | decisions as `C` or `A` candidates; recurring nouns as `V` candidates |
+| Top-level directories and manifest files (`package.json`, `pyproject.toml`, `plugin.json`) | `A` candidates, one per major component, with its path |
+| Linear project description and name (via the access ladder; skip when project is `none` or Linear is unreachable) | `P` candidates |
+
+Every candidate is one to three sentences. Never invent a statement without a source; an unsourced idea is a question for the interview, not a draft line.
+
+### 3. Interview
+
+Walk the human through the draft one section at a time, in spine order: Purpose and success, Constraints and non-goals, Architecture, Vocabulary, Working agreements. For each section show the candidates, then ask them to confirm, edit, strike, or add. Assign IDs in the order confirmed (`P-1`, `P-2`, ...). A section with nothing confirmed gets `None ratified yet.` Working agreements always start with the two template pointers (`W-1` tracker contract, `W-2` CLAUDE.md); add more only if the human names other rule files.
+
+### 4. Write the spine files
+
+1. Copy the plugin's `templates/spine.md` (at the plugin root, two directories up from this SKILL.md) to `docs/agents/spine.md`, substituting `{{PROJECT_NAME}}` (the repo name, or the human's name for it), `{{DATE}}` (today, `YYYY-MM-DD`), and `{{LINEAR_PROJECT_URL}}` (the project's `url` fetched via the access ladder using the tracker contract's project id: MCP `get_project`, or the GraphQL project recipe in `docs/agents/linear-graphql.md`, section "Spine"; `none` when the project is `none` or Linear is unreachable, noted as `SYNC-TODO: fill Linear project URL in spine header`). Replace each section's `None ratified yet.` with the confirmed statements; drop the trailing HTML comment.
+2. Copy `templates/spine-log.md` to `docs/agents/spine-log.md`, substituting `{{PROJECT_NAME}}` and `{{DATE}}`; drop the trailing HTML comment.
+3. Render `templates/spine-block.claude.md` with `{{VERSION}}` `1.0.0` and the live `P` and `C` lines (`- <ID>. <text>`; `- None ratified yet.` when empty). If CLAUDE.md exists, append one blank line and the block; if absent, create CLAUDE.md containing only the block.
+
+### 5. Wire the tracker contract
+
+- If `docs/agents/issue-tracker.md` contains the `SPINE-SECTION` comment marker: replace the marker line with the full body of the plugin's `templates/spine-section.linear.md`.
+- If it lacks the marker (contract predates the marker): insert the section body directly before the `## If this file is not enough` heading, with one blank line on each side.
+- Never touch any other part of the file.
+- If `docs/agents/linear-graphql.md` lacks a `## Spine` heading, overwrite it with the plugin's `references/graphql.md` so the orientation recipes resolve; the file is a verbatim copy by design and carries no repo edits.
+
+### 6. Link both ways
+
+The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: <GitHub permalink to docs/agents/spine.md at HEAD>`. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
+
+### 7. Show, then commit
+
+Show your human partner the four files, let them edit, then:
+
+```bash
+git add docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md docs/agents/issue-tracker.md
+git commit -m "chore: ratify project spine"
+git push
+```
+
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`.
+
+## Common Mistakes
+
+| Mistake | Instead |
+|---|---|
+| Drafting statements with no source | Turn the idea into an interview question |
+| Overwriting an existing spine | Stop; `amend-spine` is the only writer after ratification |
+| Leaving `{{...}}` placeholders or the template comments in the written files | Substitute every placeholder; drop the trailing comments |
+| Rewriting CLAUDE.md | Append the block, or create the file with only the block |
+| Deleting the `WAYFINDING-SECTION` marker while replacing `SPINE-SECTION` | Replace only the spine marker line |
+| Writing status or "current work" into the spine | Never; `orient-spine` derives it from Linear |
