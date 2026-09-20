@@ -164,6 +164,36 @@ Filter client-side: a candidate is on the frontier when every `inverseRelations`
 
 Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assigneeId: null` respectively.
 
+## Spine
+
+Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
+
+Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
+
+```graphql
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { some: {} } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+```
+
+Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
+
+Issues in a named state (run once for `In Progress`, once for `Needs Human`):
+
+```graphql
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
+```
+
+Project URL, description, and latest update:
+
+```graphql
+query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
+```
+
+Append a line to the project description (read `description` first; send the whole new text):
+
+```graphql
+mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: PERMALINK" }) { success } }
+```
+
 ## Notes
 
 - Escape the JSON when embedding GraphQL in `-d`; prefer a heredoc into a variable, or `--data @file`.
