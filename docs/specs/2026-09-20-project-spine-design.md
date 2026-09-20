@@ -107,8 +107,7 @@ Instantiated at a `SPINE-SECTION` marker in `docs/agents/issue-tracker.md`, the 
 - Pointer to `spine.md` and the read-only rule, with the `SPINE-TODO:` convention.
 - The three amendment triggers and the retirement spine step (below).
 - Branch naming: `<ID>-<short-slug>`, for example `ENG-142-retry-policy`.
-- Claim staleness window, default 48 hours, editable here.
-- The spec header `Spine:` line requirement.
+- Claim staleness window, default 72 hours, editable here.
 
 ## Skills
 
@@ -153,7 +152,7 @@ Takes a trigger (`spec approved: <path>`, `plan retired: <ID>`, `human request`,
 
 ## Amendment triggers
 
-**Spec approval.** Before a spec is frozen, the approving session reads `spine.md` and walks the spec's decisions against it. A decision that contradicts a `C` or `A` statement stops for the human: amend the spine, or change the spec. A decision introducing a project-level fact (new component, new term, new boundary, changed success criterion) is promoted to a new statement via `amend-spine` with trigger `spec approved`. The spec's header gains `Spine: A-3, V-7, C-2`, naming the statements it depends on or changed. This is what lets a Deviations entry later say "departs from A-3." The step is documented in the tracker contract's spine section; superpowers' brainstorming skill is untouched.
+**Spec approval.** Before a spec is frozen, the approving session reads `spine.md` and walks the spec's decisions against it. A decision that contradicts a `C` or `A` statement stops for the human: amend the spine, or change the spec. A decision introducing a project-level fact (new component, new term, new boundary, changed success criterion) is promoted to a new statement via `amend-spine` with trigger `spec approved`. The spec itself is not annotated; at retirement the spine step infers which statements a Deviations entry touches from the entry's text and the current `spine.md`. The step is documented in the tracker contract's spine section; superpowers' brainstorming skill is untouched.
 
 **Plan retirement.** A new step in the retirement flow, between the Deviations reconciliation commit and Document creation:
 
@@ -195,7 +194,7 @@ Manual acceptance, added to the README as tests 12 to 16:
 
 12. **Setup.** In a scratch repo with the tracker contract present, run `setup-spine`. Verify `spine.md` at 1.0.0 with every statement traceable to a source or the interview, the `ratified` log entry, a CLAUDE.md block with a stamp matching HEAD, and the tracker contract carrying the spine section with no marker left.
 13. **Orientation.** Create one In Progress issue with a branch pushed today, one with a branch pushed three days ago, one with no branch, one open map with two frontier tickets. Run `orient-spine`. Verify classifications `active`, `possibly stale`, `claimed, no branch`, and the map's frontier count of two.
-14. **Spec approval.** Approve one spec contradicting a `C` statement and one adding a component. Verify the first stops with the conflict recorded in its header, and the second produces a minor amendment commit, a log entry, and a `Spine:` header line.
+14. **Spec approval.** Approve one spec contradicting a `C` statement and one adding a component. Verify the first stops with the conflict recorded in its header, and the second produces a minor amendment commit and a log entry, with the spec file unchanged.
 15. **Retirement.** Retire a plan whose Deviations hold one entry touching an `A` statement and one accepted drift. Verify the amendment commit sits between the reconciliation commit and Document creation, and the log records both dispositions.
 16. **Guardrails.** Hand-edit `spine.md` without a log entry and run `orient-spine`; verify the `edited without log entry` warning. Run `amend-spine` with `regenerate block`; verify a patch bump and a log entry.
 
