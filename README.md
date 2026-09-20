@@ -10,8 +10,13 @@ Track agent work in Linear from any skill framework. This plugin defines framewo
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
+| `templates/spine.md`, `templates/spine-log.md`, `templates/spine-block.claude.md` | The project spine shapes: ID-stable statements, the append-only amendment log, and the generated CLAUDE.md excerpt |
+| `templates/spine-section.linear.md` | The "Spine" section of the tracker contract: read-only rule, amendment triggers, branch-as-claim convention, staleness window; instantiated at the `SPINE-SECTION` marker by `setup-spine` |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
 | `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear |
+| `skills/setup-spine/` | Ratifies a repo's project spine: introspects, interviews, writes the spine files and CLAUDE.md block, wires the tracker contract |
+| `skills/orient-spine/` | Prints a session briefing: stable statements plus open efforts, open maps, claim status per In Progress issue, recent amendments and retirements. Writes nothing |
+| `skills/amend-spine/` | The spine's only writer: applies changes, bumps the version, appends the log entry, regenerates the block, commits the spine files alone |
 | `references/migrate-retrofit.md` | Retrofit lane: upgrading hand-rolled Linear adapter files, wayfinder preserved |
 | `references/migrate-superpowers.md` | Import lane: superpowers specs/plans, including retroactive retirement of completed ones |
 | `references/migrate-scratch.md` | Import lane: mattpocock `.scratch` ticket files |
@@ -21,6 +26,8 @@ Track agent work in Linear from any skill framework. This plugin defines framewo
 mattpocock-skills' designed extension point is `docs/agents/issue-tracker.md`: its `to-tickets`, `triage`, `to-spec`, and `qa` skills read that file and follow it. This plugin's setup skill writes a Linear-flavored version of that file, so no upstream changes and no behavior patching are needed. The template carries the core conventions (entity mapping, `blocks` edges, `agent` label, Needs Human state, completion comments, access ladder) and ends with a self-diagnosis escape hatch that flags when the template approach has hit its limit.
 
 `/wayfinder` uses the same file: it consults the tracker doc's "Wayfinding operations" section for how the map, decision tickets, blocking edges, and frontier queries are expressed. Setup offers to instantiate `templates/wayfinding-section.linear.md` there (map issue labelled `wayfinder:map`, tickets as sub-issues created unassigned, native `blocks` edges, claim by assignment); repos with a hand-rolled section keep theirs verbatim via the migration skill's retrofit lane.
+
+The project spine gives sessions orientation. `docs/agents/spine.md` holds ID-stable statements of purpose, constraints, architecture, vocabulary, and working-agreement pointers; `docs/agents/spine-log.md` holds why each changed. A generated excerpt in CLAUDE.md keeps purpose and constraints always loaded; `orient-spine` adds the live picture from Linear and git (open parent issues, open maps, and whether each In Progress issue has a recently pushed branch behind it). The spine changes only through `amend-spine`, at spec approval, at plan retirement (where the spec's reconciled Deviations are disposed into amendments or accepted drift), or on request.
 
 ## Install
 
@@ -60,6 +67,14 @@ Migration acceptance (see the spec for full detail):
 9. Retirement, migration: in a repo with one completed and one in-flight plan, verify the completed pair is proposed as an opt-in retirement whose manifest line names its tier (`not reconciled` when no dedup-matched issues carry evidence), its `## Deviations` section reads `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` and was committed alone before the migration commit, and the in-flight pair is imported with a permalink link and its files left in place.
 10. Retirement, no deviations: complete a plan whose work matched its spec exactly; verify the Document ends with a `## Deviations` section reading `None recorded; reconciled against all sub-issue evidence at retirement.` rather than omitting the section. Then retire a second plan whose spec already carried a complete `## Deviations` section; verify no reconciliation commit is created and the ledger permalink resolves to the last commit that touched the spec.
 11. Retirement, oversized spec: complete a plan whose spec exceeds 20,000 characters; verify the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink, and no partial copy of the frozen sections.
+
+Spine acceptance:
+
+12. Setup: in a scratch repo with the tracker contract present, run `/setup-spine`. Verify `docs/agents/spine.md` at version 1.0.0 with every statement traceable to an introspection source or the interview, `docs/agents/spine-log.md` holding the `ratified` entry, CLAUDE.md carrying a block stamped `version 1.0.0` under 40 lines, and `docs/agents/issue-tracker.md` carrying the Spine section with no `SPINE-SECTION` marker left.
+13. Orientation: create one In Progress issue with a matching branch pushed today, one with a matching branch last pushed four days ago, one with no branch, and one open map with two frontier tickets. Run `/orient-spine`. Verify the briefing classifies them `active`, `possibly stale`, and `claimed, no branch`, lists the map with frontier size two, and writes no files.
+14. Spec approval: approve one spec contradicting a `C` statement and one adding a component. Verify the first stops with `Spine conflict: <ID> (unresolved)` in its header block and is not frozen, and the second produces a `chore: amend spine (spec approved: <path>)` commit with a minor bump and a log entry, with the spec file unchanged.
+15. Retirement: retire a plan whose Deviations hold one entry touching an `A` statement and one accepted drift. Verify a `chore: amend spine (plan retired: <ID>)` commit sits between the reconciliation commit and Document creation, touches only the three spine files, and the log records both dispositions.
+16. Guardrails: hand-edit `spine.md` without a log entry and run `/orient-spine`; verify the `spine edited without log entry at <sha>` warning and no revert. Run `/amend-spine` with trigger `regenerate block`; verify a patch bump, a log entry, and a block stamped with the new version.
 
 ## Escalation path
 
