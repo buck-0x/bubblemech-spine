@@ -21,7 +21,7 @@ Two constraints from this plugin's existing designs hold: Linear is the source o
 6. **Amendments happen only at events**: spec approval, plan retirement, human request. Each amendment is one commit produced by one skill, `amend-spine`. Between events the spine is read-only; a session that finds it wrong adds a `SPINE-TODO:` line to its completion comment and final report.
 7. **A small always-loaded block** in CLAUDE.md, generated from `spine.md` and stamped with the spine version it came from (a commit SHA is impossible, since the block and the spine land in the same commit), carries the `P` and `C` statements and a pointer to the orientation skill. Under 40 lines.
 8. **Orientation is an explicit skill**, `orient-spine`, run by the human or by a session before it picks up or plans work. It reads the stable layer, derives the volatile layer, and prints a briefing. No auto-trigger.
-9. **Concurrency signal is In Progress plus a matching pushed branch.** A branch matches when its name contains the Linear identifier, case-insensitive, as a whole segment: Linear's own `branchName` format (`btw/eng-142-retry-policy`) and a bare `ENG-142-retry-policy` both match. When the repo has no remote, In Progress alone is the signal and the briefing says so on every run.
+9. **Concurrency signal is In Progress plus a matching pushed branch.** A branch matches when its name contains the Linear identifier, case-insensitive, as a whole segment: Linear's own `branchName` format (`btw/eng-142-retry-policy`) and a bare `ENG-142-retry-policy` both match. Needs Human counts as In Progress for claim purposes: the claim holds while the session waits. When the repo has no remote, In Progress alone is the signal and the briefing says so on every run.
 10. **Home is this plugin.** Templates, skills, and tracker-contract sections live here. The `spine.md` and log formats contain nothing Linear-specific beyond a project URL line and the Linear column of the vocabulary table, so they can move upstream later.
 11. **One file until it is too big.** When `spine.md` passes 300 lines, `amend-spine` offers a split to `docs/agents/spine/<section>.md` with IDs intact, as a separate patch-level amendment.
 
@@ -144,7 +144,7 @@ Linear unreachable: print the stable half, mark the volatile half `unavailable`,
 Takes a trigger (`spec approved: <path>`, `plan retired: <ID>`, `human request`, `regenerate block`, `split`) and the proposed changes. Produces exactly one commit.
 
 1. Apply statement changes: new IDs at the end of their section; superseded or withdrawn markers in place; pointer edits.
-2. Bump the version: **major** when a `P` or `C` statement is superseded or withdrawn; **minor** when statements are added or an `A`, `V`, or `W` statement is superseded; **patch** for wording, pointer fixes, block regeneration, and the split.
+2. Bump the version: **major** when a `P` or `C` statement is superseded or withdrawn; **minor** when statements are added or an `A`, `V`, or `W` statement is superseded or withdrawn; **patch** for wording, pointer fixes, block regeneration, the split, and an empty change set (a no-change retirement).
 3. Append the log entry: date, version, trigger, IDs touched, dispositions, why.
 4. Regenerate the CLAUDE.md block and stamp.
 5. Commit `spine.md`, `spine-log.md`, and CLAUDE.md (plus the new section files on a split): `chore: amend spine (<trigger>)`. Nothing else in the commit.
@@ -173,6 +173,7 @@ Ordering in the revised retirement flow: reconcile Deviations (commit) → amend
 - `skills/setup-spine/`, `skills/orient-spine/`, `skills/amend-spine/`: new.
 - `skills/setup-linear-tracking/SKILL.md`: step 7 offers `setup-spine`, the way step 5 offers wayfinder; declining leaves the marker.
 - `skills/migrate-linear-tracking/SKILL.md` and `references/migrate-retrofit.md`: retrofit lane handles the `SPINE-SECTION` marker for existing contracts. For completed plans retired retroactively in the `Not reconciled` tier, the spine step runs only when the human opts in on the manifest line, since there is no evidence to reconcile against; the log entry then reads `Not reconciled: migrated plan, no evidence.`
+- `references/graphql.md`: new `## Spine` section with the recipes `orient-spine` and `setup-spine` need (open parent issues, issues by state name, project URL and latest update, project description update); `setup-spine` refreshes a repo's `docs/agents/linear-graphql.md` copy when it lacks the section.
 - `references/fundamentals.md`: ninth invariant, **Project spine**: stable framing in the repo with stable IDs, current state derived from the tracker and never written, amendments only at defined events with an append-only log.
 - `README.md`: What's inside table, How it works paragraph, acceptance tests 12 to 16.
 - `docs/specs/2026-09-14-spec-deviations-design.md`: annotated superseded-in-part (retirement flow gains the spine step between reconciliation and Document creation).
@@ -193,7 +194,7 @@ Ordering in the revised retirement flow: reconcile Deviations (commit) → amend
 Manual acceptance, added to the README as tests 12 to 16:
 
 12. **Setup.** In a scratch repo with the tracker contract present, run `setup-spine`. Verify `spine.md` at 1.0.0 with every statement traceable to a source or the interview, the `ratified` log entry, a CLAUDE.md block stamped `1.0.0`, and the tracker contract carrying the spine section with no marker left.
-13. **Orientation.** Create one In Progress issue with a branch pushed today, one with a branch pushed three days ago, one with no branch, one open map with two frontier tickets. Run `orient-spine`. Verify classifications `active`, `possibly stale`, `claimed, no branch`, and the map's frontier count of two.
+13. **Orientation.** Create one In Progress issue with a branch pushed today, one with a branch pushed four days ago, one with no branch, one open map with two frontier tickets. Run `orient-spine`. Verify classifications `active`, `possibly stale`, `claimed, no branch`, and the map's frontier count of two.
 14. **Spec approval.** Approve one spec contradicting a `C` statement and one adding a component. Verify the first stops with the conflict recorded in its header, and the second produces a minor amendment commit and a log entry, with the spec file unchanged.
 15. **Retirement.** Retire a plan whose Deviations hold one entry touching an `A` statement and one accepted drift. Verify the amendment commit sits between the reconciliation commit and Document creation, and the log records both dispositions.
 16. **Guardrails.** Hand-edit `spine.md` without a log entry and run `orient-spine`; verify the `edited without log entry` warning. Run `amend-spine` with `regenerate block`; verify a patch bump and a log entry.

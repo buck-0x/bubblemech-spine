@@ -27,7 +27,7 @@ Expected: `1`. If `0`, stop and execute the deviations plan.
 - Empty section body, exactly: `None ratified yet.`
 - CLAUDE.md block markers, exactly: `<!-- spine:begin generated from docs/agents/spine.md version <x.y.z> -->` and `<!-- spine:end -->`. Block under 40 lines. Nothing outside the markers is touched.
 - Tracker-contract marker, exactly: `<!-- SPINE-SECTION: ... -->` (full text in Task 2), placed after the `WAYFINDING-SECTION` marker and before `## If this file is not enough`.
-- Version bumps: major when a `P` or `C` statement is superseded or withdrawn; minor when statements are added or an `A`, `V`, or `W` statement is superseded; patch for wording, pointer fixes, block regeneration, and the split.
+- Version bumps: major when a `P` or `C` statement is superseded or withdrawn; minor when statements are added or an `A`, `V`, or `W` statement is superseded or withdrawn; patch for wording, pointer fixes, block regeneration, the split, and an empty change set.
 - Amendment commit message, exactly: `chore: amend spine (<trigger>)`, staging only `docs/agents/spine.md`, `docs/agents/spine-log.md`, `CLAUDE.md` (plus `docs/agents/spine/*.md` on a split).
 - Setup commit message, exactly: `chore: ratify project spine`.
 - Triggers, exactly: `ratified`, `spec approved: <path>`, `plan retired: <ID>`, `human request`, `regenerate block`, `split`.
@@ -79,8 +79,7 @@ None ratified yet.
 
 ## Vocabulary
 
-| ID | Term | Means here | In Linear | In code |
-|---|---|---|---|---|
+None ratified yet.
 
 ## Working agreements
 
@@ -92,7 +91,10 @@ Statement format, one per line, one to three sentences:
 - **P-1.** What the project is and who it serves.
 - **C-2.** Out-of-scope item. (superseded by C-4 on 2026-10-03)
 - **A-1.** Component name: one-line role. Lives at `path/`.
-Vocabulary rows: | V-1 | term | meaning here | Linear entity or label | type, module, or path |
+Vocabulary is a table; its header goes in with the first row:
+| ID | Term | Means here | In Linear | In code |
+|---|---|---|---|---|
+| V-1 | term | meaning here | Linear entity or label | type, module, or path |
 A section with no statements holds the single line: None ratified yet.
 -->
 ````
@@ -157,7 +159,7 @@ grep -c 'spine:end' templates/spine-block.claude.md
 grep -c -- '—' templates/spine.md templates/spine-log.md templates/spine-block.claude.md
 ```
 
-Expected: `5`, `4` (three section bodies plus one in the comment), `1`, `1`, `1`, and three `0` lines.
+Expected: `5`, `5` (four section bodies plus one in the comment), `1`, `1`, `1`, and three `0` lines.
 
 - [ ] **Step 5: Commit**
 
@@ -183,7 +185,7 @@ git commit -m "feat: add spine, spine-log, and CLAUDE.md block templates"
 ````markdown
 ## Spine
 
-This repo's project spine is `docs/agents/spine.md`: ID-stable statements of purpose, constraints, architecture, vocabulary, and working agreements, with rationale in `docs/agents/spine-log.md`. Current work state is never written there; it lives in Linear and is derived on demand.
+This repo's project spine is `docs/agents/spine.md`: ID-stable statements of purpose, constraints, architecture, vocabulary, and working agreements, with rationale in `docs/agents/spine-log.md`. Current work state is never written there; it lives in Linear and is derived on demand. This section replaces the `SPINE-SECTION` marker in `docs/agents/issue-tracker.md` and inherits that file's team, project, and access ladder.
 
 - **Read it via orientation.** Before picking up or planning work, run `orient-spine` (linear-tracking plugin). It prints the stable statements plus the live picture: open parent issues, open wayfinder maps, and who holds what.
 - **Never edit it directly.** Between the events below the spine is read-only. If you find it wrong or missing something mid-work, add one line starting `SPINE-TODO:` to the issue's completion comment and to your final report; the retirement step collects these.
@@ -249,6 +251,8 @@ with:
 Order matters: the reconciliation commit precedes the spine amendment, the amendment precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; after step 2, a committed spine amendment as well; a crash after step 3 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`.
 ```
 
+The paragraph continues after the anchored sentences (`If Linear is unreachable, ...`); leave the remaining sentences in place.
+
 - [ ] **Step 5: Add the `SPINE-SECTION` marker**
 
 Directly after the `WAYFINDING-SECTION` marker line and before `## If this file is not enough` (one blank line on each side), insert:
@@ -296,7 +300,7 @@ git commit -m "feat: adapter gains spine section marker, branch-as-claim convent
 ````markdown
 ---
 name: amend-spine
-description: Amend this repo's project spine (docs/agents/spine.md) at a defined event: spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split. Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to, or when your human partner asks for a spine change.
+description: Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to, or when your human partner asks for a spine change.
 disable-model-invocation: true
 ---
 
@@ -324,7 +328,7 @@ Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/s
 
 Work section by section; statements keep their order.
 
-- **add**: next unused number for that section's prefix (highest existing number plus one, counting superseded and withdrawn statements); append as the section's last statement. If the section body is `None ratified yet.`, replace that line with the new statement. Vocabulary adds are table rows `| V-n | term | meaning | Linear | code |`.
+- **add**: next unused number for that section's prefix (highest existing number plus one, counting superseded and withdrawn statements); append as the section's last statement. If the section body is `None ratified yet.`, replace that line with the new statement. Vocabulary adds are table rows `| V-n | term | meaning | Linear | code |`; when the Vocabulary body is `None ratified yet.`, replace it with the table header (`| ID | Term | Means here | In Linear | In code |` then `|---|---|---|---|---|`) followed by the row.
 - **supersede**: append ` (superseded by <new ID> on <today>)` to the old statement's line, then add the replacement as above. Never delete or reword the old line.
 - **withdraw**: append ` (withdrawn <today>)` to the line. Never delete it.
 - **edit**: change the text in place. Allowed only when the meaning is unchanged (typo, moved path, renamed file). If the meaning changes, use supersede instead.
@@ -338,7 +342,7 @@ Compute one bump from the whole change set, taking the highest that applies:
 |---|---|
 | Any `P-` or `C-` statement superseded or withdrawn | major |
 | Any statement added, or any `A-`, `V-`, or `W-` statement superseded or withdrawn | minor |
-| Only edits, `regenerate block`, `split`, or accepted drift | patch |
+| Only edits, `regenerate block`, `split`, accepted drift, or an empty change set (a no-change retirement) | patch |
 
 Write the new `Version:` in the spine header.
 
@@ -357,11 +361,11 @@ Append to the end of `docs/agents/spine-log.md`:
 - Why: <the why input>.
 ```
 
-Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no changes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`).
+Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no changes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section instead reads `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
 
 ### 5. Regenerate the CLAUDE.md block
 
-Render `templates/spine-block.claude.md` (at the plugin root, two directories up from this SKILL.md): `{{VERSION}}` is the new version; `{{P_LINES}}` and `{{C_LINES}}` are one line per live statement (skip lines carrying `(superseded by` or `(withdrawn`), each `- <ID>. <statement text>`; `- None ratified yet.` when a section has none. Then:
+Render `templates/spine-block.claude.md` (at the plugin root, two directories up from this SKILL.md): `{{VERSION}}` is the new version; `{{P_LINES}}` and `{{C_LINES}}` are one line per live statement (when a section body reads `See docs/agents/spine/<file>`, read that file for the statements) (skip lines carrying `(superseded by` or `(withdrawn`), each `- <ID>. <statement text>`; `- None ratified yet.` when a section has none. Then:
 
 - CLAUDE.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->`: replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
 - CLAUDE.md exists without markers: append one blank line and the block at the end.
@@ -387,7 +391,7 @@ On a split, also stage `docs/agents/spine/purpose.md docs/agents/spine/constrain
 ### 8. After committing
 
 - If `docs/agents/spine.md` now exceeds 300 lines (`wc -l`) and the trigger was not `split`, offer the split as a follow-up run of this skill with trigger `split`. Never fold it into the current commit.
-- If any statement added or superseded changes the Linear project URL or the project's one-line purpose, offer to update the Linear project description; when Linear is unreachable, add `SYNC-TODO: update Linear project description pointer` to your report.
+- If any statement added or superseded changes the Linear project URL or the project's one-line purpose, offer to update the Linear project description; when Linear is unreachable, add `SYNC-TODO: add spine pointer to Linear project description` to your report.
 
 ## Common Mistakes
 
@@ -409,12 +413,13 @@ grep -c '^name: amend-spine$' skills/amend-spine/SKILL.md
 grep -c 'disable-model-invocation: true' skills/amend-spine/SKILL.md
 grep -c 'chore: amend spine (<trigger>)' skills/amend-spine/SKILL.md
 grep -c 'No spine changes; reviewed <n> Deviations entries.' skills/amend-spine/SKILL.md
+grep -c 'Not reconciled: migrated plan, no evidence.' skills/amend-spine/SKILL.md
 grep -c 'templates/spine-block.claude.md' skills/amend-spine/SKILL.md
 grep -c '(superseded by <new ID> on <today>)' skills/amend-spine/SKILL.md
 grep -c -- '—' skills/amend-spine/SKILL.md
 ```
 
-Expected: `1`, `1`, `1`, `1`, `1`, `1`, `0`.
+Expected: `1`, `1`, `1`, `2` (the process step and the Common Mistakes row), `1`, `1`, `1`, `0`.
 
 - [ ] **Step 3: Commit**
 
@@ -425,21 +430,68 @@ git commit -m "feat: add amend-spine skill (single writer for the project spine)
 
 ---
 
-### Task 4: `orient-spine` skill
+### Task 4: `orient-spine` skill and its GraphQL recipes
 
 **Files:**
 - Create: `skills/orient-spine/SKILL.md`
+- Modify: `references/graphql.md` (new `## Spine` section before `## Notes`)
 
 **Interfaces:**
 - Consumes: the spine header fields from Task 1; the Spine section's staleness window and the `WAYFINDING-SECTION` frontier rules from Task 2; `amend-spine` with trigger `regenerate block` from Task 3.
-- Produces: the briefing shape referenced by README test 13 (Task 7).
+- Produces: the briefing shape referenced by README test 13 (Task 7); the `## Spine` recipes section that Task 5's setup step re-copies into repos.
+
+- [ ] **Step 0: Add the Spine recipes to `references/graphql.md`**
+
+Insert directly before the `## Notes` heading (one blank line on each side):
+
+````markdown
+## Spine
+
+Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
+
+Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
+
+```graphql
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { some: {} } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+```
+
+Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
+
+Issues in a named state (run once for `In Progress`, once for `Needs Human`):
+
+```graphql
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
+```
+
+Project URL, description, and latest update:
+
+```graphql
+query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
+```
+
+Append a line to the project description (read `description` first; send the whole new text):
+
+```graphql
+mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: PERMALINK" }) { success } }
+```
+````
+
+- [ ] **Step 0b: Verify the recipes landed**
+
+```bash
+grep -n '^## ' references/graphql.md
+grep -c 'children: { some: {} }' references/graphql.md
+grep -c 'projectUpdates(first: 1' references/graphql.md
+```
+
+Expected: headings in the order Lookups, Mutations, Wayfinding, Spine, Notes; `1`; `1`.
 
 - [ ] **Step 1: Write `skills/orient-spine/SKILL.md`**
 
 ````markdown
 ---
 name: orient-spine
-description: Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git: open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, and recent amendments and retirements. Writes nothing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand.
+description: Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand.
 ---
 
 # Orient Spine
@@ -452,7 +504,7 @@ Print a briefing: what this project is and must not do, what is in flight, who h
 
 ### 1. Stable read
 
-1. Read `docs/agents/spine.md`. If missing, stop: "No project spine in this repo; run setup-spine to create one."
+1. Read `docs/agents/spine.md`. If missing, stop: "No project spine in this repo; run setup-spine to create one." When a section body reads `See docs/agents/spine/<file>`, read that file for the section's statements.
 2. Read the `Version:` from the header. Read CLAUDE.md's block marker `<!-- spine:begin generated from docs/agents/spine.md version <x.y.z> -->`. If CLAUDE.md or the marker is missing, or the versions differ, queue the warning `spine block stale` and, at the end, offer to run `amend-spine` with trigger `regenerate block`.
 3. Integrity check:
 
@@ -466,11 +518,11 @@ Print a briefing: what this project is and must not do, what is in flight, who h
 
 ### 2. Work map from Linear
 
-Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`). If neither is available, or Linear errors, queue `Linear unavailable`, skip to step 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
+Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine"; if that file lacks the section, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to step 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
 
 - **Open parent issues:** issues on the team (in the project when not `none`) whose state type is not `completed` or `canceled` and that have at least one sub-issue. For each: identifier, title, state name, open sub-issue count, and whether the description carries a repo permalink to a spec.
 - **Open maps:** when the Wayfinding section exists, open issues labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
-- **In Progress issues:** every issue on the team in a state named `In Progress` or `Needs Human`, with identifier, title, assignee, and state.
+- **In Progress issues:** every issue on the team in a state named `In Progress` or `Needs Human` (a Needs Human issue is still claimed; the session is waiting, not gone), with identifier, title, assignee, and state.
 - **Latest project update:** when the project is not `none` and the tooling exposes project updates, the newest one's health and first line. Otherwise omit the line silently.
 
 ### 3. Claim check
@@ -480,12 +532,15 @@ git remote
 ```
 
 - **No output (no remote):** every In Progress or Needs Human issue is classified `active (state-only fallback)`; queue the standing warning `state-only fallback in effect`.
-- **Remote present:**
+- **Remote present:** use the first listed remote, whatever its name.
 
   ```bash
-  git fetch --prune origin
-  git for-each-ref --format='%(refname:short) %(committerdate:iso-strict)' refs/remotes/origin
+  remote=$(git remote | head -1)
+  git fetch --prune "$remote"
+  git for-each-ref --format='%(refname:short) %(committerdate:iso-strict)' "refs/remotes/$remote"
   ```
+
+  The printed names carry the `<remote>/` prefix; the `/` segment boundary below handles it.
 
   For each In Progress or Needs Human issue, find branches whose name contains the identifier as a whole segment: compare case-insensitively, and require the character before the match to be `/`, `-`, or start of name, and the character after to be `/`, `-`, or end of name. Then classify:
 
@@ -495,7 +550,7 @@ git remote
   | Matching branches exist, all older than the window | `possibly stale` |
   | No matching branch | `claimed, no branch` |
 
-  Also collect `branch without claim`: remote branches whose name contains the identifier of an open team issue that is not In Progress or Needs Human. Report these under warnings with the branch name and issue.
+  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Also collect `branch without claim`: remote branches whose name contains the identifier of an open team issue that is not In Progress or Needs Human. Report these under warnings with the branch name and issue.
 
 ### 4. Recent history and open conflicts
 
@@ -571,8 +626,8 @@ Expected: `1`, `0` (this skill may be model-invoked), then seven counts each at 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add skills/orient-spine/SKILL.md
-git commit -m "feat: add orient-spine skill (stable read plus derived work map and claim check)"
+git add skills/orient-spine/SKILL.md references/graphql.md
+git commit -m "feat: add orient-spine skill and its GraphQL recipes"
 ```
 
 ---
@@ -632,7 +687,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 ### 4. Write the spine files
 
-1. Copy the plugin's `templates/spine.md` (at the plugin root, two directories up from this SKILL.md) to `docs/agents/spine.md`, substituting `{{PROJECT_NAME}}` (the repo name, or the human's name for it), `{{DATE}}` (today, `YYYY-MM-DD`), and `{{LINEAR_PROJECT_URL}}` (the project URL, or `none`). Replace each section's `None ratified yet.` with the confirmed statements; drop the trailing HTML comment.
+1. Copy the plugin's `templates/spine.md` (at the plugin root, two directories up from this SKILL.md) to `docs/agents/spine.md`, substituting `{{PROJECT_NAME}}` (the repo name, or the human's name for it), `{{DATE}}` (today, `YYYY-MM-DD`), and `{{LINEAR_PROJECT_URL}}` (the project's `url` fetched via the access ladder using the tracker contract's project id: MCP `get_project`, or the GraphQL project recipe in `docs/agents/linear-graphql.md`, section "Spine"; `none` when the project is `none` or Linear is unreachable, noted as `SYNC-TODO: fill Linear project URL in spine header`). Replace each section's `None ratified yet.` with the confirmed statements; drop the trailing HTML comment.
 2. Copy `templates/spine-log.md` to `docs/agents/spine-log.md`, substituting `{{PROJECT_NAME}}` and `{{DATE}}`; drop the trailing HTML comment.
 3. Render `templates/spine-block.claude.md` with `{{VERSION}}` `1.0.0` and the live `P` and `C` lines (`- <ID>. <text>`; `- None ratified yet.` when empty). If CLAUDE.md exists, append one blank line and the block; if absent, create CLAUDE.md containing only the block.
 
@@ -641,6 +696,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 - If `docs/agents/issue-tracker.md` contains the `SPINE-SECTION` comment marker: replace the marker line with the full body of the plugin's `templates/spine-section.linear.md`.
 - If it lacks the marker (contract predates the marker): insert the section body directly before the `## If this file is not enough` heading, with one blank line on each side.
 - Never touch any other part of the file.
+- If `docs/agents/linear-graphql.md` lacks a `## Spine` heading, overwrite it with the plugin's `references/graphql.md` so the orientation recipes resolve; the file is a verbatim copy by design and carries no repo edits.
 
 ### 6. Link both ways
 
@@ -654,6 +710,8 @@ Show your human partner the four files, let them edit, then:
 git add docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md docs/agents/issue-tracker.md
 git commit -m "chore: ratify project spine"
 ```
+
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well.
 
 ## Common Mistakes
 
@@ -1009,7 +1067,7 @@ git commit -m "docs: fundamentals gain the spine invariant; README documents spi
 - [ ] **Step 1: Run the sweep**
 
 ```bash
-grep -rn -- '—' --include='*.md' . --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git
+grep -rn -- '—' --include='*.md' . --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git --exclude=migrate-scratch.md
 grep -rn '{{' templates/spine.md templates/spine-log.md templates/spine-block.claude.md | grep -v 'PROJECT_NAME\|DATE\|LINEAR_PROJECT_URL\|VERSION\|P_LINES\|C_LINES'
 grep -rln 'setup-spine' skills README.md | sort
 grep -rln 'orient-spine' skills templates README.md references | sort
@@ -1017,7 +1075,7 @@ grep -rln 'amend-spine' skills templates README.md references | sort
 grep -c 'SPINE-SECTION' templates/issue-tracker.linear.md templates/spine-section.linear.md skills/setup-spine/SKILL.md references/migrate-retrofit.md
 ```
 
-Expected: no output; no output; `setup-spine` appears in `README.md`, `skills/migrate-linear-tracking/SKILL.md`, `skills/setup-linear-tracking/SKILL.md`, `skills/setup-spine/SKILL.md`, `skills/amend-spine/SKILL.md`, `skills/orient-spine/SKILL.md`; `orient-spine` appears in at least `README.md`, `skills/orient-spine/SKILL.md`, `templates/spine.md`, `templates/spine-block.claude.md`, `templates/spine-section.linear.md`, `skills/setup-linear-tracking/SKILL.md`; `amend-spine` appears in at least `README.md`, `skills/amend-spine/SKILL.md`, `skills/orient-spine/SKILL.md`, `skills/setup-spine/SKILL.md`, `skills/migrate-linear-tracking/SKILL.md`, `templates/spine.md`, `templates/spine-block.claude.md`, `templates/spine-section.linear.md`, `templates/issue-tracker.linear.md`; the last command prints a count of at least `1` for each of the four files.
+Expected: no output (the `migrate-scratch.md` exclusion covers two intentional em dashes quoted from the mattpocock ticket format); no output; `setup-spine` appears in `README.md`, `skills/migrate-linear-tracking/SKILL.md`, `skills/setup-linear-tracking/SKILL.md`, `skills/setup-spine/SKILL.md`, `skills/amend-spine/SKILL.md`, `skills/orient-spine/SKILL.md`; `orient-spine` appears in at least `README.md`, `skills/orient-spine/SKILL.md`, `templates/spine.md`, `templates/spine-block.claude.md`, `templates/spine-section.linear.md`, `skills/setup-linear-tracking/SKILL.md`; `amend-spine` appears in at least `README.md`, `skills/amend-spine/SKILL.md`, `skills/orient-spine/SKILL.md`, `skills/setup-spine/SKILL.md`, `skills/migrate-linear-tracking/SKILL.md`, `templates/spine.md`, `templates/spine-block.claude.md`, `templates/spine-section.linear.md`, `templates/issue-tracker.linear.md`; the last command prints a count of at least `1` for each of the four files.
 
 - [ ] **Step 2: Fix and commit anything the sweep found**
 
