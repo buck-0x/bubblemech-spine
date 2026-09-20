@@ -22,7 +22,7 @@ Work is never blocked on Linear availability.
 
 ## Triage labels
 
-The five canonical triage roles map to Linear labels of the same name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. If this team uses different label strings, they are listed here as overrides:
+The five canonical triage roles map to Linear labels of the same name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. If this team uses different label or state strings (for example an existing `Blocked` state mapped to Needs Human), they are listed here as overrides:
 
 - (no overrides)
 

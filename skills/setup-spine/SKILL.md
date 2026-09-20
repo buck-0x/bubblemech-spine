@@ -56,7 +56,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 ### 6. Link both ways
 
-The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: <GitHub permalink to docs/agents/spine.md at HEAD>`. Ask now and record the answer; step 7 makes the Linear write after the push, so the permalink resolves to a commit that contains the file. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
+The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: <GitHub permalink to docs/agents/spine.md at the ratify commit>`. Ask now and record the answer; step 7 makes the Linear write after the push, so the permalink resolves to a commit that contains the file. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
 
 ### 7. Show, then commit
 

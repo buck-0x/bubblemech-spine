@@ -48,7 +48,7 @@ query { team(id: "TEAM_ID") { labels { nodes { id name } } } }
 Issue by identifier (status, description, branch name, creation time for the retirement baseline; re-read before acting):
 
 ```graphql
-query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name } } }
+query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } } }
 ```
 
 Sub-issues and relations of a parent:
