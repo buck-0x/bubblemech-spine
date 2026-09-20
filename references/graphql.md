@@ -171,7 +171,7 @@ Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { some: {} } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
@@ -182,18 +182,22 @@ Issues in a named state (run once for `In Progress`, once for the state the cont
 query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
 ```
 
-The `branch without claim` check needs no recipe of its own: look each leftover identifier up with the issue-by-identifier query in the Lookups section, one query per identifier.
-
-Project URL, description, and latest update:
+Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`):
 
 ```graphql
-query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } } } }
 ```
 
-Append a line to the project description (read `description` first; send the whole new text):
+Project URL, description, and latest update (`createdAt` is the default order and its direction is not documented, so fetch a few and take the node with the latest `createdAt` client-side):
 
 ```graphql
-mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: PERMALINK" }) { success } }
+query { project(id: "PROJECT_ID") { url description projectUpdates(first: 5) { nodes { health body createdAt } } } }
+```
+
+Append a line to the project description (read `description` first; send the whole new text; `LINK` is the default-branch link to `docs/agents/spine.md`):
+
+```graphql
+mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: LINK" }) { success } }
 ```
 
 ## Notes
@@ -201,3 +205,4 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 - Escape the JSON when embedding GraphQL in `-d`; prefer a heredoc into a variable, or `--data @file`.
 - Rate limits are generous for this workflow's volume; on a 429, wait and retry once, then fall back per the access ladder.
 - The `branchName` field on an issue is the Linear-formatted branch name; use it verbatim for the feature branch.
+- List recipes use `first: 100` and no paging. When a team may exceed that, add `pageInfo { hasNextPage endCursor }` to the selection and repeat with `after: "<endCursor>"` until `hasNextPage` is false.

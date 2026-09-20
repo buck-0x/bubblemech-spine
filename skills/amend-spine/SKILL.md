@@ -57,10 +57,11 @@ Append to the end of `docs/agents/spine-log.md`:
 - Withdrew <ID>: <one-line reason>.
 - Edited <ID>: <what changed>.
 - Accepted drift, no spine change: <note>.
+- Regenerated CLAUDE.md block.
 - Why: <the why input>.
 ```
 
-Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no statement changes and no accepted-drift notes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
+Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `regenerate block` the only change bullet is `Regenerated CLAUDE.md block.`; for `split`, the bullet named in step 6. For `plan retired` with no statement changes and no accepted-drift notes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
 
 ### 5. Regenerate the CLAUDE.md block
 

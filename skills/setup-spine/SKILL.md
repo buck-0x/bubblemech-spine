@@ -56,7 +56,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 ### 6. Link both ways
 
-The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: <GitHub permalink to docs/agents/spine.md at the ratify commit>`. Ask now and record the answer; step 7 makes the Linear write after the push, so the permalink resolves to a commit that contains the file. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
+The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: https://github.com/<org>/<repo>/blob/<default branch>/docs/agents/spine.md`. The link points at the default branch, not a commit, so it keeps resolving to the current spine after every amendment; take the branch name from `git symbolic-ref --short refs/remotes/<remote>/HEAD` (drop the `<remote>/` prefix) and ask your human partner when that ref is missing. Ask now and record the answer; step 7 makes the Linear write after the push. If the ratify commit lands on another branch, say so: the link resolves once it reaches the default branch. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
 
 ### 7. Show, then commit
 
@@ -68,7 +68,7 @@ git commit -m "chore: ratify project spine"
 git push
 ```
 
-If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`. If the link was accepted in step 6, now that the commit is pushed, append `Project spine: <GitHub permalink to docs/agents/spine.md at the ratify commit>` to the Linear project description.
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`. If the link was accepted in step 6, now that the commit is pushed, append the `Project spine:` line from step 6 to the Linear project description (read the description first; send the whole new text).
 
 ## Common Mistakes
 

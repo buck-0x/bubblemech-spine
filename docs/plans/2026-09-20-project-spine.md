@@ -454,7 +454,7 @@ Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { some: {} } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
@@ -468,7 +468,7 @@ query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: {
 Project URL, description, and latest update:
 
 ```graphql
-query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
+query { project(id: "PROJECT_ID") { url description projectUpdates(first: 5) { nodes { health body createdAt } } } }
 ```
 
 Append a line to the project description (read `description` first; send the whole new text):
@@ -482,8 +482,8 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 
 ```bash
 grep -n '^## ' references/graphql.md
-grep -c 'children: { some: {} }' references/graphql.md
-grep -c 'projectUpdates(first: 1' references/graphql.md
+grep -c 'children: { length: { gt: 0 } }' references/graphql.md
+grep -c 'projectUpdates(first: 5)' references/graphql.md
 ```
 
 Expected: headings in the order Lookups, Mutations, Wayfinding, Spine, Notes; `1`; `1`.
@@ -1070,7 +1070,7 @@ git commit -m "docs: fundamentals gain the spine invariant; README documents spi
 - [ ] **Step 1: Run the sweep**
 
 ```bash
-grep -rn -- '—' --include='*.md' . --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git --exclude=migrate-scratch.md
+grep -rn --include='*.md' --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git --exclude=migrate-scratch.md -e '—' .
 grep -rn '{{' templates/spine.md templates/spine-log.md templates/spine-block.claude.md | grep -v 'PROJECT_NAME\|DATE\|LINEAR_PROJECT_URL\|VERSION\|P_LINES\|C_LINES'
 grep -rln 'setup-spine' skills README.md | sort
 grep -rln 'orient-spine' skills templates README.md references | sort

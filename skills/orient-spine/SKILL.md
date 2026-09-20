@@ -15,14 +15,15 @@ Print a briefing: what this project is and must not do, what is in flight, who h
 
 1. Read `docs/agents/spine.md`. If missing, stop: "No project spine in this repo; run setup-spine to create one." When a section body reads `See docs/agents/spine/<file>`, read that file for the section's statements.
 2. Read the `Version:` from the header. Read CLAUDE.md's block marker `<!-- spine:begin generated from docs/agents/spine.md version <x.y.z> -->`. If CLAUDE.md or the marker is missing, or the versions differ, queue the warning `spine block stale` and, at the end, offer to run `amend-spine` with trigger `regenerate block`.
-3. Integrity check:
+3. Integrity check, over `docs/agents/spine.md` and, after a split, `docs/agents/spine/*.md`:
 
    ```bash
-   sha=$(git log -1 --format=%H -- docs/agents/spine.md)
+   git status --porcelain -- docs/agents/spine.md docs/agents/spine
+   sha=$(git log -1 --format=%H -- docs/agents/spine.md docs/agents/spine)
    git show --name-only --format= "$sha" | grep -c '^docs/agents/spine-log.md$'
    ```
 
-   If the count is `0`, queue the warning `spine edited without log entry at <sha>`. Do not revert anything; your human partner decides.
+   If the first command prints anything, queue the warning `spine edited without log entry at working tree`. If the count is `0`, queue the warning `spine edited without log entry at <sha>`. Do not revert anything; your human partner decides.
 4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, the state name the contract maps to Needs Human (its Triage labels section lists accepted label and state mappings as overrides; default `Needs Human` when no override exists), whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a Wayfinding section exists (any `## ` heading whose text contains `Wayfinding`; retrofit repos keep their hand-rolled heading verbatim).
 
 ### 2. Work map from Linear
@@ -49,7 +50,7 @@ git remote
   git for-each-ref --format='%(refname:short) %(committerdate:iso-strict)' "refs/remotes/$remote"
   ```
 
-  The printed names carry the `<remote>/` prefix; the `/` segment boundary below handles it.
+  The printed names carry the `<remote>/` prefix; the `/` segment boundary below handles it. If the fetch fails (offline, expired credentials), continue with the remote-tracking refs already present and queue the warning `branch list may be stale: fetch failed`. The tip's committer date is the proxy for push time (git records none); a branch pushed today whose tip commit is older than the window still reads `possibly stale`, so say so if your human partner disputes a classification.
 
   For each In Progress or Needs Human issue, find branches whose name contains the identifier as a whole segment: compare case-insensitively, and require the character before the match to be `/`, `-`, or start of name, and the character after to be `/`, `-`, or end of name. Then classify:
 
@@ -59,13 +60,13 @@ git remote
   | Matching branches exist, all older than the window | `possibly stale` |
   | No matching branch | `claimed, no branch` |
 
-  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Then collect `branch without claim` from the same branch list, without sweeping the team: extract every `<TEAM_KEY>-<n>` token that stands as a whole segment in a branch name, drop the ones already matched to an In Progress or Needs Human issue above, and look the rest up one identifier at a time (MCP `get_issue`, or the issue-by-identifier query in the Lookups section of `docs/agents/linear-graphql.md`, one query per identifier). Report each whose `state.type` is neither `completed` nor `canceled` under warnings as `branch without claim: <branch> (<ID>, <state name>)`.
+  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Then collect `branch without claim` from the same branch list, without sweeping the team: extract every `<TEAM_KEY>-<n>` token that stands as a whole segment in a branch name, drop the ones already matched to an In Progress or Needs Human issue above, uppercase them (Linear's `branchName` format is lowercase), and look them up in one call with the issues-by-number recipe in the Spine section of `docs/agents/linear-graphql.md` (MCP: `list_issues` on the team, matched by identifier; `get_issue` per identifier only when that is all the tooling offers). Report each whose `state.type` is neither `completed` nor `canceled` under warnings as `branch without claim: <branch> (<ID>, <state name>)`.
 
 ### 4. Recent history and open conflicts
 
 - The last five entries of `docs/agents/spine-log.md` (date, version, trigger, first bullet).
 - The last five rows of `docs/agents/design-history.md` when it exists (spec title, completed date).
-- In-flight spec header blocks (`docs/specs/*.md`, `docs/superpowers/specs/*.md`; the lines above the first `##` heading): for each line starting `Spine conflict:`, queue the warning `unresolved spine conflict: <ID> in <path>`.
+- In-flight spec header blocks (`docs/specs/*.md`, `docs/superpowers/specs/*.md`; the lines above the first `##` heading): for each line whose label is `Spine conflict:` (with or without the header block's `**` bold markers), queue the warning `unresolved spine conflict: <ID> in <path>`.
 
 ### 5. Print the briefing
 

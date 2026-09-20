@@ -17,6 +17,7 @@ Entry format:
 - Superseded C-2 by C-4: CSV export moved from out-of-scope to deferred.
 - Withdrew V-3: the term is no longer used.
 - Edited A-4: pointer moved to `src/export/worker.ts`; meaning unchanged.
+- Regenerated CLAUDE.md block.
 - Accepted drift, no spine change: retry policy (Deviations entry 1 of the widget spec).
 - Split sections into docs/agents/spine/ (file exceeded 300 lines).
 - Why: one or two sentences citing the issue, PR, or conversation.

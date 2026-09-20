@@ -70,11 +70,11 @@ Migration acceptance (see the spec for full detail):
 
 Spine acceptance:
 
-12. Setup: in a scratch repo with the tracker contract present, run `/setup-spine`. Verify `docs/agents/spine.md` at version 1.0.0 with every statement traceable to an introspection source or the interview, `docs/agents/spine-log.md` holding the `ratified` entry, CLAUDE.md carrying a block stamped `version 1.0.0` under 40 lines, and `docs/agents/issue-tracker.md` carrying the Spine section with no `SPINE-SECTION` marker left.
+12. Setup: in a scratch repo with the tracker contract present, run `/setup-spine`. Verify `docs/agents/spine.md` at version 1.0.0 with every statement traceable to an introspection source or the interview, `docs/agents/spine-log.md` holding the `ratified` entry, CLAUDE.md carrying a block stamped `version 1.0.0` under 40 lines, and `docs/agents/issue-tracker.md` carrying the Spine section with no `<!-- SPINE-SECTION` marker left.
 13. Orientation: create one In Progress issue with a matching branch pushed today, one with a matching branch last pushed four days ago, one with no branch, and one open map with two frontier tickets. Run `/orient-spine`. Verify the briefing classifies them `active`, `possibly stale`, and `claimed, no branch`, lists the map with frontier size two, and writes no files.
 14. Spec approval: approve one spec contradicting a `C` statement and one adding a component. Verify the first stops with `Spine conflict: <ID> (unresolved)` in its header block and is not frozen, and the second produces a `chore: amend spine (spec approved: <path>)` commit with a minor bump and a log entry, with the spec file unchanged.
 15. Retirement: retire a plan whose Deviations hold one entry touching an `A` statement and one accepted drift. Verify a `chore: amend spine (plan retired: <ID>)` commit sits between the reconciliation commit and Document creation, touches only the three spine files, and the log records both dispositions.
-16. Guardrails: hand-edit `spine.md` without a log entry and run `/orient-spine`; verify the `spine edited without log entry at <sha>` warning and no revert. Run `/amend-spine` with trigger `regenerate block`; verify a patch bump, a log entry, and a block stamped with the new version.
+16. Guardrails: hand-edit and commit `spine.md` without a log entry and run `/orient-spine`; verify the `spine edited without log entry at <sha>` warning and no revert (an uncommitted hand edit reports `at working tree` instead). Run `/amend-spine` with trigger `regenerate block`; verify a patch bump, a log entry, and a block stamped with the new version.
 
 ## Escalation path
 

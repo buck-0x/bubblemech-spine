@@ -207,3 +207,11 @@ Manual acceptance, added to the README as tests 12 to 16:
 - Consistency gating as a blocking CI check; the spec-approval walk is a session step, not automation.
 - Per-statement Linear issues or labels.
 - Changes to superpowers' or mattpocock-skills' own skills.
+
+## Deviations
+
+Departures from the design above, recorded as they happened. Each entry
+names what the spec said, what was built instead, and why.
+
+- **Skills, setup-spine step 5 (link both ways).** Spec: the Linear project description points at the spine's repo permalink. Built: a link to `docs/agents/spine.md` on the default branch. Why: a commit-pinned permalink freezes at version 1.0.0 and nothing refreshes it after amendments; the pointer's job is to find the current spine. PR #2.
+- **Added: Publishing tickets pointer.** No spec basis; "Changes to existing pieces" lists only the marker, the branch convention, and the retirement step for the adapter. Built: a "Spine walk before publishing" bullet in the adapter's Publishing tickets section that routes the approving session to the Spine section's spec-approval walk. Why: to-tickets is the flow that runs at approval; without the pointer the walk was reachable only through a nested bullet elsewhere in the file. PR #2.

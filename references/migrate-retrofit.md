@@ -8,7 +8,7 @@ Read when `/migrate-linear-tracking` detects a `docs/agents/issue-tracker.md` th
 - Also read `docs/agents/triage-labels.md` when present; hand-rolled repos keep their label vocabulary there, and the merge must fold it in.
 - If the file names GitHub, GitLab, or local files instead, this lane does not apply; the import lanes may still apply, and re-pointing the file at Linear is a tracker switch that must be flagged at the confirm gate.
 - An adapter that already carries this plugin's template structure (the `WAYFINDING-SECTION` marker or the template's section headings) is already conformant: skip the file merge and inventory only provisioning and backfill gaps, plus the spine marker check below.
-- Spine marker: note whether the file carries a `## Spine` section or the `SPINE-SECTION` marker. A conformant adapter that predates the marker gets the marker proposed as a one-line addition placed directly before the `## If this file is not enough` heading; a hand-rolled adapter gets it through the merge skeleton.
+- Spine marker: note whether the file carries a `## Spine` section or the `<!-- SPINE-SECTION` marker (the section's own text mentions the bare word, so match the comment opener). A conformant adapter that predates the marker gets the marker proposed as a one-line addition placed directly before the `## If this file is not enough` heading; a hand-rolled adapter gets it through the merge skeleton.
 
 ## Inventory
 
