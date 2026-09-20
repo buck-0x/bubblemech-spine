@@ -41,6 +41,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
+- **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked.
 
 ## Recording deviations
 
@@ -82,7 +83,9 @@ Spec and plan files live in the repo only while their work is in flight; leftove
    git log -1 --format=%H -- <spec path>
    ```
 
-2. Create a Linear Document titled `Spec: <feature>` in the project and link it from the parent issue. The body opens with the preface below, then the spec file's full content, Deviations included. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink (the spec's last-version SHA from step 1); never a partial copy of the frozen sections. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
+2. **Amend the spine**, when `docs/agents/spine.md` exists; otherwise skip this step. Follow the Spine section's plan-retirement bullet: dispose of each Deviations entry and each `SPINE-TODO:` line, re-verify `A` pointers, then run `amend-spine` with trigger `plan retired: <parent ID>`. This ends in its own pushed `chore: amend spine (plan retired: <parent ID>)` commit, which does not touch the spec file, so the SHA from step 1 stays the spec's last version.
+
+3. Create a Linear Document titled `Spec: <feature>` in the project and link it from the parent issue. The body opens with the preface below, then the spec file's full content, Deviations included. Oversized or asset-laden specs (over 20,000 characters, or referencing repo-relative images or attachments): the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink (the spec's last-version SHA from step 1); never a partial copy of the frozen sections. When project is `none`, skip the Document; the ledger's commit-pinned permalink is the archive.
 
    ```markdown
    > Design as approved on <spec date>. The Deviations section at the end records where the build departed from it. For what shipped, the parent issue <parent URL> and its PRs or commits are authoritative.
@@ -94,9 +97,9 @@ Spec and plan files live in the repo only while their work is in flight; leftove
    > Substantially diverged; read the Deviations section first.
    ```
 
-3. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
-4. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no reconciliation, no Document, no ledger row.
-5. Commit the deletions and the ledger row together, staging each path exactly:
+4. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
+5. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no reconciliation, no Document, no ledger row.
+6. Commit the deletions and the ledger row together, staging each path exactly:
 
 ```bash
 git add docs/agents/design-history.md <spec path> <plan path>
@@ -104,7 +107,7 @@ git commit -m "chore: retire <feature> spec and plan"
 git push
 ```
 
-Order matters: the reconciliation commit (when one is needed) precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; a crash after step 2 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`. If Linear is unreachable, skip retirement, leave the files in place, and add a `SYNC-TODO:` line to your report. Never create per-spec stub files; the ledger is the only pointer the repo keeps.
+Order matters: the reconciliation commit (when one is needed) precedes the spine amendment, the amendment precedes the Document, and the Document precedes the deletions. A crash after step 1 leaves a committed reconciled spec in the repo; after step 2, a committed spine amendment as well; a crash after step 3 leaves a harmless duplicate Document (caught by title dedup on the next attempt). Nothing is lost at any point, including when project is `none`. If Linear is unreachable, skip retirement, leave the files in place, and add a `SYNC-TODO:` line to your report. Never create per-spec stub files; the ledger is the only pointer the repo keeps.
 
 Ledger format:
 
@@ -122,6 +125,8 @@ treat entries here as open work.
 Each row holds: the spec title; the Linear Document URL (or `none`, when the repo tracks without a project); the completion date; a commit-pinned permalink to the file's last version (`https://github.com/<org>/<repo>/blob/<sha>/<path>`, where `<sha>` is the spec's last-version SHA from step 1 (the reconciliation commit, or the last commit that touched the spec when the pass changed nothing), which survives the deletion).
 
 <!-- WAYFINDING-SECTION: repos using /wayfinder replace this marker with a "Wayfinding operations" section. Fresh setup: instantiate the linear-tracking plugin's templates/wayfinding-section.linear.md. Retrofit: preserve the existing hand-rolled section verbatim per references/migrate-retrofit.md. -->
+
+<!-- SPINE-SECTION: repos with a project spine replace this marker with the "Spine" section. Fresh setup: run setup-spine, which instantiates the linear-tracking plugin's templates/spine-section.linear.md here. Retrofit: per references/migrate-retrofit.md. -->
 
 ## If this file is not enough
 
