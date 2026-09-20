@@ -30,6 +30,8 @@ Completed plans found at inventory predate the Deviations rule, and migration cr
 - **reconciled:** every one of this plan's tasks dedup-matched a pre-existing Linear issue, and each carries a PR attachment or a completion comment with commit SHAs; a partial match is `not reconciled`. Run the adapter's full reconciliation pass (frozen-region check, evidence ladder, reconstructed entries, `None recorded` when nothing diverged).
 - **not reconciled:** anything else. Append the line `Not reconciled: migrated from file-based tracking without PR or commit linkage; treat the design above as pre-build intent.` to the `## Deviations` section, creating the section if absent and keeping any existing entries. Never write `None recorded` from silence, and never reconstruct deviations from git archaeology.
 
+When the repo has a spine (`docs/agents/spine.md`), the retirement item also carries an "amend spine" opt-in. At the `reconciled` tier it runs the adapter's retirement spine step in full. At the `not reconciled` tier there is no evidence to dispose of, so the amendment changes no statements and its log entry's only bullet is `Not reconciled: migrated plan, no evidence.`; it exists so the log shows the plan was seen.
+
 Either way the section is committed alone before the migration commit, per Completion rules.
 
 ## Oversized or asset-laden specs
