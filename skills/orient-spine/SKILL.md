@@ -1,0 +1,116 @@
+---
+name: orient-spine
+description: Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand.
+---
+
+# Orient Spine
+
+Print a briefing: what this project is and must not do, what is in flight, who holds what, and what changed recently. This skill writes no files and makes no Linear writes.
+
+**Announce at start:** "Using the orient-spine skill to orient in this repo."
+
+## Process
+
+### 1. Stable read
+
+1. Read `docs/agents/spine.md`. If missing, stop: "No project spine in this repo; run setup-spine to create one." When a section body reads `See docs/agents/spine/<file>`, read that file for the section's statements.
+2. Read the `Version:` from the header. Read CLAUDE.md's block marker `<!-- spine:begin generated from docs/agents/spine.md version <x.y.z> -->`. If CLAUDE.md or the marker is missing, or the versions differ, queue the warning `spine block stale` and, at the end, offer to run `amend-spine` with trigger `regenerate block`.
+3. Integrity check, over `docs/agents/spine.md` and, after a split, `docs/agents/spine/*.md`:
+
+   ```bash
+   git status --porcelain -- docs/agents/spine.md docs/agents/spine
+   sha=$(git log -1 --format=%H -- docs/agents/spine.md docs/agents/spine)
+   git show --name-only --format= "$sha" | grep -c '^docs/agents/spine-log.md$'
+   ```
+
+   If the first command prints anything, queue the warning `spine edited without log entry at working tree`. If the count is `0`, queue the warning `spine edited without log entry at <sha>`. Do not revert anything; your human partner decides.
+4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, the state name the contract maps to Needs Human (its Triage labels section lists accepted label and state mappings as overrides; default `Needs Human` when no override exists), whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a Wayfinding section exists (any `## ` heading whose text contains `Wayfinding`; retrofit repos keep their hand-rolled heading verbatim).
+
+### 2. Work map from Linear
+
+Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine"; if that file lacks the section, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to step 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
+
+- **Open parent issues:** issues on the team (in the project when not `none`) whose state type is not `completed` or `canceled` and that have at least one sub-issue. For each: identifier, title, state name, open sub-issue count, and whether the description carries a repo permalink to a spec.
+- **Open maps:** when the Wayfinding section exists (detected in step 1), open issues labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
+- **In Progress issues:** every issue on the team in a state named `In Progress` or in the state the contract maps to Needs Human (a Needs Human issue is still claimed; the session is waiting, not gone), with identifier, title, assignee, and state.
+- **Latest project update:** when the project is not `none` and the tooling exposes project updates, the newest one's health and first line. Otherwise omit the line silently.
+
+### 3. Claim check
+
+```bash
+git remote
+```
+
+- **No output (no remote):** every In Progress or Needs Human issue is classified `active (state-only fallback)`; queue the standing warning `state-only fallback in effect`.
+- **Remote present:** use the first listed remote, whatever its name.
+
+  ```bash
+  remote=$(git remote | head -1)
+  git fetch --prune "$remote"
+  git for-each-ref --format='%(refname:short) %(committerdate:iso-strict)' "refs/remotes/$remote"
+  ```
+
+  The printed names carry the `<remote>/` prefix; the `/` segment boundary below handles it. If the fetch fails (offline, expired credentials), continue with the remote-tracking refs already present and queue the warning `branch list may be stale: fetch failed`. The tip's committer date is the proxy for push time (git records none); a branch pushed today whose tip commit is older than the window still reads `possibly stale`, so say so if your human partner disputes a classification.
+
+  For each In Progress or Needs Human issue, find branches whose name contains the identifier as a whole segment: compare case-insensitively, and require the character before the match to be `/`, `-`, or start of name, and the character after to be `/`, `-`, or end of name. Then classify:
+
+  | Result | Class |
+  |---|---|
+  | A matching branch whose committer date is within the staleness window | `active` |
+  | Matching branches exist, all older than the window | `possibly stale` |
+  | No matching branch | `claimed, no branch` |
+
+  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Then collect `branch without claim` from the same branch list, without sweeping the team: extract every `<TEAM_KEY>-<n>` token that stands as a whole segment in a branch name, drop the ones already matched to an In Progress or Needs Human issue above, uppercase them (Linear's `branchName` format is lowercase), and look them up in one call with the issues-by-number recipe in the Spine section of `docs/agents/linear-graphql.md` (MCP: `list_issues` on the team, matched by identifier; `get_issue` per identifier only when that is all the tooling offers). Report each whose `state.type` is neither `completed` nor `canceled` under warnings as `branch without claim: <branch> (<ID>, <state name>)`.
+
+### 4. Recent history and open conflicts
+
+- The last five entries of `docs/agents/spine-log.md` (date, version, trigger, first bullet). The file is newest last; present them newest first.
+- The last five rows of `docs/agents/design-history.md` when it exists (spec title, completed date), newest first.
+- In-flight spec header blocks (`docs/specs/*.md`, `docs/superpowers/specs/*.md`; the lines above the first `##` heading): for each line whose label is `Spine conflict:` (with or without the header block's `**` bold markers), queue the warning `unresolved spine conflict: <ID> in <path>`.
+
+### 5. Print the briefing
+
+Use exactly this shape; omit a table only when it would be empty and say so in one line.
+
+```markdown
+# Orientation: <project name from spine header>
+
+Spine <version>, last amended <date>. <Purpose: the P statements joined into one or two sentences.>
+
+## Constraints
+- <each live C statement>
+
+## In flight
+| Issue | Title | State | Open sub-issues | Claim |
+|---|---|---|---|---|
+| ENG-140 | Widget pipeline | In Progress | 2 | active |
+
+## Open maps
+| Map | Title | Frontier |
+|---|---|---|
+
+## Recent
+- Amendments (newest first): <date> <version> <trigger> <first bullet>, ...
+- Retired (newest first): <spec title> (<date>), ...
+
+## Warnings
+- <each queued warning, or "none">
+```
+
+For In Progress issues that are not parent issues (standalone tickets), include them in the In flight table with `Open sub-issues` as `-`. When Linear was unavailable, the In flight and Open maps sections each read `unavailable` and the Recent section still prints the repo-side items.
+
+### 6. Offers, after the briefing
+
+- `spine block stale`: offer `amend-spine` with trigger `regenerate block`.
+- `possibly stale` or `claimed, no branch` claims: name them and suggest your human partner confirm whether those sessions are still live before you pick the same issue.
+
+## Common Mistakes
+
+| Mistake | Instead |
+|---|---|
+| Writing the briefing to a file | Print it; the volatile layer is always derived |
+| Treating `claimed, no branch` as free to take | Ask; a session may be working locally |
+| Reporting fallback claims as `active` without the qualifier | Always print `active (state-only fallback)` and the standing warning |
+| Matching the identifier as a substring | Whole segment only; `ENG-14` must not match `ENG-142` |
+| Reverting an unlogged spine edit | Warn and stop; the human decides |
+| Guessing Linear state when unreachable | Print `unavailable` |

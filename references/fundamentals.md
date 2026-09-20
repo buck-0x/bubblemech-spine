@@ -1,6 +1,6 @@
 # Linear Tracking Fundamentals
 
-Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor all eight invariants below.
+Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor all nine invariants below.
 
 ## Source-of-truth principle
 
@@ -51,6 +51,10 @@ Work is never blocked on Linear availability.
 
 When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for the container. In Review and Done happen automatically via PR events; never set them manually. Without the integration, agents set states themselves at each transition.
 
+## Project spine
+
+Stable framing lives in the repo; current state is derived from the tracker and never written to a file. A committed `docs/agents/spine.md` holds ID-stable statements (purpose and success, constraints and non-goals, architecture, vocabulary, working agreements) that a session reads before it plans or picks up work; an append-only `docs/agents/spine-log.md` holds the rationale for every change. Statements are never renumbered or deleted; a withdrawn one stays in place marked superseded or withdrawn. Amendments happen only at defined events (spec approval, plan retirement, human request), each as its own commit through one writer, so a session that finds the spine wrong mid-work reports a `SPINE-TODO:` line rather than editing. A short generated excerpt in the repo's always-loaded instructions file carries purpose and constraints; the full picture, including what is in flight and which In Progress issues have a live branch behind them, comes from an orientation step that queries the tracker and git each time.
+
 ## Escalation criteria
 
 A template binding (conventions carried in a config file the framework's skills read) is the default. Escalate to a neutral-core skill binding when any of these appear:
@@ -61,7 +65,7 @@ A template binding (conventions carried in a config file the framework's skills 
 
 ### Shape of the neutral-core skill (specified, not built)
 
-A single framework-agnostic `linear-tracking` SKILL.md that auto-triggers on the presence of the repo's Linear config file. It carries the eight invariants in this document as agent instructions, plus one binding table per framework mapping that framework's vocabulary onto the entity mapping:
+A single framework-agnostic `linear-tracking` SKILL.md that auto-triggers on the presence of the repo's Linear config file. It carries the nine invariants in this document as agent instructions, plus one binding table per framework mapping that framework's vocabulary onto the entity mapping:
 
 | Framework term | Fundamentals term |
 |---|---|

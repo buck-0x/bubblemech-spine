@@ -302,8 +302,7 @@ git commit -m "feat: adapter gains spine section marker, branch-as-claim convent
 ````markdown
 ---
 name: amend-spine
-description: Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to, or when your human partner asks for a spine change.
-disable-model-invocation: true
+description: Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to (spec approval, plan retirement), or when your human partner asks for a spine change. Never run it on your own initiative outside those events.
 ---
 
 # Amend Spine
@@ -413,7 +412,7 @@ If the branch has no upstream yet, use `git push -u origin HEAD`. On a split, al
 
 ```bash
 grep -c '^name: amend-spine$' skills/amend-spine/SKILL.md
-grep -c 'disable-model-invocation: true' skills/amend-spine/SKILL.md
+grep -c 'disable-model-invocation' skills/amend-spine/SKILL.md
 grep -c 'chore: amend spine (<trigger>)' skills/amend-spine/SKILL.md
 grep -c 'No spine changes; reviewed <n> Deviations entries.' skills/amend-spine/SKILL.md
 grep -c 'Not reconciled: migrated plan, no evidence.' skills/amend-spine/SKILL.md
@@ -422,7 +421,7 @@ grep -c '(superseded by <new ID> on <today>)' skills/amend-spine/SKILL.md
 grep -c -- '—' skills/amend-spine/SKILL.md
 ```
 
-Expected: `1`, `1`, `1`, `2` (the process step and the Common Mistakes row), `1`, `1`, `1`, `0`.
+Expected: `1`, `0` (the retirement and spec-approval flows have the executing session run this skill, so it must stay model-invocable; the trigger input and preconditions are the guard), `1`, `2` (the process step and the Common Mistakes row), `1`, `1`, `1`, `0`.
 
 - [ ] **Step 3: Commit**
 
@@ -455,7 +454,7 @@ Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { some: {} } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
@@ -483,8 +482,8 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 
 ```bash
 grep -n '^## ' references/graphql.md
-grep -c 'children: { some: {} }' references/graphql.md
-grep -c 'projectUpdates(first: 1' references/graphql.md
+grep -c 'children: { length: { gt: 0 } }' references/graphql.md
+grep -c 'projectUpdates(first: 1, orderBy: createdAt)' references/graphql.md
 ```
 
 Expected: headings in the order Lookups, Mutations, Wayfinding, Spine, Notes; `1`; `1`.
@@ -1071,7 +1070,7 @@ git commit -m "docs: fundamentals gain the spine invariant; README documents spi
 - [ ] **Step 1: Run the sweep**
 
 ```bash
-grep -rn -- '—' --include='*.md' . --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git --exclude=migrate-scratch.md
+grep -rn --include='*.md' --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git --exclude=migrate-scratch.md -e '—' .
 grep -rn '{{' templates/spine.md templates/spine-log.md templates/spine-block.claude.md | grep -v 'PROJECT_NAME\|DATE\|LINEAR_PROJECT_URL\|VERSION\|P_LINES\|C_LINES'
 grep -rln 'setup-spine' skills README.md | sort
 grep -rln 'orient-spine' skills templates README.md references | sort

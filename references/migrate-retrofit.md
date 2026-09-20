@@ -7,7 +7,8 @@ Read when `/migrate-linear-tracking` detects a `docs/agents/issue-tracker.md` th
 - `docs/agents/issue-tracker.md` exists and names Linear as the tracker (case-insensitive match on "linear" in the first heading or opening paragraph).
 - Also read `docs/agents/triage-labels.md` when present; hand-rolled repos keep their label vocabulary there, and the merge must fold it in.
 - If the file names GitHub, GitLab, or local files instead, this lane does not apply; the import lanes may still apply, and re-pointing the file at Linear is a tracker switch that must be flagged at the confirm gate.
-- An adapter that already carries this plugin's template structure (the `WAYFINDING-SECTION` marker or the template's section headings) is already conformant: skip the file merge and inventory only provisioning and backfill gaps.
+- An adapter that already carries this plugin's template structure (the `WAYFINDING-SECTION` marker or the template's section headings) is already conformant: skip the file merge and inventory only provisioning and backfill gaps, plus the spine marker check below.
+- Spine marker: note whether the file carries a `## Spine` section or the `<!-- SPINE-SECTION` marker (the section's own text mentions the bare word, so match the comment opener). A conformant adapter that predates the marker gets the marker proposed as a one-line addition placed directly before the `## If this file is not enough` heading; a hand-rolled adapter gets it through the merge skeleton.
 
 ## Inventory
 
@@ -29,6 +30,7 @@ The upgraded `docs/agents/issue-tracker.md` is a merge, not a replacement:
 - **Skeleton:** the plugin's `templates/issue-tracker.linear.md`, with real values filled in: team key and id; project name and id, or `none` for both when the repo tracks at team level; `{{GITHUB_INTEGRATION}}` per the human's answer; accepted label and state mappings listed as overrides in the Triage labels section.
 - **Preserve verbatim** every repo-specific section that does not conflict with fundamentals. The Wayfinding operations section is a first-class binding: place it where the template's `WAYFINDING-SECTION` comment marker sits, replacing the marker, and never rewrite its labels, operations, or vocabulary.
 - **No existing Wayfinding section, but the repo uses (or wants) `/wayfinder`:** offer the plugin's `templates/wayfinding-section.linear.md` at the marker instead. This is an addition, so it needs a yes at the confirm gate; a hand-rolled section, when present, always wins over the template.
+- **Spine section:** if the hand-rolled file already has a section describing a project spine or orientation document, preserve it verbatim at the `SPINE-SECTION` marker's position and flag it at the confirm gate for a later reconciliation with `templates/spine-section.linear.md`; otherwise leave the marker in place. Migration never ratifies a spine; `setup-spine` does, on request, after the migration commit.
 - **Fundamentals win on conflict.** The access ladder replaces any MCP-only rule; missing conventions are added: Needs Human plus exact-question comment, one completion comment per issue, self-assignment, the GitHub integration rule, trust Linear over memory.
 - **Two merges are always flagged at the confirm gate, never automatic:**
   - Replacing an explicit "do not fall back" or MCP-only rule with the access ladder; the old rule may encode a deliberate no-API-keys policy.

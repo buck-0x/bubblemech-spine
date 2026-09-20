@@ -46,6 +46,10 @@ git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
 git commit -m "chore: configure Linear as the issue tracker"
 ```
 
+### 7. Offer the project spine
+
+Ask your human partner whether this repo should have a project spine (`docs/agents/spine.md`: ID-stable statements of purpose, constraints, architecture, and vocabulary that `orient-spine` reads at session start). If yes, run the sibling `setup-spine` skill (one directory up) now; it replaces the `SPINE-SECTION` marker written in step 6. If no, leave the marker in place; a later `setup-spine` run uses it.
+
 ## Composing with setup-matt-pocock-skills
 
 Either order works:
@@ -63,3 +67,4 @@ Either order works:
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
 | Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |
+| Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
