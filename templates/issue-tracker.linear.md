@@ -33,6 +33,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - If the source is an existing Linear issue, create each ticket as a sub-issue of it; do not close or modify the parent.
 - Every issue gets the `agent` label plus `ready-for-agent` (unless instructed otherwise); self-assign to the authenticated Linear user.
 - An in-flight spec's single source of truth is its repo file: link a repo permalink from the parent issue. Never paste a spec into an issue description, and never copy an in-flight spec into a Linear Document; the Document is created only at retirement (see "Retiring specs and plans" below).
+- **Spine walk before publishing:** when `docs/agents/spine.md` exists, walk the approved spec's decisions against it first, per the Spine section's spec-approval bullet: a contradiction with a `C` or `A` statement stops for your human partner, and a new project-level fact becomes an `amend-spine` run with trigger `spec approved: <spec path>`. Skip when the repo has no spine.
 
 ## Working conventions (every session)
 

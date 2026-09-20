@@ -16,7 +16,7 @@ Ratify this repo's project spine: the ID-stable statements a fresh session reads
 
 - `docs/agents/issue-tracker.md` exists and names Linear; otherwise stop and suggest `/setup-linear-tracking` first.
 - `docs/agents/spine.md` does not exist; if it does, stop, write nothing, and point at `amend-spine`.
-- Working tree clean for `docs/agents/`, `CLAUDE.md`; otherwise warn before continuing.
+- `git status --porcelain -- CLAUDE.md docs/agents/issue-tracker.md docs/agents/linear-graphql.md` is empty; otherwise stop and tell your human partner those files have uncommitted changes. Step 7 stages them whole, so anything unrelated left in them would ride the ratify commit.
 
 ### 2. Introspect
 
@@ -76,6 +76,7 @@ If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git a
 |---|---|
 | Drafting statements with no source | Turn the idea into an interview question |
 | Overwriting an existing spine | Stop; `amend-spine` is the only writer after ratification |
+| Continuing with a dirty CLAUDE.md or tracker contract | Stop; the ratify commit would carry unrelated edits |
 | Leaving `{{...}}` placeholders or the template comments in the written files | Substitute every placeholder; drop the trailing comments |
 | Rewriting CLAUDE.md | Append the block, or create the file with only the block |
 | Deleting the `WAYFINDING-SECTION` marker while replacing `SPINE-SECTION` | Replace only the spine marker line |
