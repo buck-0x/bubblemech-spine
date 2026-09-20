@@ -176,11 +176,13 @@ query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: {
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
 
-Issues in a named state (run once for `In Progress`, once for `Needs Human`):
+Issues in a named state (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`):
 
 ```graphql
 query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
 ```
+
+The `branch without claim` check needs no recipe of its own: look each leftover identifier up with the issue-by-identifier query in the Lookups section, one query per identifier.
 
 Project URL, description, and latest update:
 

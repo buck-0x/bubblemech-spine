@@ -42,22 +42,25 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 1. Copy the plugin's `templates/spine.md` (at the plugin root, two directories up from this SKILL.md) to `docs/agents/spine.md`, substituting `{{PROJECT_NAME}}` (the repo name, or the human's name for it), `{{DATE}}` (today, `YYYY-MM-DD`), and `{{LINEAR_PROJECT_URL}}` (the project's `url` fetched via the access ladder using the tracker contract's project id: MCP `get_project`, or the GraphQL project recipe in `docs/agents/linear-graphql.md`, section "Spine"; `none` when the project is `none` or Linear is unreachable, noted as `SYNC-TODO: fill Linear project URL in spine header`). Replace each section's `None ratified yet.` with the confirmed statements; drop the trailing HTML comment.
 2. Copy `templates/spine-log.md` to `docs/agents/spine-log.md`, substituting `{{PROJECT_NAME}}` and `{{DATE}}`; drop the trailing HTML comment.
-3. Render `templates/spine-block.claude.md` with `{{VERSION}}` `1.0.0` and the live `P` and `C` lines (`- <ID>. <text>`; `- None ratified yet.` when empty). If CLAUDE.md exists, append one blank line and the block; if absent, create CLAUDE.md containing only the block.
+3. Render `templates/spine-block.claude.md` with `{{VERSION}}` `1.0.0` and the live `P` and `C` lines (`- <ID>. <text>`; `- None ratified yet.` when empty). Then:
+   - CLAUDE.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->` (a block left by an earlier run): replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
+   - CLAUDE.md exists without markers: append one blank line and the block at the end.
+   - CLAUDE.md missing: create it containing only the block.
 
 ### 5. Wire the tracker contract
 
 - If `docs/agents/issue-tracker.md` contains the `SPINE-SECTION` comment marker: replace the marker line with the full body of the plugin's `templates/spine-section.linear.md`.
 - If it lacks the marker (contract predates the marker): insert the section body directly before the `## If this file is not enough` heading, with one blank line on each side.
 - Never touch any other part of the file.
-- If `docs/agents/linear-graphql.md` lacks a `## Spine` heading, overwrite it with the plugin's `references/graphql.md` so the orientation recipes resolve; the file is a verbatim copy by design and carries no repo edits.
+- If `docs/agents/linear-graphql.md` lacks a `## Spine` heading, append the `## Spine` section of the plugin's `references/graphql.md` (at the plugin root, two directories up from this SKILL.md) directly before that file's `## Notes` heading, or at the end of the file when it has no such heading, so the orientation recipes resolve. Never overwrite the file; a retrofit repo's copy may carry hand-rolled edits. If its first heading differs from the plugin copy's, say so to your human partner before touching it.
 
 ### 6. Link both ways
 
-The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: <GitHub permalink to docs/agents/spine.md at HEAD>`. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
+The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: <GitHub permalink to docs/agents/spine.md at HEAD>`. Ask now and record the answer; step 7 makes the Linear write after the push, so the permalink resolves to a commit that contains the file. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
 
 ### 7. Show, then commit
 
-Show your human partner the four files, let them edit, then:
+Show your human partner every file this run wrote, let them edit, then:
 
 ```bash
 git add docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md docs/agents/issue-tracker.md
@@ -65,7 +68,7 @@ git commit -m "chore: ratify project spine"
 git push
 ```
 
-If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`.
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`. If the link was accepted in step 6, now that the commit is pushed, append `Project spine: <GitHub permalink to docs/agents/spine.md at the ratify commit>` to the Linear project description.
 
 ## Common Mistakes
 

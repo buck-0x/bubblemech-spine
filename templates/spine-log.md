@@ -16,10 +16,14 @@ Entry format:
 - Added A-6: export worker, lives at `src/export/`.
 - Superseded C-2 by C-4: CSV export moved from out-of-scope to deferred.
 - Withdrew V-3: the term is no longer used.
+- Edited A-4: pointer moved to `src/export/worker.ts`; meaning unchanged.
 - Accepted drift, no spine change: retry policy (Deviations entry 1 of the widget spec).
+- Split sections into docs/agents/spine/ (file exceeded 300 lines).
 - Why: one or two sentences citing the issue, PR, or conversation.
 
 Triggers: ratified | spec approved: <path> | plan retired: <ID> | human request | regenerate block | split
 A retirement that changes nothing still gets an entry whose only bullet is:
 - No spine changes; reviewed <n> Deviations entries.
+A retirement of a migrated plan with no evidence gets the single bullet:
+- Not reconciled: migrated plan, no evidence.
 -->

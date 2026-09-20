@@ -61,11 +61,11 @@ Append to the end of `docs/agents/spine-log.md`:
 - Why: <the why input>.
 ```
 
-Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no changes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
+Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `plan retired` with no statement changes and no accepted-drift notes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
 
 ### 5. Regenerate the CLAUDE.md block
 
-Render `templates/spine-block.claude.md` (at the plugin root, two directories up from this SKILL.md): `{{VERSION}}` is the new version; `{{P_LINES}}` and `{{C_LINES}}` are one line per live statement (when a section body reads `See docs/agents/spine/<file>`, read that file for the statements) (skip lines carrying `(superseded by` or `(withdrawn`), each `- <ID>. <statement text>`; `- None ratified yet.` when a section has none. Then:
+Render `templates/spine-block.claude.md` (at the plugin root, two directories up from this SKILL.md): `{{VERSION}}` is the new version; `{{P_LINES}}` and `{{C_LINES}}` are one line per live statement, each `- <ID>. <statement text>`, skipping any line carrying `(superseded by` or `(withdrawn`, and reading `docs/agents/spine/<file>` for the statements when a section body reads `See docs/agents/spine/<file>`; `- None ratified yet.` when a section has none. Then:
 
 - CLAUDE.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->`: replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
 - CLAUDE.md exists without markers: append one blank line and the block at the end.

@@ -23,15 +23,15 @@ Print a briefing: what this project is and must not do, what is in flight, who h
    ```
 
    If the count is `0`, queue the warning `spine edited without log entry at <sha>`. Do not revert anything; your human partner decides.
-4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a `## Wayfinding operations` section exists.
+4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, the state name the contract maps to Needs Human (its Triage labels section lists accepted label and state mappings as overrides; default `Needs Human` when no override exists), whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a Wayfinding section exists (any `## ` heading whose text contains `Wayfinding`; retrofit repos keep their hand-rolled heading verbatim).
 
 ### 2. Work map from Linear
 
 Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine"; if that file lacks the section, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to step 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
 
 - **Open parent issues:** issues on the team (in the project when not `none`) whose state type is not `completed` or `canceled` and that have at least one sub-issue. For each: identifier, title, state name, open sub-issue count, and whether the description carries a repo permalink to a spec.
-- **Open maps:** when the Wayfinding section exists, open issues labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
-- **In Progress issues:** every issue on the team in a state named `In Progress` or `Needs Human` (a Needs Human issue is still claimed; the session is waiting, not gone), with identifier, title, assignee, and state.
+- **Open maps:** when the Wayfinding section exists (detected in step 1), open issues labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
+- **In Progress issues:** every issue on the team in a state named `In Progress` or in the state the contract maps to Needs Human (a Needs Human issue is still claimed; the session is waiting, not gone), with identifier, title, assignee, and state.
 - **Latest project update:** when the project is not `none` and the tooling exposes project updates, the newest one's health and first line. Otherwise omit the line silently.
 
 ### 3. Claim check
@@ -59,7 +59,7 @@ git remote
   | Matching branches exist, all older than the window | `possibly stale` |
   | No matching branch | `claimed, no branch` |
 
-  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Also collect `branch without claim`: remote branches whose name contains the identifier of an open team issue that is not In Progress or Needs Human. Report these under warnings with the branch name and issue.
+  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Then collect `branch without claim` from the same branch list, without sweeping the team: extract every `<TEAM_KEY>-<n>` token that stands as a whole segment in a branch name, drop the ones already matched to an In Progress or Needs Human issue above, and look the rest up one identifier at a time (MCP `get_issue`, or the issue-by-identifier query in the Lookups section of `docs/agents/linear-graphql.md`, one query per identifier). Report each whose `state.type` is neither `completed` nor `canceled` under warnings as `branch without claim: <branch> (<ID>, <state name>)`.
 
 ### 4. Recent history and open conflicts
 
