@@ -27,10 +27,10 @@ Teams and their IDs:
 query { teams { nodes { id key name } } }
 ```
 
-Projects on the team (find the repo's project by name; `state` distinguishes archived ones):
+Projects on the team (find the repo's project by name; a non-null `archivedAt` means archived, and archived projects are returned only with `includeArchived: true`):
 
 ```graphql
-query { team(id: "TEAM_ID") { projects(first: 100) { nodes { id name url state } } } }
+query { team(id: "TEAM_ID") { projects(first: 100, includeArchived: true) { nodes { id name url archivedAt } } } }
 ```
 
 Workflow states for a team (find Todo / In Progress / Done / Needs Human IDs; `type` is one of backlog, unstarted, started, completed, canceled):
@@ -152,6 +152,8 @@ query {
 }
 ```
 
+The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project; `project { id }` in the selection tells it which maps already have one.
+
 Frontier candidates (open, unassigned children of the map, with their blockers):
 
 ```graphql
@@ -195,7 +197,7 @@ query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project:
 Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } project { id } } } }
 ```
 
 Project URL, description, and latest update (connections come back newest first, so the single node is the latest; if a live run ever shows the oldest instead, use `last: 1`):

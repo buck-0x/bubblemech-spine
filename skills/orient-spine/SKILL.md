@@ -28,10 +28,10 @@ Print a briefing: what this project is and must not do, what is in flight, who h
 
 ### 2. Work map from Linear
 
-Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine"; if that file lacks the section, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to step 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
+Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine"; if that file lacks the section, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to section 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
 
 - **Open parent issues:** issues in the project whose state type is not `completed` or `canceled` and that have at least one sub-issue. For each: identifier, title, state name, open sub-issue count, and whether the description carries a repo permalink to a spec.
-- **Open maps:** when the Wayfinding section exists (detected in step 1), open issues in the project labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
+- **Open maps:** when the Wayfinding section exists (detected in section 1), open issues in the project labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
 - **In Progress issues:** every issue in the project in a state named `In Progress` or in the state the contract maps to Needs Human (a Needs Human issue is still claimed; the session is waiting, not gone), with identifier, title, assignee, and state.
 - **Latest project update:** when the tooling exposes project updates, the newest one's health and first line. Otherwise omit the line silently.
 
@@ -60,7 +60,7 @@ git remote
   | Matching branches exist, all older than the window | `possibly stale` |
   | No matching branch | `claimed, no branch` |
 
-  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Then collect `branch without claim` from the same branch list, without sweeping the team: extract every `<TEAM_KEY>-<n>` token that stands as a whole segment in a branch name, drop the ones already matched to an In Progress or Needs Human issue above, uppercase them (Linear's `branchName` format is lowercase), and look them up in one call with the issues-by-number recipe in the Spine section of `docs/agents/linear-graphql.md` (MCP: `list_issues` on the team, matched by identifier; `get_issue` per identifier only when that is all the tooling offers). Report each whose `state.type` is neither `completed` nor `canceled` under warnings as `branch without claim: <branch> (<ID>, <state name>)`.
+  Queue one warning per `possibly stale` and `claimed, no branch` result, as `<class>: <ID>`. Then collect `branch without claim` from the same branch list, without sweeping the team: extract every `<TEAM_KEY>-<n>` token that stands as a whole segment in a branch name, drop the ones already matched to an In Progress or Needs Human issue above, uppercase them (Linear's `branchName` format is lowercase), and look them up in one call with the issues-by-number recipe in the Spine section of `docs/agents/linear-graphql.md` (MCP: `list_issues` on the team, matched by identifier; `get_issue` per identifier only when that is all the tooling offers). Report each whose `state.type` is neither `completed` nor `canceled` and whose `project.id` is the configured project under warnings as `branch without claim: <branch> (<ID>, <state name>)`; an open issue in another project (for example one left in an archived project at migration) is reported once as `outside project: <branch> (<ID>)` and never as a missing claim.
 
 ### 4. Recent history and open conflicts
 
