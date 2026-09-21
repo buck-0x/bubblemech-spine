@@ -30,7 +30,7 @@ Read, when present, and draft candidate statements tagged with their source in b
 | `docs/agents/design-history.md` rows | retired features as `A` candidates when the code still exists |
 | In-flight specs and plans (`docs/specs/`, `docs/plans/`, `docs/superpowers/`) | decisions as `C` or `A` candidates; recurring nouns as `V` candidates |
 | Top-level directories and manifest files (`package.json`, `pyproject.toml`, `plugin.json`) | `A` candidates, one per major component, with its path |
-| Linear project description and name (via the access ladder; skip when project is `none` or Linear is unreachable) | `P` candidates |
+| Linear project description and name (via the access ladder; skip when Linear is unreachable) | `P` candidates |
 
 Every candidate is one to three sentences. Never invent a statement without a source; an unsourced idea is a question for the interview, not a draft line.
 
@@ -40,7 +40,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 ### 4. Write the spine files
 
-1. Copy the plugin's `templates/spine.md` (at the plugin root, two directories up from this SKILL.md) to `docs/agents/spine.md`, substituting `{{PROJECT_NAME}}` (the repo name, or the human's name for it), `{{DATE}}` (today, `YYYY-MM-DD`), and `{{LINEAR_PROJECT_URL}}` (the project's `url` fetched via the access ladder using the tracker contract's project id: MCP `get_project`, or the GraphQL project recipe in `docs/agents/linear-graphql.md`, section "Spine"; `none` when the project is `none` or Linear is unreachable, noted as `SYNC-TODO: fill Linear project URL in spine header`). Replace each section's `None ratified yet.` with the confirmed statements; drop the trailing HTML comment.
+1. Copy the plugin's `templates/spine.md` (at the plugin root, two directories up from this SKILL.md) to `docs/agents/spine.md`, substituting `{{PROJECT_NAME}}` (the repo name, or the human's name for it), `{{DATE}}` (today, `YYYY-MM-DD`), and `{{LINEAR_PROJECT_URL}}` (the project's `url` fetched via the access ladder using the tracker contract's project id: MCP `get_project`, or the GraphQL project recipe in `docs/agents/linear-graphql.md`, section "Spine"; `none` when Linear is unreachable, noted as `SYNC-TODO: fill Linear project URL in spine header`). Replace each section's `None ratified yet.` with the confirmed statements; drop the trailing HTML comment.
 2. Copy `templates/spine-log.md` to `docs/agents/spine-log.md`, substituting `{{PROJECT_NAME}}` and `{{DATE}}`; drop the trailing HTML comment.
 3. Render `templates/spine-block.claude.md` with `{{VERSION}}` `1.0.0` and the live `P` and `C` lines (`- <ID>. <text>`; `- None ratified yet.` when empty). Then:
    - CLAUDE.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->` (a block left by an earlier run): replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
@@ -56,7 +56,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 ### 6. Link both ways
 
-The spine header already carries the Linear project URL. When the project is not `none` and Linear is reachable, offer to append this line to the Linear project description: `Project spine: https://github.com/<org>/<repo>/blob/<default branch>/docs/agents/spine.md`. The link points at the default branch, not a commit, so it keeps resolving to the current spine after every amendment; take the branch name from `git symbolic-ref --short refs/remotes/<remote>/HEAD` (drop the `<remote>/` prefix) and ask your human partner when that ref is missing. Ask now and record the answer; step 7 makes the Linear write after the push. If the ratify commit lands on another branch, say so: the link resolves once it reaches the default branch. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
+The spine header already carries the Linear project URL. When Linear is reachable, offer to append this line to the Linear project description: `Project spine: https://github.com/<org>/<repo>/blob/<default branch>/docs/agents/spine.md`. The link points at the default branch, not a commit, so it keeps resolving to the current spine after every amendment; take the branch name from `git symbolic-ref --short refs/remotes/<remote>/HEAD` (drop the `<remote>/` prefix) and ask your human partner when that ref is missing. Ask now and record the answer; step 7 makes the Linear write after the push. If the ratify commit lands on another branch, say so: the link resolves once it reaches the default branch. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
 
 ### 7. Show, then commit
 
