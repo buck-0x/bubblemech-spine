@@ -12,7 +12,7 @@ Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/s
 ## Inputs
 
 - **Trigger**, one of: `spec approved: <spec path>`, `plan retired: <parent ID>`, `human request`, `regenerate block`, `split`.
-- **Proposed changes**: for each, one of `add <section> <text>`, `supersede <ID> with <text>`, `withdraw <ID>`, `edit <ID> <new text>` (wording or pointer fix only; meaning unchanged), or `accepted drift <note>` (log only, no spine change). `regenerate block` and `split` take no changes.
+- **Proposed changes**: for each, one of `add <section> <text>`, `supersede <ID> with <text>`, `withdraw <ID>`, `edit <ID> <new text>` (wording or pointer fix only; meaning unchanged), `header Linear project <url>` (fills or replaces the header's `Linear project:` value; no statement changes; used after a migration provisions a project for a repo whose spine was ratified with `none`), or `accepted drift <note>` (log only, no spine change). `regenerate block` and `split` take no changes.
 - **Why**: one or two sentences citing the issue, PR, or conversation.
 
 ## Process
@@ -31,6 +31,7 @@ Work section by section; statements keep their order.
 - **supersede**: append ` (superseded by <new ID> on <today>)` to the old statement's line, then add the replacement as above. Never delete or reword the old line.
 - **withdraw**: append ` (withdrawn <today>)` to the line. Never delete it.
 - **edit**: change the text in place. Allowed only when the meaning is unchanged (typo, moved path, renamed file). If the meaning changes, use supersede instead.
+- **header Linear project**: in the header block, replace the value after `Linear project:` with the URL. No statement changes.
 - `Last amended:` in the header becomes today.
 
 ### 3. Bump the version
@@ -41,7 +42,7 @@ Compute one bump from the whole change set, taking the highest that applies:
 |---|---|
 | Any `P-` or `C-` statement superseded or withdrawn | major |
 | Any statement added, or any `A-`, `V-`, or `W-` statement superseded or withdrawn | minor |
-| Only edits, `regenerate block`, `split`, accepted drift, or an empty change set (a no-change retirement) | patch |
+| Only edits, `header Linear project`, `regenerate block`, `split`, accepted drift, or an empty change set (a no-change retirement) | patch |
 
 Write the new `Version:` in the spine header.
 
@@ -56,6 +57,7 @@ Append to the end of `docs/agents/spine-log.md`:
 - Superseded <old ID> by <new ID>: <one-line reason>.
 - Withdrew <ID>: <one-line reason>.
 - Edited <ID>: <what changed>.
+- Set header Linear project: <url>.
 - Accepted drift, no spine change: <note>.
 - Regenerated CLAUDE.md block.
 - Why: <the why input>.
@@ -92,7 +94,7 @@ If the branch has no upstream yet, use `git push -u origin HEAD`. On a split, al
 ### 8. After committing
 
 - If `docs/agents/spine.md` now exceeds 300 lines (`wc -l`) and the trigger was not `split`, offer the split as a follow-up run of this skill with trigger `split`. Never fold it into the current commit.
-- If any statement added or superseded changes the Linear project URL or the project's one-line purpose, offer to update the Linear project description; when Linear is unreachable, add `SYNC-TODO: add spine pointer to Linear project description` to your report.
+- If any statement added or superseded changes the Linear project URL or the project's one-line purpose, or the change set included `header Linear project`, offer to update the Linear project description; when Linear is unreachable, add `SYNC-TODO: add spine pointer to Linear project description` to your report.
 
 ## Common Mistakes
 
