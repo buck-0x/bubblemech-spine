@@ -75,12 +75,13 @@ mutation {
 }
 ```
 
-Update an issue (status, description with ticked checkboxes, labels):
+Update an issue (status, description with ticked checkboxes, labels, project; the migration backfill sets `projectId` on issues that have none):
 
 ```graphql
 mutation {
   issueUpdate(id: "ISSUE_ID", input: {
     stateId: "STATE_ID",
+    projectId: "PROJECT_ID",
     description: "- [x] Criterion 1..."
   }) { success }
 }
@@ -126,6 +127,18 @@ mutation {
 }
 ```
 
+Create the repo's project (setup, or migration when the adapter has none). List the team's projects first and reuse an existing one named after the repo; create only when nothing matches:
+
+```graphql
+query { team(id: "TEAM_ID") { projects(first: 50) { nodes { id name url state } } } }
+```
+
+```graphql
+mutation {
+  projectCreate(input: { teamIds: ["TEAM_ID"], name: "repo-name" }) { success project { id name url } }
+}
+```
+
 ## Wayfinding
 
 Only relevant when the tracker file carries a "Wayfinding operations" section.
@@ -168,7 +181,7 @@ Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assignee
 
 Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 
-Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
+Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the configured project client-side by `project.id`:
 
 ```graphql
 query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
