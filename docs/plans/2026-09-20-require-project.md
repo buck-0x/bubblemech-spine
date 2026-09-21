@@ -20,6 +20,7 @@
 - Set-project is additive: only on an issue with no project, never changing or clearing one. Never a team-wide sweep.
 - Git staging is by exact path only; never `git add -u` or directory adds (existing repo rule).
 - Existing text this plan does not name stays byte-identical; each step shows the exact old text and the exact new text. Where a step says "replace", the old text is a unique substring of the file; confirm uniqueness with `grep -c` before editing when in doubt.
+- Line numbers are pre-task positions in the files as they stand before any task runs; an earlier step in the same file may shift later ones by a line or two. The old text, not the line number, is authoritative.
 - Do not edit anything under `docs/plans/` other than this file's checkboxes, and do not edit anything under `.claude/worktrees/`.
 
 ---
@@ -114,7 +115,7 @@ Expected: exactly one line, `templates/issue-tracker.linear.md:8`, containing `A
 Run:
 
 ```bash
-grep -n 'team level\|team-level\|without a project' templates/
+grep -rn 'team level\|team-level\|without a project' templates/
 ```
 
 Expected: no output.
@@ -176,7 +177,7 @@ List teams; confirm the team with your human partner. List that team's projects;
 New:
 
 ```markdown
-List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking cannot activate without a project. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
+List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
 ```
 
 - [ ] **Step 4: Setup step 6 loses the team-level substitution (`skills/setup-linear-tracking/SKILL.md:40`)**
@@ -308,7 +309,7 @@ git commit -m "feat(graphql): projectCreate recipe, projectId on issueUpdate, al
 
 **Files:**
 - Modify: `references/migrate-retrofit.md:10`, `:17`, `:21`, `:30`, `:44`
-- Modify: `references/migrate-superpowers.md:18` (Mapping table, new row), `:45-49` (drop the project-optional bullet)
+- Modify: `references/migrate-superpowers.md:18` (Mapping table, new row), `:47` (drop the project-optional bullet)
 - Modify: `references/migrate-scratch.md:34`
 
 **Interfaces:**
@@ -443,7 +444,7 @@ git commit -m "feat(migrate): retrofit provisions a project, rewrites the config
 ### Task 5: Migration skill: manifest, confirm gate, fatal provisioning, imports, spine repair, report
 
 **Files:**
-- Modify: `skills/migrate-linear-tracking/SKILL.md:33`, `:45-48` (Confirm bullets), `:54`, `:56`, `:68`, `:73`
+- Modify: `skills/migrate-linear-tracking/SKILL.md:33`, `:45-48` (Confirm bullets), `:54`, `:56`, `:69`, `:73`
 
 **Interfaces:**
 - Consumes: the project trigger and manifest shapes from Task 4; `projectCreate` from Task 3; the amend-spine change kind `header Linear project <url>` from Task 6 (this task may land before Task 6; the string must match exactly).
@@ -481,7 +482,7 @@ Old (whole line):
 New:
 
 ```markdown
-1. **Provision.** First the project, when the manifest proposed one: create or confirm the approved project (MCP `save_project`, or the `projectCreate` recipe). If that fails, stop the run here: rewrite no file, import nothing, backfill nothing, and report why; a project is required for everything that follows. Then provision the team following `skills/setup-linear-tracking/SKILL.md` steps 1 through 4 (sibling skill, one directory up), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next. Label and state failures stay non-fatal.
+1. **Provision.** First the project, when the manifest proposed one: create or confirm the approved project (MCP `save_project`, or the `projectCreate` recipe). If that fails, stop the run here: rewrite no file, import nothing, backfill nothing, and report why; a project is required for everything that follows. Then provision the team following `skills/setup-linear-tracking/SKILL.md` steps 1, 3, and 4 (sibling skill, one directory up; its step 2's project search is already settled by the approved manifest), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next. Label and state failures stay non-fatal.
 ```
 
 - [ ] **Step 4: Execute step 3 creates imported issues in the project (line 56)**
@@ -498,7 +499,7 @@ New:
 3. **Import** approved items per lane rules: issues created in the configured project, in dependency order (blockers first), with native `blocks` relations,
 ```
 
-- [ ] **Step 5: Execute step 7 offers the spine header repair (line 68)**
+- [ ] **Step 5: Execute step 7 offers the spine header repair (line 69)**
 
 Old (whole line):
 
@@ -534,7 +535,7 @@ Run:
 grep -n 'project proposal\|header Linear project\|fatal\|configured project' skills/migrate-linear-tracking/SKILL.md
 ```
 
-Expected: `project proposal` on the manifest line and the confirm bullet; `header Linear project` on step 7; `fatal` on step 1 and the Report line; `configured project` on step 3.
+Expected: `project proposal` on the manifest line and the confirm bullet; `header Linear project` on step 7; `fatal` on step 1, on step 3 (the existing `non-fatal` assignment note), and on the Report line; `configured project` on step 3.
 
 - [ ] **Step 8: Commit**
 
@@ -548,7 +549,7 @@ git commit -m "feat(migrate): project proposal at confirm, fatal project provisi
 ### Task 6: amend-spine gains the `header Linear project` change kind
 
 **Files:**
-- Modify: `skills/amend-spine/SKILL.md:15`, `:34` (insert after the edit bullet), `:44` (bump table), `:57` (log format), `:95` (step 8)
+- Modify: `skills/amend-spine/SKILL.md:15`, `:33` (insert after the edit bullet), `:44` (bump table), `:58` (log format), `:95` (step 8)
 
 **Interfaces:**
 - Produces: change kind `header Linear project <url>`, log bullet `- Set header Linear project: <url>.`, patch bump; Task 5's migrate skill step 7 already names the change kind by that exact string.
@@ -567,7 +568,7 @@ New:
 - **Proposed changes**: for each, one of `add <section> <text>`, `supersede <ID> with <text>`, `withdraw <ID>`, `edit <ID> <new text>` (wording or pointer fix only; meaning unchanged), `header Linear project <url>` (fills or replaces the header's `Linear project:` value; no statement changes; used after a migration provisions a project for a repo whose spine was ratified with `none`), or `accepted drift <note>` (log only, no spine change). `regenerate block` and `split` take no changes.
 ```
 
-- [ ] **Step 2: Apply rule (insert after the edit bullet, line 34)**
+- [ ] **Step 2: Apply rule (insert after the edit bullet, line 33)**
 
 Insert directly after this line:
 
@@ -595,7 +596,7 @@ New:
 | Only edits, `header Linear project`, `regenerate block`, `split`, accepted drift, or an empty change set (a no-change retirement) | patch |
 ```
 
-- [ ] **Step 4: Log entry format (line 57)**
+- [ ] **Step 4: Log entry format (line 58)**
 
 In the log-entry code block, insert directly after the line `- Edited <ID>: <what changed>.` this line:
 
@@ -640,7 +641,7 @@ git commit -m "feat(amend-spine): header Linear project change kind (patch) for 
 
 **Files:**
 - Modify: `skills/setup-spine/SKILL.md:33`, `:43`, `:59`
-- Modify: `skills/orient-spine/SKILL.md:29` (step 1.4), `:33`, `:36`
+- Modify: `skills/orient-spine/SKILL.md:27` (step 1.4), `:33`, `:36`
 
 **Interfaces:**
 - Consumes: the legacy warning text from Global Constraints; Task 8's README test 17 asserts it verbatim.
@@ -687,7 +688,7 @@ New:
 When Linear is reachable, offer to append
 ```
 
-- [ ] **Step 4: orient-spine step 1.4 gains the legacy-config warning (`skills/orient-spine/SKILL.md:29`)**
+- [ ] **Step 4: orient-spine step 1.4 gains the legacy-config warning (`skills/orient-spine/SKILL.md:27`)**
 
 Old (whole line):
 
@@ -737,7 +738,7 @@ Run:
 grep -n '`none`' skills/setup-spine/SKILL.md skills/orient-spine/SKILL.md
 ```
 
-Expected: exactly two lines: `skills/setup-spine/SKILL.md:43` (`\`none\` when Linear is unreachable`) and `skills/orient-spine/SKILL.md:29` (the legacy-config warning).
+Expected: exactly two lines: `skills/setup-spine/SKILL.md:43` (`\`none\` when Linear is unreachable`) and `skills/orient-spine/SKILL.md:27` (the legacy-config warning).
 
 - [ ] **Step 8: Commit**
 
@@ -823,7 +824,7 @@ Expected: exactly these seven lines and no others (the pattern needs a backtick 
 - `references/migrate-retrofit.md:10` (Detection: project line reads `none`)
 - `references/migrate-retrofit.md:17` (Inventory: project trigger; also "never carries `none`")
 - `skills/setup-spine/SKILL.md:43` (`none` when Linear is unreachable)
-- `skills/orient-spine/SKILL.md:29` (the legacy-config warning)
+- `skills/orient-spine/SKILL.md:27` (the legacy-config warning)
 - `skills/amend-spine/SKILL.md:15` (ratified with `none`)
 - `README.md` test 17 (`none` for both project values)
 
