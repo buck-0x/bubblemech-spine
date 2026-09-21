@@ -18,7 +18,7 @@ Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with 
 
 ### 2. Confirm team and project
 
-List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, offer to create one named after the repo, or record `none` if this repo tracks at team level. Capture the team key, team id, project name, and project id (`none` for both project values when tracking at team level).
+List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
 
 ### 3. Provision labels and the Needs Human state
 
@@ -37,7 +37,7 @@ Ask your human partner whether this repo uses `/wayfinder` (or plans to). Record
 
 ### 6. Write the config files
 
-1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`; for a team-level repo, substitute `none` for both project placeholders. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
+1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
 3. Show your human partner both files, let them edit, then commit:
 
