@@ -1,7 +1,7 @@
 # migrate-linear-tracking Skill: Design
 
 **Date:** 2026-08-27
-**Status:** Approved for planning; superseded in part by `docs/specs/2026-08-28-spec-plan-retirement-design.md` (decision 6: no `.superpowers/linear.yml` exists to write, superpowers-only repos get the adapter file; the spec row of the import entity mapping: permalink in flight, Document only at retirement; source disposition: deletion allowed with manifest approval; acceptance test 3: replaced)
+**Status:** Approved for planning; superseded in part by `docs/specs/2026-08-28-spec-plan-retirement-design.md` (decision 6: no `.superpowers/linear.yml` exists to write, superpowers-only repos get the adapter file; the spec row of the import entity mapping: permalink in flight, Document only at retirement; source disposition: deletion allowed with manifest approval; acceptance test 3: replaced); superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 5: the project is required and the retrofit lane provisions one; the Architecture comments "project optional" and "note project-optionality"; the Retrofit merge bullet's "project-or-none"; the Error Handling item on provisioning permission failures, which project creation no longer follows: it is fatal)
 
 ## Purpose
 
