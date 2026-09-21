@@ -8,7 +8,7 @@ Linear is the source of truth for what work exists and where it stands. The repo
 
 ## Config-as-flag
 
-A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). The project is required: one repo binds to exactly one project. Its presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
+A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). The project is required: one repo binds to exactly one project. The file's presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
 
 - mattpocock-skills: `docs/agents/issue-tracker.md`
 - superpowers: also `docs/agents/issue-tracker.md`; no superpowers skill reads a Linear config natively, so sessions in superpowers repos read the adapter file directly
