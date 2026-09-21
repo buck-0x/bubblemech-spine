@@ -1,6 +1,6 @@
 {
   "name": "linear-tracking",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Track agent work in Linear from any skill framework: framework-agnostic fundamentals plus a template-driven adapter for mattpocock-skills.",
   "author": {
     "name": "btw"
