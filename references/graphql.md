@@ -27,10 +27,10 @@ Teams and their IDs:
 query { teams { nodes { id key name } } }
 ```
 
-Projects (filter client-side by name from config):
+Projects on the team (find the repo's project by name; `state` distinguishes archived ones):
 
 ```graphql
-query { projects(first: 100) { nodes { id name } } }
+query { team(id: "TEAM_ID") { projects(first: 100) { nodes { id name url state } } } }
 ```
 
 Workflow states for a team (find Todo / In Progress / Done / Needs Human IDs; `type` is one of backlog, unstarted, started, completed, canceled):
@@ -127,11 +127,7 @@ mutation {
 }
 ```
 
-Create the repo's project (setup, or migration when the adapter has none). List the team's projects first and reuse an existing one named after the repo; create only when nothing matches:
-
-```graphql
-query { team(id: "TEAM_ID") { projects(first: 50) { nodes { id name url state } } } }
-```
+Create the repo's project (setup, or migration when the adapter has none). List the team's projects first (Lookups, "Projects on the team") and reuse an existing one named after the repo; create only when nothing matches:
 
 ```graphql
 mutation {
@@ -143,12 +139,13 @@ mutation {
 
 Only relevant when the tracker file carries a "Wayfinding operations" section.
 
-Find the live map(s) on a team; restrict to the configured project client-side by `project.id`:
+Find the live map(s) in the configured project:
 
 ```graphql
 query {
   issues(filter: {
     team: { key: { eq: "TEAM_KEY" } },
+    project: { id: { eq: "PROJECT_ID" } },
     labels: { name: { eq: "wayfinder:map" } },
     state: { type: { nin: ["completed", "canceled"] } }
   }) { nodes { id identifier title url project { id } } }
@@ -181,10 +178,10 @@ Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assignee
 
 Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 
-Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the configured project client-side by `project.id`:
+Open parent issues in the configured project (issues with at least one sub-issue, not completed or canceled), filtered server-side:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
@@ -192,7 +189,7 @@ Count open sub-issues client-side: children whose `state.type` is not `completed
 Issues in a named state (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
 ```
 
 Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`):
