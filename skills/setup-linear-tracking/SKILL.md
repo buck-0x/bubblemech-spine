@@ -18,7 +18,7 @@ Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with 
 
 ### 2. Confirm team and project
 
-List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
+List teams; confirm the team with your human partner. List that team's projects; find the live project for this repo (skip any whose `archivedAt` is set), or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
 
 ### 3. Provision labels and the Needs Human state
 

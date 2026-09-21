@@ -27,7 +27,7 @@ Teams and their IDs:
 query { teams { nodes { id key name } } }
 ```
 
-Projects on the team (find the repo's project by name; a non-null `archivedAt` means archived, and archived projects are returned only with `includeArchived: true`):
+Projects on the team (find the repo's project by name; a non-null `archivedAt` means archived, and archived projects are returned only with `includeArchived: true`; find-or-reuse callers reuse only a project whose `archivedAt` is null):
 
 ```graphql
 query { team(id: "TEAM_ID") { projects(first: 100, includeArchived: true) { nodes { id name url archivedAt } } } }
@@ -48,13 +48,13 @@ query { team(id: "TEAM_ID") { labels { nodes { id name } } } }
 Issue by identifier (status, description, branch name, creation time for the retirement baseline; re-read before acting):
 
 ```graphql
-query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } } }
+query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } project { id archivedAt } } }
 ```
 
 Sub-issues and relations of a parent:
 
 ```graphql
-query { issue(id: "DEV-100") { children { nodes { id identifier title state { name } } } relations { nodes { type relatedIssue { identifier } } } } }
+query { issue(id: "DEV-100") { children { nodes { id identifier title state { name } project { id archivedAt } } } relations { nodes { type relatedIssue { identifier } } } } }
 ```
 
 ## Mutations
@@ -148,11 +148,11 @@ query {
     project: { id: { eq: "PROJECT_ID" } },
     labels: { name: { eq: "wayfinder:map" } },
     state: { type: { nin: ["completed", "canceled"] } }
-  }) { nodes { id identifier title url project { id } } }
+  }) { nodes { id identifier title url project { id archivedAt } } }
 }
 ```
 
-The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project; `project { id }` in the selection tells it which maps already have one.
+The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
 
 Frontier candidates (open, unassigned children of the map, with their blockers):
 
