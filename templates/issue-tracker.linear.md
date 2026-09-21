@@ -5,7 +5,7 @@ Issues for this repo live in Linear. This file is the tracker contract that `to-
 ## Where issues live
 
 - Team: `{{TEAM_KEY}}` (id `{{TEAM_ID}}`)
-- Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); both values are required. A config reading `none` here predates the project rule: make no Linear write of any kind (no issue, comment, Document, map, or backfill), skip retirement as when Linear is unreachable so no spec or plan file is deleted without its Document, and tell your human partner to run `/migrate-linear-tracking` first
+- Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); both values are required. A config reading `none` here predates the project rule: make no Linear write of any kind (no issue, comment, Document, map, or backfill), skip retirement, as when Linear is unreachable, so no spec or plan file is deleted without its Document, and tell your human partner to run `/migrate-linear-tracking` first (that run is the repair and is not bound by this rule)
 - GitHub integration installed: `{{GITHUB_INTEGRATION}}`
 
 Trust these values; do not probe Linear to rediscover them.

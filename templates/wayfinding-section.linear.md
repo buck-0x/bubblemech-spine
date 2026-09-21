@@ -5,7 +5,7 @@ How `/wayfinder`'s map, tickets, blocking edges, and frontier queries are expres
 ### The map
 
 - The map is one Linear issue on the configured team, labelled `wayfinder:map`, in the configured project. Its body carries the wayfinder skill's map sections (Destination, Notes, Decisions so far, Not yet specified, Out of scope).
-- Find a live map by label: open issues on the team labelled `wayfinder:map`. More than one open map is legitimate (one per effort); ask which one when the human has not named it.
+- Find a live map by label: open issues in the configured project labelled `wayfinder:map`. More than one open map is legitimate (one per effort); ask which one when the human has not named it.
 - Updating the map body (appending to Decisions so far, editing the fog sections) is an issue description update. Re-read the map immediately before updating it; other sessions edit it concurrently.
 
 ### Tickets
