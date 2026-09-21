@@ -34,8 +34,8 @@ The upgraded `docs/agents/issue-tracker.md` is a merge, not a replacement:
 - **Fundamentals win on conflict.** The access ladder replaces any MCP-only rule; missing conventions are added: Needs Human plus exact-question comment, one completion comment per issue, self-assignment, the GitHub integration rule, trust Linear over memory.
 - **Two merges are always flagged at the confirm gate, never automatic:**
   - Replacing an explicit "do not fall back" or MCP-only rule with the access ladder; the old rule may encode a deliberate no-API-keys policy.
-  - Any tracker switch (Detection, last bullet).
-- Copy the plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` if that file is missing, so the merged file's access ladder resolves. If it exists but differs from the plugin copy (`diff -q`), propose overwriting it as a flagged item at the confirm gate: a stale copy keeps pre-project recipes (team-scoped reads, no `projectId` on `issueUpdate`), but a hand-rolled copy may carry deliberate edits, so never overwrite without a yes.
+  - Any tracker switch (Detection, third bullet).
+- Copy the plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` if that file is missing, so the merged file's access ladder resolves. If it exists but differs from the plugin copy (`diff -q`), propose overwriting it as a flagged item at the confirm gate: a stale copy keeps pre-project recipes (team-scoped reads, no `projectId` on `issueUpdate`), but a hand-rolled copy may carry deliberate edits, so never overwrite without a yes. Declined: add `SYNC-TODO: refresh docs/agents/linear-graphql.md from the plugin copy (pre-project recipes)` to the report.
 
 ## Backfill
 
