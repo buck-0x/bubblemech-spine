@@ -143,7 +143,7 @@ mutation {
 
 Only relevant when the tracker file carries a "Wayfinding operations" section.
 
-Find the live map(s) on a team:
+Find the live map(s) on a team; restrict to the configured project client-side by `project.id`:
 
 ```graphql
 query {
@@ -151,7 +151,7 @@ query {
     team: { key: { eq: "TEAM_KEY" } },
     labels: { name: { eq: "wayfinder:map" } },
     state: { type: { nin: ["completed", "canceled"] } }
-  }) { nodes { id identifier title url } }
+  }) { nodes { id identifier title url project { id } } }
 }
 ```
 
