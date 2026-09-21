@@ -27,10 +27,10 @@ Teams and their IDs:
 query { teams { nodes { id key name } } }
 ```
 
-Projects (filter client-side by name from config):
+Projects on the team (find the repo's project by name; a non-null `archivedAt` means archived, and archived projects are returned only with `includeArchived: true`; find-or-reuse callers reuse only a project whose `archivedAt` is null):
 
 ```graphql
-query { projects(first: 100) { nodes { id name } } }
+query { team(id: "TEAM_ID") { projects(first: 100, includeArchived: true) { nodes { id name url archivedAt } } } }
 ```
 
 Workflow states for a team (find Todo / In Progress / Done / Needs Human IDs; `type` is one of backlog, unstarted, started, completed, canceled):
@@ -48,13 +48,13 @@ query { team(id: "TEAM_ID") { labels { nodes { id name } } } }
 Issue by identifier (status, description, branch name, creation time for the retirement baseline; re-read before acting):
 
 ```graphql
-query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } } }
+query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } project { id archivedAt } } }
 ```
 
 Sub-issues and relations of a parent:
 
 ```graphql
-query { issue(id: "DEV-100") { children { nodes { id identifier title state { name } } } relations { nodes { type relatedIssue { identifier } } } } }
+query { issue(id: "DEV-100") { children { nodes { id identifier title state { name } project { id archivedAt } } } relations { nodes { type relatedIssue { identifier } } } } }
 ```
 
 ## Mutations
@@ -75,12 +75,13 @@ mutation {
 }
 ```
 
-Update an issue (status, description with ticked checkboxes, labels):
+Update an issue (status, description with ticked checkboxes, labels, project; the migration backfill sets `projectId` on issues that have none):
 
 ```graphql
 mutation {
   issueUpdate(id: "ISSUE_ID", input: {
     stateId: "STATE_ID",
+    projectId: "PROJECT_ID",
     description: "- [x] Criterion 1..."
   }) { success }
 }
@@ -126,21 +127,32 @@ mutation {
 }
 ```
 
+Create the repo's project (setup, or migration when the adapter has none). List the team's projects first (Lookups, "Projects on the team") and reuse an existing one named after the repo; create only when nothing matches:
+
+```graphql
+mutation {
+  projectCreate(input: { teamIds: ["TEAM_ID"], name: "repo-name" }) { success project { id name url } }
+}
+```
+
 ## Wayfinding
 
 Only relevant when the tracker file carries a "Wayfinding operations" section.
 
-Find the live map(s) on a team:
+Find the live map(s) in the configured project:
 
 ```graphql
 query {
   issues(filter: {
     team: { key: { eq: "TEAM_KEY" } },
+    project: { id: { eq: "PROJECT_ID" } },
     labels: { name: { eq: "wayfinder:map" } },
     state: { type: { nin: ["completed", "canceled"] } }
-  }) { nodes { id identifier title url } }
+  }) { nodes { id identifier title url project { id archivedAt } } }
 }
 ```
+
+The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
 
 Frontier candidates (open, unassigned children of the map, with their blockers):
 
@@ -168,10 +180,10 @@ Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assignee
 
 Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 
-Open parent issues on a team (issues with at least one sub-issue, not completed or canceled); restrict to the project client-side by `project.id` when the config names one:
+Open parent issues in the configured project (issues with at least one sub-issue, not completed or canceled), filtered server-side:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
@@ -179,13 +191,13 @@ Count open sub-issues client-side: children whose `state.type` is not `completed
 Issues in a named state (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
 ```
 
 Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } project { id } } } }
 ```
 
 Project URL, description, and latest update (connections come back newest first, so the single node is the latest; if a live run ever shows the oldest instead, use `last: 1`):

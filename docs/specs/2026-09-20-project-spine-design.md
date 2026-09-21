@@ -1,7 +1,7 @@
 # Project Spine: Defining, Structuring, and Updating It
 
 **Date:** 2026-09-20
-**Status:** Approved
+**Status:** Approved; superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 5: the Linear side is skipped only when Linear is unreachable, never for a `none` project)
 
 ## Problem
 

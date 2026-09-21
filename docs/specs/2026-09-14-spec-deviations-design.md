@@ -1,7 +1,7 @@
 # Spec Deviations: Keeping the Archived Spec Honest
 
 **Date:** 2026-09-14
-**Status:** Approved; superseded in part by `docs/specs/2026-09-20-project-spine-design.md` (retirement flow: a spine amendment commit sits between the reconciliation commit and Document creation when the repo has a spine)
+**Status:** Approved; superseded in part by `docs/specs/2026-09-20-project-spine-design.md` (retirement flow: a spine amendment commit sits between the reconciliation commit and Document creation when the repo has a spine); superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 8's last sentence and the ordering guarantees' final clause: the `none`-project case no longer exists)
 
 ## Problem
 

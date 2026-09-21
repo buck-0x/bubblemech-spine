@@ -16,6 +16,7 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 | Task ordering | `blocks` relations following task order (Task N blocks Task N+1) unless the plan marks tasks as parallelizable |
 | Spec (its plan has open work) | Stays in the repo; the parent issue links a repo permalink. No Document is created for an in-flight spec |
 | Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: `## Deviations` reconciled and committed at the tier named in the manifest (below), Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
+| Every created issue (parent or sub-issue) | Created in the configured project (`projectId`); a project is required |
 
 ## Completion rules
 
@@ -44,7 +45,6 @@ superpowers-only repos get `docs/agents/issue-tracker.md` (the same adapter ever
 
 Notes:
 
-- A project is optional here as everywhere: retired-spec Documents need a project, so when the team tracks without one, retirement skips the Document and the ledger permalink is the archive (adapter template, "Retiring specs and plans").
 - If the repo also uses mattpocock-skills, the single adapter file serves both; there is no second config.
 
 ## Provenance and annotation

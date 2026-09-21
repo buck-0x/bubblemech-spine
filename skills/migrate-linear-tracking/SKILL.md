@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Migrate Linear Tracking
 
-Bring this repo's existing tracked work into Linear under the linear-tracking conventions. Five stages, in order, with a hard read-only boundary before stage 3: no writes to Linear or the repo before the manifest is approved.
+Bring this repo's existing tracked work into Linear under the linear-tracking conventions. Five stages, in order, with a hard read-only boundary before stage 4: no writes to Linear or the repo until the manifest is approved at stage 3.
 
 **Announce at start:** "Using the migrate-linear-tracking skill to migrate this repo's tracked work into Linear."
 
@@ -14,7 +14,7 @@ Bring this repo's existing tracked work into Linear under the linear-tracking co
 
 Verify Linear access first via the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). If neither works, stop and tell your human partner; write nothing.
 
-Probe the repo for all three sources. Read each detected lane's reference (plugin root, two directories up) before inventorying it; multiple detected lanes proceed together under one manifest.
+Probe the repo for all three sources. Read each detected lane's reference (plugin root, two directories up) before inventorying it; multiple detected lanes proceed together under one manifest. Always read `references/migrate-retrofit.md`'s Merge rules as well, even when that lane is not detected: every lane writes the adapter file from them, and the gate items they name must reach the manifest.
 
 | Lane | Signals | Reference |
 |---|---|---|
@@ -28,35 +28,53 @@ If nothing is detected, say so and suggest `/setup-linear-tracking` instead; the
 
 ## 2. Inventory (read-only, both sides)
 
-Build one migration manifest per the lane references. It must include:
+Build one migration manifest. Nothing is written to Linear or the repo until stage 3 approves it; every proposal below is a proposal, including project creation. Each item names the reference that produces it.
 
-- Retrofit: config validation results (stale entries flagged), the repo-reachable candidate issue set with one exact proposed change per open issue, the closed-issue count with opt-in, and proposed near-miss mappings for existing states and labels.
-- Retrofit, spine: whether `docs/agents/issue-tracker.md` carries a `## Spine` section or the `<!-- SPINE-SECTION` marker; when it has neither, the manifest proposes adding the marker (never the section: ratifying a spine is `setup-spine`'s job, offered after migration).
-- Imports: each feature or plan found, its open and completed item counts, the proposed Linear structure (parents, sub-issues, `blocks` edges), and cycle-check results. Fully completed plans additionally carry a proposed retirement (spec archived as a Linear Document, ledger row in `docs/agents/design-history.md`, spec and plan files deleted), listed as its own opt-in item that names its reconciliation tier, `reconciled` or `not reconciled`, per the superpowers reference's "Reconciliation tiers at retirement". When `docs/agents/spine.md` exists, the same item carries a second opt-in, "amend spine", defaulting to yes for the `reconciled` tier and no for `not reconciled`.
-- Dedup: candidates matched against the team's existing issues by title and by provenance line are listed as "annotate source, link, do not create".
-- Already-migrated items (either marker present) listed as "skipped".
+**Contract values, every lane.** These fill the adapter's "Where issues live" line and the wayfinding marker decision, and they reach the gate whatever lanes were detected:
+
+| Item | How inventory gets it |
+|---|---|
+| Team key and id | Retrofit: the adapter's team, confirmed live per the retrofit reference's Inventory step 1; when the file carries only the key, resolve the id with the team lookup in `references/graphql.md` (read-only). No retrofit lane: list teams via the access ladder and confirm one with your human partner, once, here. When stage 2 is restarted from the gate with a different team, that team is taken as given for every lane; resolve its key and id and ask nothing. |
+| Project | Retrofit whose adapter names a live project: that project, listed for confirmation. Retrofit whose project trigger fired (retrofit Inventory step 1): the trigger's proposal, which is reuse of the live project named after the repo, creation of `<repo name>`, or the list of several matches for your human partner to choose from. No retrofit lane: an existing live project on the team named after the repo, or a proposal to create `<repo name>`. |
+| GitHub integration | The value an existing adapter records, when it records one. Otherwise (no adapter, or a hand-rolled one that says nothing about it) ask your human partner now (setup step 4's question). |
+| Wayfinder | Yes when the adapter has a Wayfinding section. Otherwise ask your human partner whether the repo uses or wants `/wayfinder` (setup step 5's question); this gates the wayfinding-section offer below. |
+
+**Adapter write.** Exactly one of:
+
+- `merge`: a hand-rolled adapter, or no adapter at all, gets the full file per the retrofit reference's Merge rules, with the contract values and accepted overrides filled in.
+- `edits`: an already-conformant adapter (retrofit Detection) gets only listed line-level changes, each named in the manifest: the project-line rewrite when the trigger fired, accepted near-miss overrides added to the Triage labels section, the `<!-- SPINE-SECTION` marker addition when the file has neither a `## Spine` section nor the marker (never the section itself: ratifying a spine is `setup-spine`'s job), and the wayfinding-section insertion at the `WAYFINDING-SECTION` marker when that flagged offer is approved.
+- `no change`: a conformant adapter with nothing to edit.
+
+**Retrofit, when detected:** config validation results (stale entries flagged); proposed near-miss mappings for existing states and labels; the repo-reachable candidate issue set with one or two exact proposed changes per open issue (the `agent` label; set project where the issue has none); the `in archived project, left in place` list (retrofit Inventory step 3); the closed-issue count with opt-in (retrofit Inventory step 4); a yes applies the same two changes, `agent` label and set project where the issue has none, to every closed candidate, and nothing else.
+
+**Imports, when detected:** each feature or plan found, its open and completed item counts, the proposed Linear structure (parents, sub-issues, `blocks` edges), and cycle-check results. Fully completed plans additionally carry a proposed retirement (spec archived as a Linear Document, ledger row in `docs/agents/design-history.md`, spec and plan files deleted), listed as its own opt-in item that names its reconciliation tier, `reconciled` or `not reconciled`, per the superpowers reference's "Reconciliation tiers at retirement". When `docs/agents/spine.md` exists, the same item carries a second opt-in, "amend spine", defaulting to yes for the `reconciled` tier and no for `not reconciled`. Candidates matched against the team's existing issues by title or provenance line are listed as "annotate source, link, do not create"; already-migrated items (either marker present) as "skipped".
+
+**Flagged items, each its own gate line** (retrofit Merge rules): replacing an explicit MCP-only or "do not fall back" rule with the access ladder (it may encode a deliberate no-API-keys policy); any tracker switch (retrofit Detection, third bullet); offering `templates/wayfinding-section.linear.md` at the marker when the adapter has no Wayfinding section and Wayfinder is yes; a hand-rolled spine section preserved for later reconciliation; overwriting a `docs/agents/linear-graphql.md` that differs from the plugin copy.
 
 Group large manifests by feature or plan with counts; offer drill-down before asking for approval.
 
 ## 3. Confirm
 
-Present the manifest and let your human partner choose:
+Present the manifest and let your human partner decide each line:
 
+- Contract values: approve the team or name a different one (a different team restarts stage 2, because candidates, labels, states, and projects are team-scoped; the team is not asked about again otherwise); approve the project as listed, pick one of several matches, approve the creation, or substitute any existing project id. The run cannot proceed without an approved project, meaning an existing id or an approved creation. GitHub integration and Wayfinder stand as recorded unless changed here.
+- Adapter write: approve the `merge`, or each listed edit.
 - Per feature or plan: import scope (open only; open plus completed; everything).
-- Per fully completed plan: retirement (reconcile the spec's Deviations section at the stated tier, archive spec, delete files, ledger row); never bundled into import scope, always its own yes/no. File deletion happens only through this approval. When the repo has a spine, the item's "amend spine" opt-in is confirmed alongside it.
+- Per fully completed plan: retirement (reconcile the spec's Deviations section at the stated tier, archive spec, delete files, ledger row); never bundled into import scope, always its own yes/no. A yes requires that plan's import scope to include its completed items, because retirement runs against the plan's parent issue; if the scope excludes them, say so and take the retirement as declined. File deletion happens only through this approval. When the repo has a spine, the item's "amend spine" opt-in is confirmed alongside it.
 - Per issue: each retrofit backfill change.
-- Flagged items, always called out individually and never auto-approved: replacing an explicit MCP-only or "do not fall back" rule with the access ladder (it may encode a deliberate no-API-keys policy), and any tracker switch.
+- Flagged items: each individually, never auto-approved.
 
-Nothing is written before this gate passes. Record exactly what was approved; the execute stage applies that and nothing more.
+Record exactly what was approved; stage 4 applies that and nothing more.
 
 ## 4. Execute
 
-1. **Provision** the team following `skills/setup-linear-tracking/SKILL.md` steps 1 through 4 (sibling skill, one directory up), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next.
-2. **Write the go-forward config.** Every lane gets the merged `docs/agents/issue-tracker.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` copied from the plugin's `references/graphql.md` if missing; if the retrofit lane was not detected, read `references/migrate-retrofit.md`'s Merge rules now before writing the file. superpowers-only repos get this same adapter file (no superpowers skill reads a Linear config natively; see the superpowers reference); nothing emits a `.superpowers/linear.yml`.
-3. **Import** approved items per lane rules: issues created in dependency order (blockers first) with native `blocks` relations, the `agent` label plus the mapped triage label, and self-assignment (assignment failure is non-fatal; note it in the report). In-flight specs stay in the repo, linked by permalink from their parent issues; opted-in completed items are created directly in Done. Approved retirements then run per the adapter's "Retiring specs and plans" section: reconciliation commit first (the spec file alone, at the approved tier), then the spine amendment when opted in (`amend-spine`, trigger `plan retired: <parent ID>`; at the `not reconciled` tier its log entry's only bullet is `Not reconciled: migrated plan, no evidence.` and no statements change), then Document, ledger row, file deletions, in that order.
+Before the first write, run `git status --porcelain`. If it prints anything, warn your human partner and wait for a go-ahead: unrelated uncommitted work would otherwise be indistinguishable from this run's. Then, in order:
+
+1. **Provision.** The project first: confirm the approved project exists, or create it when creation was approved (MCP `save_project`, or the `projectCreate` recipe). If that fails, stop the run here: write no file, import nothing, backfill nothing, and report why; a project is required for everything that follows. Then labels and the Needs Human state per `skills/setup-linear-tracking/SKILL.md` steps 1 and 3 (sibling skill, one directory up), honoring the approved near-miss mappings: create nothing that has a mapping. Setup's steps 2, 4, and 5 are not run; the approved manifest already holds their values. Label and state failures stay non-fatal.
+2. **Write the go-forward config.** Apply the approved adapter write: `merge` per the retrofit reference's Merge rules, `edits` line by line with nothing else touched, `no change` writes nothing. `docs/agents/linear-graphql.md`: copy the plugin's `references/graphql.md` when the file is missing; overwrite it when the refresh was approved; otherwise leave it and carry the declined-refresh `SYNC-TODO` (retrofit Merge rules, last bullet) to the report. superpowers-only repos get this same adapter file (no superpowers skill reads a Linear config natively; see the superpowers reference); nothing emits a `.superpowers/linear.yml`.
+3. **Import** approved items per lane rules: issues created in the configured project, in dependency order (blockers first), with native `blocks` relations, the `agent` label plus the mapped triage label where the lane's Mapping table defines one (the scratch lane's Status role; superpowers items carry none), and self-assignment (assignment failure is non-fatal; note it in the report). Annotate each source item immediately after its issue is created, using `> Migrated: <IDENTIFIER>`; never batch annotations. In-flight specs stay in the repo, linked by permalink from their parent issues; opted-in completed items are created directly in Done. Approved retirements then run per the adapter's "Retiring specs and plans" section: reconciliation commit first (the spec file alone, at the approved tier), then the spine amendment when opted in (`amend-spine`, trigger `plan retired: <parent ID>`; at the `not reconciled` tier its log entry's only bullet is `Not reconciled: migrated plan, no evidence.` and no statements change), then Document, ledger row, file deletions, in that order, but not the adapter's own retirement commit: per the superpowers reference, the ledger rows and deletions ride the single migration commit in step 5.
 4. **Backfill** retrofit changes per the retrofit reference's Backfill rules: re-read each issue immediately before writing; apply only what was approved; additive only.
-5. **Annotate each source item immediately** after its issue is created, using `> Migrated: <IDENTIFIER>`; never batch annotations.
-6. **Commit** the repo changes (config files, annotations) as their own commit; if the working tree is dirty, warn your human partner first. Stage only the files this skill wrote or annotated, each by exact path; never use `git add -u` or directory-wide adds, which would sweep unrelated work into the commit or miss new files:
+5. **Commit** the repo changes (config files, annotations, ledger rows, deletions) as their own commit. When the run wrote, annotated, and deleted nothing (a re-run with nothing to do), skip this step and say so in the report. Stage only the files this skill wrote, annotated, or deleted, each by exact path; never use `git add -u` or directory-wide adds, which would sweep unrelated work into the commit or miss new files:
 
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md docs/agents/design-history.md
@@ -64,13 +82,13 @@ git add <each source file you annotated or deleted, by exact path>
 git commit -m "chore: migrate existing tracking into Linear"
 ```
 
-(Keep whichever of the first line's paths the run actually wrote; drop the ones it did not.)
+(Keep whichever of the first line's paths the run actually wrote; drop the ones it did not. Skip any annotated file git ignores, checked with `git check-ignore -q <path>`: `.scratch/` usually is, the annotation still lives in the file, and the scratch reference's untracked provenance form records it. Never `git add -f`.)
 
-7. **Offer the spine.** If the repo has no `docs/agents/spine.md`, offer to run `setup-spine` now that the tracker contract is in place. Never run it unasked.
+6. **Point at the spine.** If the repo has no `docs/agents/spine.md`, tell your human partner that `/setup-spine` is available now that the tracker contract is in place; it is not model-invocable, so they run it. If it has one whose header reads `Linear project: none`, offer to run `amend-spine` with trigger `human request` and the single change `header Linear project <url>` (the URL of the project the written adapter names: the one provisioned in step 1, or the already configured one when the header reads `none` only because Linear was unreachable at ratification); that run fills the header and makes the project-description back-link offer itself. Declined, or Linear unreachable: add `SYNC-TODO: fill Linear project URL in spine header` to your report. Never run `amend-spine` unasked, and never edit the spine directly.
 
 ## 5. Report
 
-Summarize what landed, with Linear links per created or changed item. Anything that could not land gets a `SYNC-TODO:` line so it is uploaded when access returns; Linear becoming unreachable mid-execute means stop, report what landed, and rely on the markers to make the re-run resume cleanly. Note non-fatal issues (assignment failures, provisioning steps that needed admin permissions) plainly.
+Summarize what landed, with Linear links per created or changed item. Anything that could not land gets a `SYNC-TODO:` line so it is uploaded when access returns; Linear becoming unreachable mid-execute means stop, report what landed, and rely on the markers to make the re-run resume cleanly. Project creation or reuse failing is fatal: report it as the reason the run stopped before any write. Note non-fatal issues (assignment failures, label or state provisioning steps that needed admin permissions) plainly, and name every issue in the manifest's `in archived project, left in place` list. A declined `docs/agents/linear-graphql.md` refresh is reported as its `SYNC-TODO` line (retrofit Merge rules, last bullet).
 
 ## Common Mistakes
 
