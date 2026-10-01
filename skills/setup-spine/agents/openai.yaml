@@ -1,0 +1,6 @@
+interface:
+  display_name: "Setup Project Spine"
+  short_description: "Ratify project decisions and shared agent guidance"
+
+policy:
+  allow_implicit_invocation: false

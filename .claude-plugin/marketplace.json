@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "Marketplace for the linear-tracking plugin: track agent work in Linear from any skill framework.",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "plugins": [
     {
       "name": "linear-tracking",
       "source": "./",
       "description": "Track agent work in Linear from any skill framework: framework-agnostic fundamentals plus a template-driven adapter for mattpocock-skills.",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "author": {
         "name": "btw"
       },

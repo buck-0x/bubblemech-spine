@@ -26,7 +26,7 @@ None ratified yet.
 ## Working agreements
 
 - **W-1.** Tracking conventions: `docs/agents/issue-tracker.md`.
-- **W-2.** Session rules: `CLAUDE.md`.
+- **W-2.** Session rules: `AGENTS.md`.
 
 <!--
 Statement format, one per line, one to three sentences:

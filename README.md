@@ -1,6 +1,6 @@
 # linear-tracking
 
-Track agent work in Linear from any skill framework. This plugin defines framework-agnostic Linear tracking fundamentals and ships a template-driven adapter for [mattpocock-skills](https://github.com/mattpocock/skills) and [superpowers](https://github.com/obra/superpowers) repos.
+Track agent work in Linear from Codex or Claude Code, using any skill framework. This plugin defines framework-agnostic Linear tracking fundamentals and ships a template-driven adapter for [mattpocock-skills](https://github.com/mattpocock/skills) and [superpowers](https://github.com/obra/superpowers) repos.
 
 ## What's inside
 
@@ -10,11 +10,11 @@ Track agent work in Linear from any skill framework. This plugin defines framewo
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
-| `templates/spine.md`, `templates/spine-log.md`, `templates/spine-block.claude.md` | The project spine shapes: ID-stable statements, the append-only amendment log, and the generated CLAUDE.md excerpt |
+| `templates/spine.md`, `templates/spine-log.md`, `templates/spine-block.agents.md` | The project spine shapes: ID-stable statements, the append-only amendment log, and the generated AGENTS.md excerpt |
 | `templates/spine-section.linear.md` | The "Spine" section of the tracker contract: read-only rule, amendment triggers, branch-as-claim convention, staleness window; instantiated at the `SPINE-SECTION` marker by `setup-spine` |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
 | `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear |
-| `skills/setup-spine/` | Ratifies a repo's project spine: introspects, interviews, writes the spine files and CLAUDE.md block, wires the tracker contract |
+| `skills/setup-spine/` | Ratifies a repo's project spine: introspects, interviews, writes the spine files and AGENTS.md block, wires the tracker contract |
 | `skills/orient-spine/` | Prints a session briefing: stable statements plus open efforts, open maps, claim status per In Progress issue, recent amendments and retirements. Writes nothing |
 | `skills/amend-spine/` | The spine's only writer: applies changes, bumps the version, appends the log entry, regenerates the block, commits the spine files alone |
 | `references/migrate-retrofit.md` | Retrofit lane: upgrading hand-rolled Linear adapter files, wayfinder preserved |
@@ -27,9 +27,30 @@ mattpocock-skills' designed extension point is `docs/agents/issue-tracker.md`: i
 
 `/wayfinder` uses the same file: it consults the tracker doc's "Wayfinding operations" section for how the map, decision tickets, blocking edges, and frontier queries are expressed. Setup offers to instantiate `templates/wayfinding-section.linear.md` there (map issue labelled `wayfinder:map`, tickets as sub-issues created unassigned, native `blocks` edges, claim by assignment); repos with a hand-rolled section keep theirs verbatim via the migration skill's retrofit lane.
 
-The project spine gives sessions orientation. `docs/agents/spine.md` holds ID-stable statements of purpose, constraints, architecture, vocabulary, and working-agreement pointers; `docs/agents/spine-log.md` holds why each changed. A generated excerpt in CLAUDE.md keeps purpose and constraints always loaded; `orient-spine` adds the live picture from Linear and git (open parent issues, open maps, and whether each In Progress issue has a recently pushed branch behind it). The spine changes only through `amend-spine`, at spec approval, at plan retirement (where the spec's reconciled Deviations are disposed into amendments or accepted drift), or on request.
+The project spine gives sessions orientation. `docs/agents/spine.md` holds ID-stable statements of purpose, constraints, architecture, vocabulary, and working-agreement pointers; `docs/agents/spine-log.md` holds why each changed. A generated excerpt in AGENTS.md keeps purpose and constraints always loaded; `orient-spine` adds the live picture from Linear and git (open parent issues, open maps, and whether each In Progress issue has a recently pushed branch behind it). The spine changes only through `amend-spine`, at spec approval, at plan retirement (where the spec's reconciled Deviations are disposed into amendments or accepted drift), or on request.
 
 ## Install
+
+### Codex
+
+This repository includes a Codex plugin manifest (`.codex-plugin/plugin.json`) and marketplace (`.agents/plugins/marketplace.json`). From a local checkout, run:
+
+```bash
+codex plugin marketplace add /path/to/linear-tracking
+codex plugin add linear-tracking@linear-tracking
+```
+
+Once the Codex packaging is published to GitHub, you can use `codex plugin marketplace add buck-0x/linear-tracking` instead of the local path.
+
+Start a new Codex task in the repository you want to configure, then invoke:
+
+```text
+$linear-tracking:setup-linear-tracking
+```
+
+The same five skills are available in both agents. Use `$linear-tracking:skill-name` in Codex and `/skill-name` in Claude Code; the examples below use Claude Code's slash notation. Setup and migration skills are explicit-only in Codex through their `agents/openai.yaml` invocation policies. Their instructions also require a user request in both agents.
+
+### Claude Code
 
 This repo is its own Claude Code marketplace (`.claude-plugin/marketplace.json`). Add it, then install the plugin:
 
@@ -44,7 +65,11 @@ For a local checkout, point the marketplace at the directory instead: `/plugin m
 /setup-linear-tracking
 ```
 
-Prerequisite: Linear MCP tools in the session, or `LINEAR_API_KEY` exported.
+### Prerequisites
+
+Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. This plugin packages skills, templates, and references; configure Linear access separately. Install any framework skills you want to use (such as `to-tickets` or `wayfinder`) separately as well.
+
+The spine uses `AGENTS.md` as the shared session-rules file for both agents. For a repository with an existing spine excerpt in `CLAUDE.md`, run `amend-spine` with trigger `human request` and an `edit W-2` change pointing session rules to `AGENTS.md`; it also regenerates the block there. Review and remove the obsolete excerpt from `CLAUDE.md` in a separate change; the spine skills only write `AGENTS.md`.
 
 ## Migrating existing work
 
@@ -57,6 +82,8 @@ In a repo that already tracks work somewhere (a hand-rolled Linear `issue-tracke
 The skill inventories what it finds and writes nothing until you approve the manifest: per-plan import scope, per-issue retrofit changes, and flagged items (tracker switches, MCP-only rule replacements) are all confirmed explicitly. Re-running is safe; provenance markers on both sides prevent duplicates.
 
 ## Acceptance test
+
+Packaging checks: add this checkout as a Codex marketplace, install `linear-tracking@linear-tracking`, and verify that a new task offers all five skills. Confirm setup and migration require explicit invocation and that a spine setup writes its excerpt to `AGENTS.md`. Repeat the spine checks below in both agents. Historical specs and plans under `docs/` describe earlier releases; the current skills and templates use `AGENTS.md`.
 
 Run in a scratch repo with mattpocock-skills installed:
 
@@ -77,7 +104,7 @@ Migration acceptance (see the spec for full detail):
 
 Spine acceptance:
 
-12. Setup: in a scratch repo with the tracker contract present, run `/setup-spine`. Verify `docs/agents/spine.md` at version 1.0.0 with every statement traceable to an introspection source or the interview, `docs/agents/spine-log.md` holding the `ratified` entry, CLAUDE.md carrying a block stamped `version 1.0.0` under 40 lines, and `docs/agents/issue-tracker.md` carrying the Spine section with no `<!-- SPINE-SECTION` marker left.
+12. Setup: in a scratch repo with the tracker contract present, run `/setup-spine`. Verify `docs/agents/spine.md` at version 1.0.0 with every statement traceable to an introspection source or the interview, `docs/agents/spine-log.md` holding the `ratified` entry, AGENTS.md carrying a block stamped `version 1.0.0` under 40 lines, and `docs/agents/issue-tracker.md` carrying the Spine section with no `<!-- SPINE-SECTION` marker left.
 13. Orientation: create one In Progress issue with a matching branch pushed today, one with a matching branch last pushed four days ago, one with no branch, and one open map with two frontier tickets. Run `/orient-spine`. Verify the briefing classifies them `active`, `possibly stale`, and `claimed, no branch`, lists the map with frontier size two, and writes no files.
 14. Spec approval: approve one spec contradicting a `C` statement and one adding a component. Verify the first stops with `Spine conflict: <ID> (unresolved)` in its header block and is not frozen, and the second produces a `chore: amend spine (spec approved: <path>)` commit with a minor bump and a log entry, with the spec file unchanged.
 15. Retirement: retire a plan whose Deviations hold one entry touching an `A` statement and one accepted drift. Verify a `chore: amend spine (plan retired: <ID>)` commit sits between the reconciliation commit and Document creation, touches only the three spine files, and the log records both dispositions.
