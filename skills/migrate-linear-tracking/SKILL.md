@@ -1,7 +1,6 @@
 ---
 name: migrate-linear-tracking
 description: "Migrate a repo's existing tracked work into Linear under linear-tracking conventions. Handles three sources, alone or together: a hand-rolled Linear docs/agents/issue-tracker.md (retrofit, wayfinder preserved), superpowers spec/plan files, and mattpocock .scratch ticket files. Inventories first and writes nothing until your human partner approves the manifest. Run when your human partner asks to migrate existing tracking into Linear."
-disable-model-invocation: true
 ---
 
 # Migrate Linear Tracking

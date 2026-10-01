@@ -1,11 +1,11 @@
 ---
 name: amend-spine
-description: "Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, CLAUDE.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to (spec approval, plan retirement), or when your human partner asks for a spine change. Never run it on your own initiative outside those events."
+description: "Amend this repo's project spine (docs/agents/spine.md) at a defined event (spec approval, plan retirement, human request, AGENTS.md block regeneration, or a size split). Bumps the version, appends the log entry, regenerates the always-loaded block, and commits the spine files alone. Run when the tracker contract's Spine section says to (spec approval, plan retirement), or when your human partner asks for a spine change. Never run it on your own initiative outside those events."
 ---
 
 # Amend Spine
 
-Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/spine-log.md`, refresh the CLAUDE.md block, and commit those files and nothing else. Every spine change goes through this skill; it is the only writer.
+Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/spine-log.md`, refresh the AGENTS.md block, and commit those files and nothing else. Every spine change goes through this skill; it is the only writer.
 
 **Announce at start:** "Using the amend-spine skill to amend the project spine (trigger: <trigger>)."
 
@@ -20,7 +20,7 @@ Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/s
 ### 1. Preconditions
 
 - `docs/agents/spine.md` and `docs/agents/spine-log.md` exist; otherwise stop and point at `setup-spine`.
-- `git status --porcelain -- docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md` is empty; otherwise stop and tell your human partner the spine files have uncommitted changes.
+- `git status --porcelain -- docs/agents/spine.md docs/agents/spine-log.md AGENTS.md` is empty; otherwise stop and tell your human partner the spine files have uncommitted changes.
 - Read both files and the current `Version:` from the spine header.
 
 ### 2. Apply the changes
@@ -59,19 +59,19 @@ Append to the end of `docs/agents/spine-log.md`:
 - Edited <ID>: <what changed>.
 - Set header Linear project: <url>.
 - Accepted drift, no spine change: <note>.
-- Regenerated CLAUDE.md block.
+- Regenerated AGENTS.md block.
 - Why: <the why input>.
 ```
 
-Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `regenerate block` the only change bullet is `Regenerated CLAUDE.md block.`; for `split`, the bullet named in step 6. For `plan retired` with no statement changes and no accepted-drift notes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
+Include only the bullet kinds that occurred, in that order, one bullet per change, then the `Why` bullet. For `regenerate block` the only change bullet is `Regenerated AGENTS.md block.`; for `split`, the bullet named in step 6. For `plan retired` with no statement changes and no accepted-drift notes, the entry's only bullet is `No spine changes; reviewed <n> Deviations entries.` where `<n>` is the count of entries in the spec's Deviations section (0 when the section reads `None recorded`). When that section contains the line `Not reconciled: migrated from file-based tracking ...` (a migration retirement with no evidence), the only bullet is `Not reconciled: migrated plan, no evidence.`
 
-### 5. Regenerate the CLAUDE.md block
+### 5. Regenerate the AGENTS.md block
 
-Render `templates/spine-block.claude.md` (at the plugin root, two directories up from this SKILL.md): `{{VERSION}}` is the new version; `{{P_LINES}}` and `{{C_LINES}}` are one line per live statement, each `- <ID>. <statement text>`, skipping any line carrying `(superseded by` or `(withdrawn`, and reading `docs/agents/spine/<file>` for the statements when a section body reads `See docs/agents/spine/<file>`; `- None ratified yet.` when a section has none. Then:
+Render `templates/spine-block.agents.md` (at the plugin root, two directories up from this SKILL.md): `{{VERSION}}` is the new version; `{{P_LINES}}` and `{{C_LINES}}` are one line per live statement, each `- <ID>. <statement text>`, skipping any line carrying `(superseded by` or `(withdrawn`, and reading `docs/agents/spine/<file>` for the statements when a section body reads `See docs/agents/spine/<file>`; `- None ratified yet.` when a section has none. Then:
 
-- CLAUDE.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->`: replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
-- CLAUDE.md exists without markers: append one blank line and the block at the end.
-- CLAUDE.md missing: create it containing only the block.
+- AGENTS.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->`: replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
+- AGENTS.md exists without markers: append one blank line and the block at the end.
+- AGENTS.md missing: create it containing only the block.
 
 The rendered block must stay under 40 lines. If it does not, tell your human partner the `P` and `C` sections have outgrown the excerpt and ask which statements to keep in it; the full spine is unaffected.
 
@@ -84,7 +84,7 @@ Move each section's statements into `docs/agents/spine/<section>.md` with these 
 Stage by exact path, commit alone, and push so the amendment is visible to other sessions immediately (the retirement flow around this step pushes at each stage too):
 
 ```bash
-git add docs/agents/spine.md docs/agents/spine-log.md CLAUDE.md
+git add docs/agents/spine.md docs/agents/spine-log.md AGENTS.md
 git commit -m "chore: amend spine (<trigger>)"
 git push
 ```
@@ -105,5 +105,5 @@ If the branch has no upstream yet, use `git push -u origin HEAD`. On a split, al
 | Using `edit` for a change of meaning | Supersede; `edit` is for typos and moved paths only |
 | Committing other files with the amendment | Three paths only (plus the split files) |
 | Skipping the log entry on a no-change retirement | Write the `No spine changes; reviewed <n> Deviations entries.` entry |
-| Rewriting CLAUDE.md outside the markers | Replace only the marked region; create the file only when absent |
+| Rewriting AGENTS.md outside the markers | Replace only the marked region; create the file only when absent |
 | Splitting inside the triggering amendment | Land the amendment, then offer `split` as its own run |
