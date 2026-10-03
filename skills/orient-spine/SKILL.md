@@ -15,6 +15,7 @@ Print a briefing: what this project is and must not do, what is in flight, who h
 
 1. Read `docs/agents/spine.md`. If missing, stop: "No project spine in this repo; run setup-spine to create one." When a section body reads `See docs/agents/spine/<file>`, read that file for the section's statements.
 2. Read the `Version:` from the header. Read AGENTS.md's block marker `<!-- spine:begin generated from docs/agents/spine.md version <x.y.z> -->`. If AGENTS.md or the marker is missing, or the versions differ, queue the warning `spine block stale` and, at the end, offer to run `amend-spine` with trigger `regenerate block`.
+   If the repo has a GitHub remote, resolve and fetch its default branch as in `amend-spine`; compare the local `docs/agents/spine.md` blob with that branch's blob. When they differ, queue `local spine differs from canonical default branch`. Continue the read-only briefing, but do not treat local numbering as an allocation baseline. If the fetch fails, queue `canonical spine freshness unavailable`.
 3. Integrity check, over `docs/agents/spine.md` and, after a split, `docs/agents/spine/*.md`:
 
    ```bash

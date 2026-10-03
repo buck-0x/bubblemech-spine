@@ -15,7 +15,9 @@ Ratify this repo's project spine: the ID-stable statements a fresh session reads
 
 - `docs/agents/issue-tracker.md` exists and names Linear; otherwise stop and suggest `/setup-linear-tracking` first.
 - `docs/agents/spine.md` does not exist; if it does, stop, write nothing, and point at `amend-spine`.
-- `git status --porcelain -- AGENTS.md docs/agents/issue-tracker.md docs/agents/linear-graphql.md` is empty; otherwise stop and tell your human partner those files have uncommitted changes. Step 7 stages them whole, so anything unrelated left in them would ride the ratify commit.
+- `git status --porcelain -- AGENTS.md docs/agents/issue-tracker.md docs/agents/linear-graphql.md .github/scripts/validate-spine.py .github/workflows/spine-merge-queue.yml` is empty; otherwise stop and tell your human partner those files have uncommitted changes. Step 7 stages them whole, so anything unrelated left in them would ride the ratify commit.
+- `.github/scripts/validate-spine.py` and `.github/workflows/spine-merge-queue.yml` must be absent or match the plugin templates exactly. If either existing file differs, show the difference and resolve it with your human partner before ratification; do not overwrite a custom gate.
+- Before writing any ratification file, resolve the GitHub remote and its default branch with `git ls-remote --symref <remote> HEAD`, fetch that branch, and create an isolated ratification worktree and branch from its fetched tip. Run the remaining steps there. If the remote or default branch cannot be established, stop without allocating a ratified baseline.
 
 ### 2. Introspect
 
@@ -45,6 +47,7 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
    - AGENTS.md exists and contains `<!-- spine:begin` and `<!-- spine:end -->` (a block left by an earlier run): replace everything from the begin marker line through the end marker line with the rendered block. Touch nothing else.
    - AGENTS.md exists without markers: append one blank line and the block at the end.
    - AGENTS.md missing: create it containing only the block.
+4. Copy the plugin's `templates/validate-spine.py` to `.github/scripts/validate-spine.py` and `templates/spine-merge-queue.yml` to `.github/workflows/spine-merge-queue.yml`, without rewriting their contents. These files are needed in the consuming repository; the plugin's copy cannot run in that repository's Actions job.
 
 ### 5. Wire the tracker contract
 
@@ -57,17 +60,16 @@ Walk the human through the draft one section at a time, in spine order: Purpose 
 
 The spine header already carries the Linear project URL. When Linear is reachable, offer to append this line to the Linear project description: `Project spine: https://github.com/<org>/<repo>/blob/<default branch>/docs/agents/spine.md`. The link points at the default branch, not a commit, so it keeps resolving to the current spine after every amendment; take the branch name from `git symbolic-ref --short refs/remotes/<remote>/HEAD` (drop the `<remote>/` prefix) and ask your human partner when that ref is missing. Ask now and record the answer; step 7 makes the Linear write after the push. If the ratify commit lands on another branch, say so: the link resolves once it reaches the default branch. If declined or unreachable, note `SYNC-TODO: add spine pointer to Linear project description` in your report.
 
-### 7. Show, then commit
+### 7. Show, then commit and activate
 
-Show your human partner every file this run wrote, let them edit, then:
+Show your human partner every file this run wrote and let them edit. Commit the ratification and gate files on the isolated branch created in step 1. Open a bootstrap PR targeting the same remote and default branch, then wait for its merge. The first ratification may merge before the gate becomes required; this exception applies only to creation, never to later amendments. Stage exact paths:
 
 ```bash
-git add docs/agents/spine.md docs/agents/spine-log.md AGENTS.md docs/agents/issue-tracker.md
+git add docs/agents/spine.md docs/agents/spine-log.md AGENTS.md docs/agents/issue-tracker.md .github/scripts/validate-spine.py .github/workflows/spine-merge-queue.yml
 git commit -m "chore: ratify project spine"
-git push
 ```
 
-If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. If the branch has no upstream yet, use `git push -u origin HEAD`. If the link was accepted in step 6, now that the commit is pushed, append the `Project spine:` line from step 6 to the Linear project description (read the description first; send the whole new text).
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. Push the branch and open the PR against the fetched default branch. Once merged, have a repository administrator enable branch protection or a ruleset that blocks direct pushes, requires the merge queue, and requires the `validate-spine` check from the `Spine amendment` workflow. Verify these settings before reporting serialization as active; until then report it as inactive and do not use the old direct-push amendment path. If the link was accepted in step 6, after the ratification reaches default, append the `Project spine:` line from step 6 to the Linear project description (read the description first; send the whole new text).
 
 ## Common Mistakes
 

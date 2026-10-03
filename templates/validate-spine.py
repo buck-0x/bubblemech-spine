@@ -32,6 +32,11 @@ def file_at(rev, path):
         raise Invalid(f"missing {path} at {rev}") from None
 
 
+def has_file(rev, path):
+    return subprocess.run(["git", "cat-file", "-e", f"{rev}:{path}"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
 def files_at(rev):
     return git("ls-tree", "-r", "--name-only", rev).splitlines()
 
@@ -70,10 +75,22 @@ def entries(content):
             for i, m in enumerate(starts)]
 
 
-def check(base, head):
+def check(base, head, mode="amendment"):
     changed = git("diff", "--name-only", base, head).splitlines()
     allowed = {SPINE, LOG, BLOCK}
-    if not changed or any(p not in allowed and not re.fullmatch(r"docs/agents/spine/(purpose|constraints|architecture|vocabulary|working)\.md", p) for p in changed):
+    spine_changed = any(p in allowed or p.startswith("docs/agents/spine/") for p in changed)
+    if mode != "amendment" and not spine_changed:
+        return
+    if not has_file(base, SPINE):
+        if mode == "amendment" or not all(has_file(head, path) for path in (SPINE, LOG, BLOCK)):
+            raise Invalid("spine is missing from the base; only ratification may bootstrap it")
+        statements(head)
+        if version(file_at(head, SPINE)) != (1, 0, 0) or entries(file_at(head, LOG))[-1][0] != "1.0.0":
+            raise Invalid("ratification must start at version 1.0.0")
+        if not MARKER.search(file_at(head, BLOCK)) or MARKER.search(file_at(head, BLOCK)).group(1) != "1.0.0":
+            raise Invalid("ratification block version mismatch")
+        return
+    if not changed or (mode != "queue" and any(p not in allowed and not re.fullmatch(r"docs/agents/spine/(purpose|constraints|architecture|vocabulary|working)\.md", p) for p in changed)):
         raise Invalid("amendment changes an unrelated path or changes nothing")
 
     before_spine = file_at(base, SPINE)
@@ -97,7 +114,12 @@ def check(base, head):
         raise Invalid("log and spine versions differ")
 
     added = set(after) - set(before)
-    changed_old = {key for key in before if before[key] != after[key]}
+    for prefix in ("P", "C", "A", "V", "W"):
+        old_numbers = [int(key.split("-")[1]) for key in before if key.startswith(prefix + "-")]
+        new_numbers = sorted(int(key.split("-")[1]) for key in added if key.startswith(prefix + "-"))
+        if new_numbers and new_numbers != list(range(max(old_numbers, default=0) + 1, max(old_numbers, default=0) + len(new_numbers) + 1)):
+            raise Invalid(f"new {prefix} IDs do not follow the canonical sequence")
+    changed_old = {key for key in before if before[key][1] != after[key][1]}
     for key in sorted(added):
         if f"- Added {key}:" not in new_entry and not re.search(rf"^- Superseded [PCAVW]-\d+ by {re.escape(key)}:", new_entry, re.M):
             raise Invalid(f"new {key} lacks log bullet")
@@ -113,6 +135,17 @@ def check(base, head):
             if match and new_line.startswith(old_line + " (superseded by ") and match.group(1) in added:
                 continue
         raise Invalid(f"existing {key} changed without a valid edit, withdrawal, or supersession")
+
+    for raw in new_entry.splitlines():
+        if match := re.match(r"^- Added ([PCAVW]-\d+):", raw):
+            if match.group(1) not in added:
+                raise Invalid(f"log claims unchanged ID {match.group(1)} was added")
+        elif match := re.match(r"^- (?:Edited|Withdrew) ([PCAVW]-\d+):", raw):
+            if match.group(1) not in changed_old:
+                raise Invalid(f"log claims unchanged ID {match.group(1)} was edited or withdrawn")
+        elif match := re.match(r"^- Superseded ([PCAVW]-\d+) by ([PCAVW]-\d+):", raw):
+            if match.group(1) not in changed_old or match.group(2) not in added:
+                raise Invalid("log supersession does not match changed statements")
 
     major = any(key.startswith(("P-", "C-")) and (f"- Withdrew {key}:" in new_entry or f"- Superseded {key} by " in new_entry) for key in changed_old)
     minor = bool(added) or any(key.startswith(("A-", "V-", "W-")) and (f"- Withdrew {key}:" in new_entry or f"- Superseded {key} by " in new_entry) for key in changed_old)
@@ -137,9 +170,9 @@ def check(base, head):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 3:
-            raise Invalid("usage: validate-spine.py BASE_SHA HEAD_SHA")
-        check(sys.argv[1], sys.argv[2])
+        if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] not in ("--queue", "--pull-request")):
+            raise Invalid("usage: validate-spine.py BASE_SHA HEAD_SHA [--queue|--pull-request]")
+        check(sys.argv[1], sys.argv[2], sys.argv[3][2:] if len(sys.argv) == 4 else "amendment")
     except (Invalid, subprocess.CalledProcessError) as error:
         print(f"spine validation failed: {error}", file=sys.stderr)
         sys.exit(1)

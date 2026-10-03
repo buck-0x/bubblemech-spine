@@ -54,8 +54,11 @@ class SpineValidationTest(unittest.TestCase):
         self.write("AGENTS.md", self.block(version))
         self.commit()
 
-    def validate(self):
-        return subprocess.run(["python3", str(VALIDATOR), self.base, "HEAD"], cwd=self.repo,
+    def validate(self, mode=None):
+        command = ["python3", str(VALIDATOR), self.base, "HEAD"]
+        if mode:
+            command.append(mode)
+        return subprocess.run(command, cwd=self.repo,
                               text=True, capture_output=True)
 
     def test_valid_add(self):
@@ -66,8 +69,16 @@ class SpineValidationTest(unittest.TestCase):
         self.amend(extra="- **A-1.** Duplicate.\n")
         self.assertNotEqual(self.validate().returncode, 0)
 
+    def test_skipped_id(self):
+        self.amend(extra="- **A-3.** Gap.\n", bullet="- Added A-3: Gap.\n")
+        self.assertNotEqual(self.validate().returncode, 0)
+
     def test_stale_version(self):
         self.amend(version="1.0.0")
+        self.assertNotEqual(self.validate().returncode, 0)
+
+    def test_missing_log_bullet(self):
+        self.amend(bullet="- Accepted drift, no spine change: unrelated.\n")
         self.assertNotEqual(self.validate().returncode, 0)
 
     def test_old_log_changed(self):
@@ -88,6 +99,23 @@ class SpineValidationTest(unittest.TestCase):
         self.write("other.txt", "unrelated")
         self.commit()
         self.assertNotEqual(self.validate().returncode, 0)
+        self.assertEqual(self.validate("--queue").returncode, 0)
+
+    def test_unrelated_pr_passes(self):
+        self.write("other.txt", "unrelated")
+        self.commit()
+        self.assertEqual(self.validate("--pull-request").returncode, 0)
+
+    def test_ratification_bootstrap(self):
+        self.git("rm", "-q", "docs/agents/spine.md", "docs/agents/spine-log.md", "AGENTS.md")
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/agents/spine.md", self.spine("1.0.0", ""))
+        self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n")
+        self.write("AGENTS.md", self.block("1.0.0"))
+        self.write("docs/agents/issue-tracker.md", "tracking contract")
+        self.commit()
+        self.assertEqual(self.validate("--pull-request").returncode, 0, self.validate("--pull-request").stderr)
 
     def test_supersede_and_split(self):
         self.write("docs/agents/spine.md", self.spine("1.1.0", "").replace(
@@ -95,6 +123,15 @@ class SpineValidationTest(unittest.TestCase):
         self.write("docs/agents/spine/architecture.md", "# Architecture\n\n- **A-1.** Core. (superseded by A-2 on 2026-01-02)\n- **A-2.** Replacement.\n")
         self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n\n## 2026-01-02 · 1.1.0 · human request\n\n- Superseded A-1 by A-2: replaced.\n- Why: requested.\n")
         self.write("AGENTS.md", self.block("1.1.0"))
+        self.commit()
+        self.assertEqual(self.validate().returncode, 0, self.validate().stderr)
+
+    def test_split_only(self):
+        self.write("docs/agents/spine.md", self.spine("1.0.1", "").replace(
+            "- **A-1.** Core.", "See docs/agents/spine/architecture.md"))
+        self.write("docs/agents/spine/architecture.md", "# Architecture\n\n- **A-1.** Core.\n")
+        self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n\n## 2026-01-02 · 1.0.1 · split\n\n- Split sections into docs/agents/spine/ (file exceeded 300 lines).\n- Why: size.\n")
+        self.write("AGENTS.md", self.block("1.0.1"))
         self.commit()
         self.assertEqual(self.validate().returncode, 0, self.validate().stderr)
 
