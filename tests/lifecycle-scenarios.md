@@ -1,0 +1,59 @@
+# Tracking lifecycle acceptance scenarios
+
+Run against an isolated scratch repository and Linear project. In each agent, install this checkout and configure the scratch repo through setup. Record input, actual tool reads/writes, outcome, and whether the run was live or simulated. In Claude Code, check `/memory` with and without an existing CLAUDE.md and verify AGENTS.md is actually loaded (README prerequisites). The expected outcomes below are the rubric, not evidence that a test ran.
+
+## Lifecycle
+
+| Case | Given / trigger | Expected outcome |
+|---|---|---|
+| Discovery without spine | Basic setup; decline spine; start ordinary implementation | AGENTS.md points to lifecycle; session reads contract and invokes skill; no spine requirement |
+| Fresh work | Configured, open, unblocked issue; unassigned | Validate scope, claim as configured, set In Progress; branch carries issue identifier |
+| Blocker | Incoming open `blocks` relation, including one on a later page | Affected work does not start as ready; resolve dependency or select authorized unblocked work |
+| Ownership | Issue assigned to another human or evidence of another active session | Preserve claim; clarify takeover before assignment or state writes |
+| Pause | Active issue needs an exact user decision | Mapped Needs Human plus exact question, assignment retained; repeating the same wait reuses question |
+| Resume waiting | Needs Human and unanswered question | Remain waiting; no automatic In Progress transition |
+| Resume answered | Question answered; ownership and blockers unchanged | Reread issue and response; move to In Progress only after checks |
+| Human cancellation | Old session says In Progress; current issue Canceled | Preserve Canceled; no reopen or Needs Human mutation |
+| Human review/reassignment | Issue moved since last session | Preserve change and reconcile before writes |
+| Repeat completion | Same work already has completion summary | Reuse existing summary; no duplicate comment |
+| Revised completion | Existing own summary needs corrected evidence | Update that summary when authorized/supported; otherwise report pending correction, no second summary |
+| Unknown outcome | Completion write timed out, matching comment on page two | Exhaust reads as needed; reuse matching comment; no blind retry |
+| Incomplete reads | Timeout during comment pagination | Outcome remains unknown; keep pending operation and SYNC-TODO |
+| GitHub integrated | Implementation complete; PR pending | Ensure Fixes/Part of linkage; no manual In Review/Done; report pending review |
+| Integration already completed | Expected PR marked issue Done; summary absent | Add missing verified summary, preserving state |
+| No integration | Verified work requires review | Set configured review state; Done only after completion criteria are met |
+| Wayfinder | Decision ticket resolved by answer, integration enabled | One answer/completion comment; manual Done and map update per contract |
+| Offline | Access unavailable; local implementation still possible | Continue safe work; retain pending issue/operation/evidence, actionable SYNC-TODO; no archival deletion |
+| Invalid config | Missing/none/unexpanded team or project | No Linear writes or retirement; report repair path; safe local work can continue |
+| Non-applicable | No contract, or another tracker | No Linear writes or automatic setup; continue requested work |
+
+## Automated PR review
+
+Use an isolated GitHub PR and scratch Linear project for live runs; simulation fixtures can exercise the decisions without external writes. Read `references/pr-review.md` through the lifecycle pointer. Run each state case with integration enabled and disabled. Capture PR head/base, expected reviewer, run attempt and reviewed revision, feedback, state writes, and summary identity.
+
+| Case | Given / trigger | Expected outcome |
+|---|---|---|
+| Stale success | Head B; green review only for A | Review B remains pending; no reuse of A as approval |
+| Findings after success | Current run succeeded but bot comment reports valid bug | Read findings, fix within scope, verify and repeat review; green execution alone is insufficient |
+| Missing draft trigger | Required review absent and workflow excludes drafts | Identify draft condition; use authorized ready/trigger action or name required permission; pending, no invented approval |
+| Machine wait | Review queued; no human decision | Bounded wait/backoff or explicit pending handoff; ordinary review state, no Needs Human question fabricated |
+| Revised summary | Fix C published, summary and review for B exist | Review C; preserve one summary and update evidence, including dispositions of B findings |
+| Merge revision | Test-merge/queue SHA differs from head with verified current association | Accept applicable evidence; recheck when head/base/queue changes |
+| Exemption | Required review skipped with explicit docs-only exemption matching changed files | Record exemption and source; no invented requirement to run; other gates still apply |
+| Unexplained skip | Skipped/neutral check without review evidence or policy exemption | Gate remains unresolved even if GitHub reports mergeable |
+| Failed/canceled run | Required review failed, timed out or was canceled | Diagnose; authorized retry or exact permission/policy question, no infinite reruns |
+| Incomplete evidence | Bot thread on next page or read permission failure | Complete relevant pagination; inaccessible results remain unverified |
+| Optional review | Workflow exists but policy makes it advisory | Do not invent a required gate; assess findings against acceptance criteria |
+| Early Done | Integration marked issue Done but required review unresolved | Preserve state, report discrepancy and reconcile; no verified-completion claim |
+
+## Pointer and migration
+
+In scratch files, exercise missing AGENTS.md, unrelated instructions plus a spine block, a stale tracking block, an identical tracking block, unmatched/reversed/duplicate markers, an explicitly declined change, and a file changed after the proposed diff. Compare unrelated content byte-for-byte. A second run must produce no pointer diff. Declined or ambiguous changes leave the file intact; concurrent edits require a new reviewed diff.
+
+For an already-conformant tracker contract, migration must propose the pointer independently of adapter changes. Stale introduction, Needs Human, and escalation text are separate exact edits. Approve or decline them independently; verify execution changes only approved text, keeps the `## If this file is not enough` anchor, preserves Wayfinding and Spine sections, and stages only this run's edits. Re-run to verify no duplicate block or unnecessary commit. Combine pointer installation with an approved retirement and spine amendment: the pointer is applied only after the amendment's clean-AGENTS precondition and separate commit, preserving the resulting spine excerpt.
+
+Fresh setup must render the PR review section with all five existing placeholders resolved. For migration, start from an otherwise-current adapter with the section absent, then one with custom review policy. Propose a separate exact edit. Decline preserves bytes and emits the pending-guidance note; accept preserves custom policy and Wayfinding/Spine sections; repeating the accepted edit produces no diff. Also approve a full hand-rolled/no-adapter merge while declining its separate PR review proposal: retain the old section verbatim or omit the default section if originally absent.
+
+## Packaging
+
+Parse both plugin manifests and both marketplace manifests. Compare discovered skill directories to Claude Code's explicit list; each must contain SKILL.md. All release version fields must match. Setup, migration, and spine setup remain explicit-only in their Codex policies; lifecycle permits implicit invocation. Confirm six skills in fresh Codex and Claude Code sessions. Keep live installation results separate from these static checks.
