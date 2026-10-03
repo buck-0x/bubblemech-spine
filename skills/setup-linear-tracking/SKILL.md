@@ -30,7 +30,7 @@ Look up the team's existing labels and workflow states first; create only what i
 
 ### 4. Confirm GitHub integration
 
-Ask your human partner whether the Linear GitHub integration is installed for this repo (you cannot cheaply discover this). Record the answer as `true` or `false`.
+Ask your human partner whether the Linear GitHub integration is installed for this repo (you cannot cheaply discover this). Record the answer as `true` or `false`. Independently read existing repository review instructions and `.github/workflows/`; preserve or link any review policy in the template's PR review section when writing the contract. Automated review does not depend on Linear's GitHub integration. Keep discoverable workflow details in their source files; clarify only policy that cannot be established from the repository.
 
 ### 5. Offer the wayfinder binding
 

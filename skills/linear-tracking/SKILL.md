@@ -1,6 +1,6 @@
 ---
 name: linear-tracking
-description: "Use when starting, pausing for input, resuming, or completing implementation work in a repository whose docs/agents/issue-tracker.md names Linear, including after context loss or a tracking write failure. Applies with any planning or coding framework."
+description: "Use when starting, pausing for input, resuming, or completing implementation work in a repository whose docs/agents/issue-tracker.md names Linear, including PR review feedback, pending automated reviews, context loss, or a tracking write failure. Applies with any planning or coding framework."
 ---
 
 # Linear Tracking
@@ -28,6 +28,10 @@ Re-read the issue immediately before writes: state, assignee, description, incom
 | Finish implementation | Verify acceptance criteria and record deviations per the contract. Re-read the issue description before ticking only completed criteria. Inspect existing completion comments before posting the one summary described below. Apply the contract's completion route: PR magic words with GitHub integration, manual transitions without it. |
 
 These ownership and terminal-state guards also qualify older contracts that say "whenever you stop for input": that wording is not permission to reopen or take someone else's issue. Completed or canceled work is not new work to start or resume. Do not reopen it or move it to Needs Human merely to ask about it. At finish, an issue already completed by the expected PR can receive its missing completion summary; a cancellation or unexpected human change requires reconciliation first. Being assigned to the authenticated user is not proof another agent session is idle; resolve evidence of an active claim before overlapping work.
+
+## PR review
+
+At PR submission, when resuming review or addressing its feedback, and before PR-backed completion, read the plugin's `references/pr-review.md` (two directories up). It defines how to discover required Actions reviews, collect evidence for the current revision, handle findings, and check again after fixes. Apply it alongside the contract even when an older contract lacks a PR review section; preserve explicit repository review policies.
 
 ## Finish once
 

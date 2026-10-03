@@ -7,6 +7,7 @@ Track agent work in Linear from Codex or Claude Code, using any skill framework.
 | Path | What it is |
 |---|---|
 | `references/fundamentals.md` | The framework-agnostic invariants every binding and the lifecycle skill honor, plus activation and escalation guidance |
+| `references/pr-review.md` | Required automated PR review: discover workflows, verify the current revision, address findings and recheck after fixes |
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
@@ -32,6 +33,8 @@ mattpocock-skills' designed extension point is `docs/agents/issue-tracker.md`: i
 The project spine gives sessions orientation. `docs/agents/spine.md` holds ID-stable statements of purpose, constraints, architecture, vocabulary, and working-agreement pointers; `docs/agents/spine-log.md` holds why each changed. A generated excerpt in AGENTS.md keeps purpose and constraints always loaded; `orient-spine` adds the live picture from Linear and git (open parent issues, open maps, and whether each In Progress issue has a recently pushed branch behind it). The spine changes only through `amend-spine`, at spec approval, at plan retirement (where the spec's reconciled Deviations are disposed into amendments or accepted drift), or on request.
 
 The `linear-tracking` skill applies the contract at start, when waiting for input, on resume, and at completion. It rereads current state, respects human changes and workflow exceptions, and checks existing comments before completing or retrying an uncertain write. Setup installs a short tracking pointer in `AGENTS.md` even when no spine is wanted; migration proposes it for existing repositories. This is agent guidance, not a runtime hook or guaranteed enforcement.
+
+For PR-backed work, the lifecycle also follows repository-required automated reviews, including GitHub Actions. It reads results and findings for the current revision, addresses valid feedback, and checks again after fixes. Machine waiting stays in the review flow; unresolved human decisions use Needs Human. Completion evidence is updated in the same summary. This procedure does not install a background watcher or grant merge permission.
 
 Invoke it directly with `$linear-tracking:linear-tracking` in Codex or `/linear-tracking` in Claude Code. Repository settings stay in the tracker contract. A configured repo can use this skill with any planning or implementation framework.
 
@@ -123,6 +126,8 @@ Lifecycle acceptance:
 
 18. Follow `tests/lifecycle-scenarios.md` for fresh/resumed work, human state changes, blockers and ownership, repeated completion, uncertain writes, missing access, invalid configuration, and wayfinder exceptions. Run the behavioral cases in both Codex and Claude Code with a scratch Linear project; record actual reads/writes and distinguish simulated outcomes from live checks.
 19. Upgrade a conformant contract using `/migrate-linear-tracking`. Verify its manifest separately proposes the AGENTS.md pointer and any stale lifecycle/Needs Human/escalation text; declining each preserves it. With acceptance, unrelated AGENTS.md text and its spine block stay unchanged. A second run proposes no pointer change. Malformed markers require resolution before editing.
+
+20. Exercise the automated-review cases in `tests/lifecycle-scenarios.md`: stale runs, green runs with findings, draft or conditional triggers, explicit exemptions, current merge-commit evidence, retries and unavailable evidence. Fresh setup includes PR review guidance; migration offers it as a separate edit even for otherwise-current adapters. Verify decline preserves custom policy and acceptance is idempotent.
 
 ## Escalation path
 

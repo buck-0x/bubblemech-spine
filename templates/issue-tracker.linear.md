@@ -44,6 +44,12 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
 - **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked.
 
+## PR review
+
+Before declaring PR-backed work complete, identify required automated reviews from repository instructions, workflows and applicable branch rules. Use the `linear-tracking` skill's PR review procedure (plugin reference `references/pr-review.md`) at submission, on review resumption and after fixes. Verify results and findings for the current PR revision; an empty checks list or a green run alone is not evidence of approval. Keep missing, skipped, canceled, failed or stale required review unresolved unless explicitly exempted by repository policy. Machine waiting follows the review flow; Needs Human requires an exact human decision or approval question. Revise the existing completion summary with review evidence and outstanding gates.
+
+Repository-specific review requirements and exemptions belong here when they are not already documented elsewhere; preserve existing policy and link its source rather than copying workflow details.
+
 ## Recording deviations
 
 While a plan is in flight its spec file is frozen: everything from the first `##` heading down to the line before `## Deviations` (or to end of file when that section does not exist) stays exactly as approved. Only two parts may change: the header block above the first `##` heading (title, Date, Status, superseded annotations) and the `## Deviations` section. Never rewrite the frozen sections to match the build; the spec records intent, and the Deviations section records reality.

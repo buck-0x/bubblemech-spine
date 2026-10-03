@@ -53,3 +53,17 @@ claude plugin validate skills
 These validate the marketplace, plugin manifest, and skill components, respectively; they do not establish runtime activation. `git diff --check` passed. Codex's local plugin CLI exposes installation and marketplace commands but no equivalent validation command; its packaging was checked statically. No consuming repositories or live Linear records were changed. Full cross-app installation/discovery and live lifecycle acceptance remain pending as listed above.
 
 The separate spine-serialization design commits are outside this publication unit. This change does not resolve concurrent spine ID allocation; that remains the sibling design's scope.
+
+## Automated PR review extension — 2026-10-03
+
+Before edits, a read-only agent evaluated five fixtures against the shipped lifecycle: stale successful run, success with a bot finding, missing draft trigger, queued review, and a new fix after an existing summary. It found explicit state/summary safeguards but no instructions for discovering expected reviews, associating evidence with the current revision, reading bot findings, or repeating review after fixes. This measured an instruction gap, not a live GitHub failure.
+
+After adding the review reference and its lifecycle pointer, a separate agent simulated all twelve automated-review acceptance cases with integration both enabled and disabled (24 decision traces). The traces kept stale or incomplete evidence pending, read findings beyond check status, accepted verified merge-revision associations, honored explicit exemptions and advisory workflows, kept machine waits out of Needs Human, and reused the completion summary. These are tabletop simulations, not independent Codex/Claude runtime tests.
+
+The setup/migration review found that independent decline of PR review guidance was ambiguous inside an approved full-template merge. The merge rules now explicitly retain the old section verbatim, or its absence, when that separate proposal is declined. A focused follow-up checked the corrected paths.
+
+A local scratch-file harness exercised four fresh contract renderings (integration true/false, wayfinding on/off), three targeted migration fixtures (missing/custom/current review section), and four full-merge approval combinations (existing section or none, review approved or declined). Actual file comparisons verified preservation of surrounding text/custom policy and declined-section bytes, plus no change on repeated targeted application. The harness models the written instructions; it is not a shipped migration engine or a live skill invocation. Scratch evidence: `actions-review-pn2rtmy1` under the host temporary directory.
+
+Static checks passed: four JSON manifests, six matching skill registrations, version agreement at 0.6.0, skill YAML and four invocation policies, five existing tracker placeholders, insertion markers and new reference paths. Native `claude plugin validate .`, `claude plugin validate .claude-plugin/plugin.json`, and `claude plugin validate skills` passed. `git diff --check` passed. The current-head/test-merge and skipped-check distinctions were checked against the GitHub documentation linked in `references/pr-review.md`.
+
+Live Actions trigger/result handling, bot feedback reads, and Linear transitions in both agent environments remain pending. No live Linear or consuming-repository mutations were made. The lifecycle PR's empty check list is not a passing automated review result.
