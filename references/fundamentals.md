@@ -11,7 +11,7 @@ Linear is the source of truth for what work exists and where it stands. The repo
 A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). The project is required: one repo binds to exactly one project. The file's presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
 
 - mattpocock-skills: `docs/agents/issue-tracker.md`
-- superpowers: also `docs/agents/issue-tracker.md`; no superpowers skill reads a Linear config natively, so sessions in superpowers repos read the adapter file directly
+- superpowers and other frameworks: also `docs/agents/issue-tracker.md`; the AGENTS.md pointer routes implementation sessions through the framework-neutral lifecycle skill, which reads the adapter
 
 Read the config at session start. If it is missing, the integration does not apply.
 
@@ -30,7 +30,7 @@ Read the config at session start. If it is missing, the integration does not app
 
 - Every agent-created issue gets an `agent` label.
 - Agents self-assign to the authenticated Linear user unless config says otherwise.
-- **Needs Human**: a custom workflow state (Started category). Flip an issue to it whenever the agent stops for input: blocker, failed verification, review gate, unclear instruction. Always pair the flip with a comment stating the exact question. This state is how stalled work stays visible.
+- **Needs Human**: a custom workflow state (Started category). For an active open issue under the agent's claim, use it when work stops for a specific human answer or approval: blocker, failed verification, review gate, unclear instruction. Pair it with the exact question, reusing an existing comment for the same unresolved question. Preserve completed/canceled issues and other owners' claims when asking what to do next. Ordinary submitted review without a specific question uses the configured review flow; an explicit answer/approval gate takes precedence and uses Needs Human. This state is how stalled work stays visible.
 - Trust Linear, not memory: humans move issues too. Re-read an issue's status before acting on it; never cache status across a session boundary.
 
 ## No-duplication comments
@@ -51,27 +51,18 @@ Work is never blocked on Linear availability.
 
 When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for the container. In Review and Done happen automatically via PR events; never set them manually. Without the integration, agents set states themselves at each transition.
 
+Required automated PR review is part of completion, independently of the Linear GitHub integration setting. Verify review evidence for the current PR revision and dispose of required findings; successful workflow execution alone is not approval. Machine waiting follows the review flow, while a specific human decision uses Needs Human. The lifecycle uses `references/pr-review.md` for discovery, feedback, and repeat-review handling.
+
 ## Project spine
 
 Stable framing lives in the repo; current state is derived from the tracker and never written to a file. A committed `docs/agents/spine.md` holds ID-stable statements (purpose and success, constraints and non-goals, architecture, vocabulary, working agreements) that a session reads before it plans or picks up work; an append-only `docs/agents/spine-log.md` holds the rationale for every change. Statements are never renumbered or deleted; a withdrawn one stays in place marked superseded or withdrawn. Amendments happen only at defined events (spec approval, plan retirement, human request), each as its own commit through one writer. The repository default branch is the canonical allocation source: fetch it before assigning IDs or a version, propose a spine-only PR, and require a merge queue with a uniqueness check before merge. If that gate is not active, leave the amendment pending. A session that finds the spine wrong mid-work reports a `SPINE-TODO:` line rather than editing. A short generated excerpt in the repo's always-loaded instructions file carries purpose and constraints; the full picture, including what is in flight and which In Progress issues have a live branch behind them, comes from an orientation step that queries the tracker and git each time.
 
+## Lifecycle skill and activation
+
+`skills/linear-tracking/SKILL.md` implements the framework-neutral lifecycle: start, wait for input, resume, and finish. It reads these invariants and the installed tracker contract rather than replacing repository-specific settings, Wayfinding operations, retirement, or spine procedures.
+
+Setup installs `templates/tracking-block.agents.md` in AGENTS.md independently of spine setup. Migration proposes the same block for existing repositories, including ones whose tracker contract is otherwise current. The skill description permits discovery; the pointer explicitly routes implementation sessions to it. Neither mechanism is a runtime hook or guarantees invocation.
+
 ## Escalation criteria
 
-A template binding (conventions carried in a config file the framework's skills read) is the default. Escalate to a neutral-core skill binding when any of these appear:
-
-- Status transitions, Needs Human flips, or completion comments are being skipped during implementation sessions because the config file was not in context.
-- Skills outside the framework's tracker-aware set are doing Linear work with no conventions applied.
-- The human finds themselves repeating Linear instructions across sessions.
-
-### Shape of the neutral-core skill (specified, not built)
-
-A single framework-agnostic `linear-tracking` SKILL.md that auto-triggers on the presence of the repo's Linear config file. It carries the nine invariants in this document as agent instructions, plus one binding table per framework mapping that framework's vocabulary onto the entity mapping:
-
-| Framework term | Fundamentals term |
-|---|---|
-| superpowers: feature / plan task | container work item / unit of work |
-| mattpocock-skills: source parent ticket / ticket (tracer bullet) | container work item / unit of work |
-| mattpocock-skills: blocking edge | `blocks` relation |
-| mattpocock-skills: triage role label | Linear label of the same name |
-
-Implementing it later should be mechanical: copy the invariants, add the binding table, write the trigger description.
+When status transitions, Needs Human handling, or completion comments are skipped, first check that the lifecycle skill is installed and its AGENTS.md pointer is present. Use migration to propose missing pointers or stale adapter guidance. If both are present, capture the missed boundary and improve or test that instruction. Consider deterministic tooling only when observed failures persist with the skill loaded.
