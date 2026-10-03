@@ -57,6 +57,51 @@ Sub-issues and relations of a parent:
 query { issue(id: "DEV-100") { children { nodes { id identifier title state { name } project { id archivedAt } } } relations { nodes { type relatedIssue { identifier } } } } }
 ```
 
+## Lifecycle reads
+
+For `linear-tracking`, read context, incoming blockers, and comments separately so each connection can be paginated independently. Field shapes follow the [Linear schema](https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql); cursor handling follows [Linear pagination](https://linear.app/developers/pagination).
+
+Context and ownership (compare team/project IDs against the contract before writes):
+
+```graphql
+query {
+  issue(id: "DEV-123") {
+    id identifier url title description branchName
+    team { id key } project { id archivedAt }
+    state { id name type } assignee { id name }
+    parent { id identifier }
+  }
+}
+```
+
+Incoming dependencies; only `type: blocks` entries are blockers, and `issue` is the blocker:
+
+```graphql
+query($after: String) {
+  issue(id: "DEV-123") {
+    inverseRelations(first: 100, after: $after) {
+      nodes { type issue { id identifier state { name type } } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+```
+
+Comments for question/completion deduplication and unknown-outcome recovery:
+
+```graphql
+query($after: String) {
+  issue(id: "DEV-123") {
+    comments(first: 100, after: $after) {
+      nodes { id body user { id } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+```
+
+Start each connection with variables `{"after": null}`; while its `hasNextPage` is true, repeat with its `endCursor`. Exhaust the connection before concluding there is no blocker or matching comment. Read failures or partial responses leave that conclusion unknown. After an uncertain mutation, reconcile these reads before retrying; inspect GraphQL `errors` and mutation `success` as well as HTTP status.
+
 ## Mutations
 
 Create an issue: include `projectId`, `labelIds`, `assigneeId`. For a sub-issue add `parentId`.
@@ -92,6 +137,14 @@ Comment on an issue:
 ```graphql
 mutation {
   commentCreate(input: { issueId: "ISSUE_ID", body: "Completed: ... Verification: ... Commits: abc1234" }) { success }
+}
+```
+
+Correct your existing completion summary, after reading its body and confirming authorship; send the complete revised body:
+
+```graphql
+mutation {
+  commentUpdate(id: "COMMENT_ID", input: { body: "Completed: ... Verification: ... Commits: abc1234" }) { success }
 }
 ```
 
@@ -217,4 +270,4 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 - Escape the JSON when embedding GraphQL in `-d`; prefer a heredoc into a variable, or `--data @file`.
 - Rate limits are generous for this workflow's volume; on a 429, wait and retry once, then fall back per the access ladder.
 - The `branchName` field on an issue is the Linear-formatted branch name; use it verbatim for the feature branch.
-- List recipes use `first: 100` and no paging. When a team may exceed that, add `pageInfo { hasNextPage endCursor }` to the selection and repeat with `after: "<endCursor>"` until `hasNextPage` is false.
+- Older list recipes use `first: 100` without explicit paging; Lifecycle reads includes paging. When a team may exceed that, add `pageInfo { hasNextPage endCursor }` to the selection and repeat with `after: "<endCursor>"` until `hasNextPage` is false.

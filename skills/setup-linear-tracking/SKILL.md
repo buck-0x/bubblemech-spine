@@ -1,17 +1,19 @@
 ---
 name: setup-linear-tracking
-description: "Configure a repo that uses mattpocock-skills to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking."
+description: "Configure a repo using any skill framework to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking."
 ---
 
 # Setup Linear Tracking
 
-Configure this repo so mattpocock-skills track work in Linear. Run only when your human partner asks. The result is two committed files: `docs/agents/issue-tracker.md` (the tracker contract) and `docs/agents/linear-graphql.md` (API recipes for sessions without Linear MCP tools).
+Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
 
 **Announce at start:** "Using the setup-linear-tracking skill to configure Linear tracking for this repo."
 
 ## Process
 
 ### 1. Verify Linear access
+
+Read the existing tracker contract and `AGENTS.md` before proceeding. If the contract already names Linear, route to `migrate-linear-tracking`. If it names another tracker, confirm the switch before provisioning. Preserve unrelated working-tree changes and stage only this run's approved edits.
 
 Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). If neither works, stop and tell your human partner what is missing; do not write any files.
 
@@ -38,12 +40,16 @@ Ask your human partner whether this repo uses `/wayfinder` (or plans to). Record
 
 1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
-3. Show your human partner both files, let them edit, then commit:
+3. Propose and apply the tracking block using `references/install-tracking-pointer.md` at the plugin root. Preserve unrelated instructions and the spine excerpt.
+4. Show your human partner all changed files, let them edit, then commit only this run's changes:
 
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
+git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
 git commit -m "chore: configure Linear as the issue tracker"
 ```
+
+If the pointer was declined, omit its staging command and report the pending pointer per the reference.
 
 ### 7. Offer the project spine
 

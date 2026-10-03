@@ -1,6 +1,6 @@
 # Issue Tracker: Linear
 
-Issues for this repo live in Linear. This file is the tracker contract that `to-tickets`, `triage`, `to-spec`, and `qa` follow; work-time conventions near the end apply to every session that touches these issues.
+Issues for this repo live in Linear. This file is the tracker contract that `to-tickets`, `triage`, `to-spec`, and `qa` follow; work-time conventions apply to every session that touches these issues. Use the `linear-tracking` lifecycle skill at start, when waiting for input, on resume, and at completion; this contract supplies its repository-specific settings and workflow exceptions.
 
 ## Where issues live
 
@@ -38,7 +38,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 ## Working conventions (every session)
 
 - **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition.
-- **Needs Human:** whenever you stop for input (blocker, failed verification, review gate, unclear instruction), set the issue to the Needs Human state AND post a comment stating the exact question.
+- **Needs Human:** when your active open issue stops for a specific human answer or approval (blocker, failed verification, review gate, unclear instruction), use the mapped Needs Human state AND post or reuse the exact unresolved question. Preserve completed/canceled issues and other owners' claims when asking what to do next. Ordinary submitted review follows the configured review flow; a specific answer/approval gate takes precedence and uses Needs Human.
 - **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
@@ -131,4 +131,4 @@ Each row holds: the spec title; the Linear Document URL; the completion date; a 
 
 ## If this file is not enough
 
-If you are doing Linear work this file does not cover, or you notice tracking steps being skipped mid-implementation (statuses not moving, completion comments missing), tell your human partner that this template adapter has hit its limit and suggest building the neutral-core skill specified in the linear-tracking plugin's `references/fundamentals.md` (section: Escalation criteria).
+If tracking steps are skipped, check that the `linear-tracking` lifecycle skill is installed and that `AGENTS.md` carries its tracking pointer. Existing repositories can run `migrate-linear-tracking` to add the pointer. If the skill is already loaded, report the missed lifecycle boundary and missing instruction so the skill or contract can be corrected. The skill remains agent guidance, not runtime enforcement.

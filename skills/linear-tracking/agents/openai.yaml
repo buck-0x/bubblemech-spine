@@ -1,0 +1,6 @@
+interface:
+  display_name: "Linear Tracking"
+  short_description: "Track implementation work across session boundaries"
+
+policy:
+  allow_implicit_invocation: true

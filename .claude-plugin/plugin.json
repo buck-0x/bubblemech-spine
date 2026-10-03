@@ -1,7 +1,7 @@
 {
   "name": "linear-tracking",
-  "version": "0.5.0",
-  "description": "Track agent work in Linear from any skill framework: framework-agnostic fundamentals plus a template-driven adapter for mattpocock-skills.",
+  "version": "0.6.0",
+  "description": "Track agent work in Linear with a framework-neutral lifecycle skill, setup, migration, and project spine skills for Codex and Claude Code.",
   "author": {
     "name": "btw"
   },
@@ -14,6 +14,7 @@
     "superpowers"
   ],
   "skills": [
+    "./skills/linear-tracking",
     "./skills/setup-linear-tracking",
     "./skills/migrate-linear-tracking",
     "./skills/setup-spine",
