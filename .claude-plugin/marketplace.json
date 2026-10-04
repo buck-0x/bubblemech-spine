@@ -11,7 +11,7 @@
     {
       "name": "linear-tracking",
       "source": "./",
-      "description": "Track agent work in Linear with a framework-neutral lifecycle skill, setup, migration, and project spine skills.",
+      "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills.",
       "version": "0.6.0",
       "author": {
         "name": "btw"

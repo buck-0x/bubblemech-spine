@@ -9,6 +9,7 @@ Track agent work in Linear from Codex or Claude Code, using any skill framework.
 | `references/fundamentals.md` | The framework-agnostic invariants every binding and the lifecycle skill honor, plus activation and escalation guidance |
 | `references/pr-review.md` | Required automated PR review: discover workflows, verify the current revision, address findings and recheck after fixes |
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
+| `references/settings-validation.md` | Read-only GraphQL audit queries, expected settings, and evidence rules |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
 | `templates/spine.md`, `templates/spine-log.md`, `templates/spine-block.agents.md` | The project spine shapes: ID-stable statements, the append-only amendment log, and the generated AGENTS.md excerpt |
@@ -18,6 +19,7 @@ Track agent work in Linear from Codex or Claude Code, using any skill framework.
 | `templates/tracking-block.agents.md`, `references/install-tracking-pointer.md` | The AGENTS.md tracking pointer and rules for installing it while preserving existing instructions and spine blocks |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
 | `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear |
+| `skills/validate-linear-settings/` | Explicit settings audit: contract drift, auto-close, Git attachment format, branch structure, and PR automations |
 | `skills/setup-spine/` | Ratifies a repo's project spine: introspects, interviews, writes the spine files and AGENTS.md block, wires the tracker contract |
 | `skills/orient-spine/` | Prints a session briefing: stable statements plus open efforts, open maps, claim status per In Progress issue, recent amendments and retirements. Writes nothing |
 | `skills/amend-spine/` | The spine's only writer: applies changes, bumps the version, appends the log entry, regenerates the block, commits the spine files alone |
@@ -62,7 +64,7 @@ Start a new Codex task in the repository you want to configure, then invoke:
 $linear-tracking:setup-linear-tracking
 ```
 
-The same six skills are available in both agents. Use `$linear-tracking:skill-name` in Codex and `/skill-name` in Claude Code; the examples below use Claude Code's slash notation. Setup and migration skills are explicit-only in Codex through their `agents/openai.yaml` invocation policies. Their instructions also require a user request in both agents.
+The same seven skills are available in both agents. Use `$linear-tracking:skill-name` in Codex and `/skill-name` in Claude Code; the examples below use Claude Code's slash notation. Setup, migration, and settings validation are explicit-only in Codex through their `agents/openai.yaml` invocation policies. Their instructions also require a user request in both agents; settings validation additionally disables model invocation in Claude frontmatter.
 
 ### Claude Code
 
@@ -83,6 +85,8 @@ For a local checkout, point the marketplace at the directory instead: `/plugin m
 
 Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. This plugin packages skills, templates, and references; configure Linear access separately. Install any framework skills you want to use (such as `to-tickets` or `wayfinder`) separately as well.
 
+Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
+
 For Claude Code, verify the tracking pointer is loaded using `/memory`. Native AGENTS.md support requires v2.1.277 or later and can be shadowed by CLAUDE.md files. If it is not loaded, use the Project instructions option to read both files or import `@AGENTS.md` from a root CLAUDE.md, preserving existing instructions. See [Claude Code project memory](https://code.claude.com/docs/en/memory#agentsmd).
 
 The spine uses `AGENTS.md` as the shared session-rules file for both agents. For a repository with an existing spine excerpt in `CLAUDE.md`, run `amend-spine` with trigger `human request` and an `edit W-2` change pointing session rules to `AGENTS.md`; it also regenerates the block there. Review and remove the obsolete excerpt from `CLAUDE.md` in a separate change; the spine skills only write `AGENTS.md`.
@@ -97,9 +101,19 @@ In a repo that already tracks work somewhere (a hand-rolled Linear `issue-tracke
 
 The skill inventories what it finds and writes nothing until you approve the manifest: per-plan import scope, per-issue retrofit changes, and flagged items (tracker switches, MCP-only rule replacements) are all confirmed explicitly. Re-running is safe; provenance markers on both sides prevent duplicates.
 
+## Validating settings
+
+Run `$linear-tracking:validate-linear-settings` in Codex or `/validate-linear-settings` in Claude Code to compare a configured repository with live Linear settings. The audit works with fresh and existing tracker contracts; it reads its queries from the plugin and does not require updating the repository's copied GraphQL recipes.
+
+The report checks team/project identity, required labels and mapped states, repository integration coverage, effective PR automations for the relevant target branches, all three auto-close settings, Git attachment display, and branch naming. Its defaults are disabled inactivity/parent/child auto-close and `Title+Repository` attachments. Branch names must contain the complete issue identifier and satisfy explicit repository structure/prefix rules. Documented repository settings override the audit's recommendations independently; they do not waive required tracking invariants.
+
+Each finding shows expected and actual values, evidence, and a suggested fix. Missing API fields, permissions, or complete results remain unverified. In particular, Git attachment format is an account preference without a documented read field in the schema inspected for this audit; the audit reports the manual check under **Account settings > Code & reviews > Git attachment format**. A workspace GitHub connection alone does not prove this repository is covered.
+
+Validation changes no settings or files and does not run setup or migration. Ordinary work sessions continue trusting the contract. Automatic validation during setup/migration and repairs are outside this skill's scope.
+
 ## Acceptance test
 
-Packaging checks: add this checkout as a Codex marketplace, install `linear-tracking@linear-tracking`, and verify that a new task offers all six skills. Confirm setup and migration require explicit invocation, the lifecycle skill permits implicit invocation, basic setup writes its tracking pointer to `AGENTS.md`, and spine setup preserves that pointer when adding its own excerpt. Repeat the spine checks below in both agents. Historical specs and plans under `docs/` describe earlier releases; the current skills and templates use `AGENTS.md`.
+Packaging checks: add this checkout as a Codex marketplace, install `linear-tracking@linear-tracking`, and verify that a new task offers all seven skills. Confirm setup, migration, and settings validation require explicit invocation, the lifecycle skill permits implicit invocation, basic setup writes its tracking pointer to `AGENTS.md`, and spine setup preserves that pointer when adding its own excerpt. Repeat the spine checks below in both agents. Historical specs and plans under `docs/` describe earlier releases; the current skills and templates use `AGENTS.md`.
 
 Run in a scratch repo with mattpocock-skills installed:
 
@@ -135,6 +149,10 @@ Lifecycle acceptance:
 19. Upgrade a conformant contract using `/migrate-linear-tracking`. Verify its manifest separately proposes the AGENTS.md pointer and any stale lifecycle/Needs Human/escalation text; declining each preserves it. With acceptance, unrelated AGENTS.md text and its spine block stay unchanged. A second run proposes no pointer change. Malformed markers require resolution before editing.
 
 20. Exercise the automated-review cases in `tests/lifecycle-scenarios.md`: stale runs, green runs with findings, draft or conditional triggers, explicit exemptions, current merge-commit evidence, retries and unavailable evidence. Fresh setup includes PR review guidance; migration offers it as a separate edit even for otherwise-current adapters. Verify decline preserves custom policy and acceptance is idempotent.
+
+Settings validation acceptance:
+
+21. Follow `tests/settings-validation-scenarios.md` in scratch repositories and a scratch Linear project. Verify both invocation forms, complete findings including unknown settings, target-branch overrides, all three auto-close expectations, account-scoped attachment display, identifier-preserving branch structure, repository overrides, and no local or remote writes. Repeat against an older tracker contract with stale GraphQL recipes. Record simulated responses separately from live API and cross-agent invocation results.
 
 ## Escalation path
 
