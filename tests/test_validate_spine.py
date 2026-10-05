@@ -65,6 +65,28 @@ class SpineValidationTest(unittest.TestCase):
         self.amend()
         self.assertEqual(self.validate().returncode, 0, self.validate().stderr)
 
+    def test_pull_request_reallocates_after_default_advances(self):
+        self.amend()
+        first = self.git("rev-parse", "HEAD").strip()
+        first_log = (self.repo / "docs/agents/spine-log.md").read_text()
+        self.git("checkout", "-qb", "second-amendment", self.base)
+        self.amend(extra="- **A-2.** Another part.\n", bullet="- Added A-2: Another part.\n")
+        result = self.validate("--pull-request")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        self.base = first
+        self.assertNotEqual(self.validate("--pull-request").returncode, 0)
+        self.git("checkout", "-qb", "refreshed-amendment", first)
+        self.write("docs/agents/spine.md", self.spine(
+            "1.2.0", "- **A-2.** New part.\n- **A-3.** Another part.\n"))
+        self.write("docs/agents/spine-log.md", first_log +
+                   "\n## 2026-01-03 · 1.2.0 · human request\n\n"
+                   "- Added A-3: Another part.\n- Why: requested.\n")
+        self.write("AGENTS.md", self.block("1.2.0"))
+        self.commit()
+        result = self.validate("--pull-request")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_duplicate_id(self):
         self.amend(extra="- **A-1.** Duplicate.\n")
         self.assertNotEqual(self.validate().returncode, 0)

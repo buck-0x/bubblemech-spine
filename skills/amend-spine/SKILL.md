@@ -5,7 +5,7 @@ description: "Amend this repo's project spine (docs/agents/spine.md) at a define
 
 # Amend Spine
 
-Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/spine-log.md`, refresh the AGENTS.md block, and propose a spine-only pull request. Every spine change goes through this skill; it is the only writer. The repository's default branch is the canonical allocator, and its required merge queue is the serialization gate.
+Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/spine-log.md`, refresh the AGENTS.md block, and propose a spine-only pull request. Every spine change goes through this skill; it is the only writer. The repository's default branch is the canonical allocator. A merge queue is required only on GitHub Enterprise; other plans use protected PRs with up-to-date required checks.
 
 **Announce at start:** "Using the amend-spine skill to amend the project spine (trigger: <trigger>)."
 
@@ -22,7 +22,7 @@ Apply one set of changes to `docs/agents/spine.md`, record why in `docs/agents/s
 - `docs/agents/spine.md` and `docs/agents/spine-log.md` exist; otherwise stop and point at `setup-spine`.
 - `git status --porcelain -- docs/agents/spine.md docs/agents/spine-log.md docs/agents/spine AGENTS.md` is empty; otherwise stop and tell your human partner the spine files have uncommitted changes.
 - Select the GitHub remote hosting the target PR: use `origin` when its URL matches that repository, otherwise establish the intended remote with your human partner. Resolve its default branch with `git ls-remote --symref <remote> HEAD`, fetch that exact branch, and verify the fetched tip matches the advertised SHA. If any step fails, stop before allocation. The PR base must be this same remote and branch.
-- Verify the default branch's rules block direct pushes, require a merge queue, and require the `validate-spine` check from `.github/workflows/spine-merge-queue.yml`. If unavailable or inactive, leave the proposal unmerged and report the missing setting; do not fall back to direct push.
+- Read `references/fundamentals.md`, "Spine merge gate" (at the plugin root, two directories up from this SKILL.md). Read `docs/agents/issue-tracker.md` from the fetched default branch and honor any stricter merge policy it retains, including a queue requirement whose migration edit was declined. Establish the GitHub plan/deployment and verify the applicable default-branch rules and installed gate. If unavailable, unknown, or inactive, leave the proposal unmerged and report the missing evidence or setting; do not fall back to direct push.
 - Create an isolated worktree and amendment branch from the fetched default tip. Carry the proposed semantic changes, trigger, and why into it, but do not copy pre-allocated spine files from the caller's branch. Re-read the spine, log, AGENTS.md, and any split section files in that worktree; only then allocate IDs and the version. A dirty caller branch must not supply the allocation baseline.
 
 ### 2. Apply the changes
@@ -81,7 +81,7 @@ The rendered block must stay under 40 lines. If it does not, tell your human par
 
 Move each section's statements into `docs/agents/spine/<section>.md` with these exact file names: `purpose.md`, `constraints.md`, `architecture.md`, `vocabulary.md`, `working.md`. Each file starts with the section heading as an H1 and keeps every line, IDs included. `spine.md` keeps its header block and replaces each section body with one line: `See docs/agents/spine/<file>`. The split is a patch bump with log bullet `- Split sections into docs/agents/spine/ (file exceeded 300 lines).` After a split, `add`, `supersede`, `withdraw`, and `edit` operate on the section files; everything else in this skill is unchanged.
 
-### 7. Commit and queue
+### 7. Commit and merge through the gate
 
 Stage by exact path in the isolated worktree and commit the amendment alone. Review the staged paths before committing; no spec, plan, or migration file belongs in this commit:
 
@@ -90,9 +90,9 @@ git add docs/agents/spine.md docs/agents/spine-log.md AGENTS.md
 git commit -m "chore: amend spine (<trigger>)"
 ```
 
-On a split, also stage `docs/agents/spine/purpose.md docs/agents/spine/constraints.md docs/agents/spine/architecture.md docs/agents/spine/vocabulary.md docs/agents/spine/working.md`. Run the installed `.github/scripts/validate-spine.py` against the fetched default tip and the amendment commit before pushing. Push the amendment branch to the selected remote and open a PR against that remote's default branch. Put the PR in its required merge queue. Do not push directly to default or treat a passing PR check as completion.
+On a split, also stage `docs/agents/spine/purpose.md docs/agents/spine/constraints.md docs/agents/spine/architecture.md docs/agents/spine/vocabulary.md docs/agents/spine/working.md`. Run the installed `.github/scripts/validate-spine.py` against the fetched default tip and the amendment commit before pushing. Push the amendment branch to the selected remote and open a PR against that remote's default branch. On GitHub Enterprise, put the PR in the required merge queue. On other plans, merge through the protected PR after the required check passes with the branch up to date; follow an existing required queue when present. Do not push directly to default or treat a passing PR check as completion.
 
-The queue runs the required check against its proposed merge result. If another amendment lands first, fetch default again, recreate the amendment branch from its new tip, reapply the semantic changes, and recompute all IDs, version, log text, and block. Update the PR and requeue it; never repair only the colliding ID or version. Wait until the PR actually merges before reporting the amendment complete or letting a spec approval or retirement continue. If the queue rejects it, report the exact check failure and keep the dependent flow pending.
+The workflow validates the proposed merge result through `merge_group` for a queue or `pull_request` for an up-to-date PR. If another amendment lands first, fetch default again, recreate the amendment branch from its new tip, reapply the semantic changes, and recompute all IDs, version, log text, and block. Update the PR, rerun the required check, and requeue when applicable; never repair only the colliding ID or version. Wait until the PR actually merges before reporting the amendment complete or letting a spec approval or retirement continue. If the gate rejects it, report the exact failure and keep the dependent flow pending.
 
 ### 8. After merge
 
@@ -108,7 +108,7 @@ The queue runs the required check against its proposed merge result. If another 
 | Using `edit` for a change of meaning | Supersede; `edit` is for typos and moved paths only |
 | Committing other files with the amendment | Three paths only (plus the split files) |
 | Allocating from the current work branch | Fetch default, create the isolated amendment branch, then allocate |
-| Treating a passing PR check as completion | Wait for the required merge-queue check and merged PR |
+| Treating a passing PR check as completion | Wait for the applicable merge gate and merged PR |
 | Skipping the log entry on a no-change retirement | Write the `No spine changes; reviewed <n> Deviations entries.` entry |
 | Rewriting AGENTS.md outside the markers | Replace only the marked region; create the file only when absent |
 | Splitting inside the triggering amendment | Land the amendment, then offer `split` as its own run |

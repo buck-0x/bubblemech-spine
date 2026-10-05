@@ -18,6 +18,7 @@ Ratify this repo's project spine: the ID-stable statements a fresh session reads
 - `git status --porcelain -- AGENTS.md docs/agents/issue-tracker.md docs/agents/linear-graphql.md .github/scripts/validate-spine.py .github/workflows/spine-merge-queue.yml` is empty; otherwise stop and tell your human partner those files have uncommitted changes. Step 7 stages them whole, so anything unrelated left in them would ride the ratify commit.
 - `.github/scripts/validate-spine.py` and `.github/workflows/spine-merge-queue.yml` must be absent or match the plugin templates exactly. If either existing file differs, show the difference and resolve it with your human partner before ratification; do not overwrite a custom gate.
 - Before writing any ratification file, resolve the GitHub remote and its default branch with `git ls-remote --symref <remote> HEAD`, fetch that branch, and create an isolated ratification worktree and branch from its fetched tip. Run the remaining steps there. If the remote or default branch cannot be established, stop without allocating a ratified baseline.
+- Read `references/fundamentals.md`, "Spine merge gate" (at the plugin root, two directories up from this SKILL.md), and establish the selected repository's GitHub plan/deployment for step 7. Only GitHub Enterprise requires a merge queue; other plans use up-to-date required PR checks.
 
 ### 2. Introspect
 
@@ -69,7 +70,7 @@ git add docs/agents/spine.md docs/agents/spine-log.md AGENTS.md docs/agents/issu
 git commit -m "chore: ratify project spine"
 ```
 
-If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. Push the branch and open the PR against the fetched default branch. Once merged, have a repository administrator enable branch protection or a ruleset that blocks direct pushes, requires the merge queue, and requires the `validate-spine` check from the `Spine amendment` workflow. Verify these settings before reporting serialization as active; until then report it as inactive and do not use the old direct-push amendment path. If the link was accepted in step 6, after the ratification reaches default, append the `Project spine:` line from step 6 to the Linear project description (read the description first; send the whole new text).
+If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git add` line as well. Push the branch and open the PR against the fetched default branch. Once merged, have a repository administrator activate the applicable branch rules from "Spine merge gate": required PRs, blocked direct pushes, required `validate-spine`, and a required queue on GitHub Enterprise or strict up-to-date checks on other plans (honoring any existing required queue). Verify these settings before reporting serialization as active; until then report it as inactive and do not use the old direct-push amendment path. If the link was accepted in step 6, after the ratification reaches default, append the `Project spine:` line from step 6 to the Linear project description (read the description first; send the whole new text).
 
 ## Common Mistakes
 
