@@ -1,7 +1,7 @@
 {
   "name": "linear-tracking",
   "version": "0.6.0",
-  "description": "Track agent work in Linear with a framework-neutral lifecycle skill, setup, migration, and project spine skills for Codex and Claude Code.",
+  "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills for Codex and Claude Code.",
   "author": {
     "name": "btw"
   },
@@ -12,13 +12,14 @@
   "interface": {
     "displayName": "Linear Tracking",
     "shortDescription": "Track agent work and project decisions in Linear",
-    "longDescription": "Track implementation work across start, wait, resume, and completion; configure or migrate Linear tracking and maintain an optional project spine.",
+    "longDescription": "Track implementation work across start, wait, resume, and completion; configure or migrate Linear tracking, audit settings with GraphQL, and maintain an optional project spine.",
     "developerName": "btw",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Write"],
     "defaultPrompt": [
       "Use $linear-tracking:setup-linear-tracking to configure this repository for Linear.",
       "Use $linear-tracking:migrate-linear-tracking to migrate this repository's existing tracking into Linear.",
+      "Use $linear-tracking:validate-linear-settings to audit this repository's Linear settings.",
       "Use $linear-tracking:orient-spine to brief me on this project's decisions and current work."
     ]
   }

@@ -15,6 +15,8 @@ A committed per-repo file records the Linear team, project, and workspace settin
 
 Read the config at session start. If it is missing, the integration does not apply.
 
+An explicitly requested `validate-linear-settings` audit is a bounded exception: compare the contract with live settings through read-only GraphQL queries when repository access policy permits. It may use direct GraphQL even when narrower MCP tools are present. Its plugin reference defines the audit's expectations and evidence rules. The audit reports drift and unverifiable settings without editing the contract, provisioning anything, or changing the ordinary lifecycle's trust and access rules.
+
 ## Entity mapping
 
 | Concept | Linear entity |
