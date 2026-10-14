@@ -33,6 +33,28 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - To find the issue behind a branch or a diff (as `code-review` does), use the identifier in the branch name and the `Fixes <ID>` / `Part of <ID>` lines in commit messages or the PR description.
 - External pull requests are not a triage surface here; `triage` works Linear issues only.
 
+## Publishing specs (to-spec)
+
+When `to-spec` says to publish the spec, the spec becomes a committed repo file and the tracker gets a parent issue that links it; the issue never holds the spec itself. In order:
+
+1. **Write the spec file** at `docs/specs/YYYY-MM-DD-<feature-slug>.md`. It opens with a header block, and `to-spec`'s template sections below it form the frozen region (see "Recording deviations"). `<Feature>` is reused as the parent issue's title and, at retirement, in the `Spec: <feature>` Document title.
+
+   ```markdown
+   # <Feature>
+
+   Date: YYYY-MM-DD
+   ```
+
+2. **Spine walk**, when `docs/agents/spine.md` exists: publishing is this spec's approval, so follow the Spine section's spec-approval bullet before anything below. A contradiction with a `C` or `A` statement stops for your human partner; if it stays unresolved, add `Spine conflict: <ID> (unresolved)` to the header block and stop before step 3. A new project-level fact runs `amend-spine` with trigger `spec approved: <spec path>`; continue only after its PR merges. Skip when the repo has no spine.
+3. **Commit the spec file alone** (`docs: add <feature> spec`) and land that commit on the default branch before publishing: push it where the default branch accepts direct pushes, otherwise open a PR containing only the spec file and wait for it to merge. Ticket branches start from the default branch and append their Deviations entries to this file, so it must be there first. The landing commit is `git log -1 --format=%H origin/<default branch> -- <spec path>` after fetching.
+4. **Create the parent issue** in the configured project, titled `<Feature>`. The description is a summary of two to four sentences drawn from the Problem Statement and Solution, then the line `Spec: https://github.com/<org>/<repo>/blob/<landing sha>/<spec path>`; never paste the spec's sections. Apply the `agent` and `ready-for-agent` labels, self-assign, and leave it in Todo. Create no sub-issues (`to-tickets` creates them under this parent) and no Document.
+
+Creating the parent freezes the spec: until retirement only its header block and `## Deviations` section change, and the retirement baseline is the last commit before the parent's creation.
+
+- **Linear unreachable:** steps 1 to 3 still run. Add `SYNC-TODO: publish to-spec parent for <spec path>` to your report and create the parent when access returns.
+- **Reading a spec parent:** when a skill is handed a to-spec parent (as `to-tickets`, `implement`, and `implement-spec` are), read the spec at its repo path on your branch, which carries the Deviations recorded so far; the permalink shows the approved version.
+- **Closing the parent:** Linear's parent auto-close is not relied on. Work that completes the parent's last open sub-issue closes the parent with it; re-read the sibling sub-issues first. With GitHub integration, that PR lists `Fixes <parent-ID>` in place of `Part of <parent-ID>`; an `implement-spec` integration PR completes every ticket, so it always does. Without integration, move the parent to Done right after that sub-issue. A session that finds a to-spec parent still open with every sub-issue closed and at least one of them Done (for example, two final PRs that each said `Part of`) moves it to Done; when every sub-issue was Canceled, ask your human partner instead. Then retire the spec per "Retiring specs and plans".
+
 ## Publishing tickets (to-tickets)
 
 - One Linear issue per ticket, created in dependency order (blockers first) so blocking edges can reference real identifiers.
@@ -40,11 +62,11 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - If the source is an existing Linear issue, create each ticket as a sub-issue of it (`parentId` = the source issue); do not close or modify the parent.
 - Every issue gets the `agent` label plus `ready-for-agent` (unless instructed otherwise); self-assign to the authenticated Linear user.
 - An in-flight spec's single source of truth is its repo file: link a repo permalink from the parent issue. Never paste a spec into an issue description, and never copy an in-flight spec into a Linear Document; the Document is created only at retirement (see "Retiring specs and plans" below).
-- **Spine walk before publishing:** when `docs/agents/spine.md` exists, walk the approved spec's decisions against it first, per the Spine section's spec-approval bullet: a contradiction with a `C` or `A` statement stops for your human partner, and a new project-level fact becomes an `amend-spine` run with trigger `spec approved: <spec path>`. Skip when the repo has no spine.
+- **Spine walk before publishing:** when `docs/agents/spine.md` exists, walk the approved spec's decisions against it first, per the Spine section's spec-approval bullet: a contradiction with a `C` or `A` statement stops for your human partner, and a new project-level fact becomes an `amend-spine` run with trigger `spec approved: <spec path>`. Skip when the repo has no spine, or when the source is a to-spec parent issue, whose spec was walked when it was published.
 
 ## Working conventions (every session)
 
-- **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition. This is how this tracker closes work: through PRs when the integration is installed, by manual state changes otherwise. A PR that completes several issues, such as one from an `implement-spec` integration branch, lists `Fixes <ID>` for each and `Part of <parent-ID>` once; add these lines to whatever PR body template is in use (for example the `pr` skill's).
+- **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition. This is how this tracker closes work: through PRs when the integration is installed, by manual state changes otherwise. A PR that completes several issues, such as one from an `implement-spec` integration branch, lists `Fixes <ID>` for each and `Part of <parent-ID>` once (`Fixes <parent-ID>` instead when it completes a to-spec parent's last open sub-issue; see "Publishing specs (to-spec)"); add these lines to whatever PR body template is in use (for example the `pr` skill's).
 - **Needs Human:** when your active open issue stops for a specific human answer or approval (blocker, failed verification, review gate, unclear instruction), use the mapped Needs Human state AND post or reuse the exact unresolved question. Preserve completed/canceled issues and other owners' claims when asking what to do next. Ordinary submitted review follows the configured review flow; a specific answer/approval gate takes precedence and uses Needs Human.
 - **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
@@ -82,7 +104,7 @@ names what the spec said, what was built instead, and why.
 
 ## Retiring specs and plans
 
-Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire. `<feature>` below is the spec's H1 title with any date or "design" decoration dropped; use the same string in the Document title, the reconciliation commit, and the ledger row.
+Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's or a to-spec spec's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire. `<feature>` below is the spec's H1 title with any date or "design" decoration dropped; use the same string in the Document title, the reconciliation commit, and the ledger row.
 
 1. **Reconcile the Deviations section**, then commit the spec file alone when it changed.
    - Frozen-region check: the baseline is the last commit that touched the spec before the parent issue was created, `git log --follow -1 --before=<parent createdAt> --format=%H -- <spec path>` (`createdAt` from the parent issue; the issue query in `docs/agents/linear-graphql.md` returns it, and `--follow` keeps a renamed spec's history); if that returns nothing, use the commit that added the file, `git log --follow --diff-filter=A -1 --format=%H -- <spec path>`. Extract the frozen region (first `##` heading through the line before `## Deviations`) from the baseline and from the working file and compare them, ignoring blank-line-only differences: `diff -B <(git show <baseline sha>:<spec path> | awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on') <(awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on' <spec path>)` (the awk program skips backtick and tilde fenced code blocks so a quoted `## Deviations` heading does not end the region early, and it tolerates trailing whitespace on the real heading; `\140` is a backtick, spelled in octal so the program itself contains none). Sanity-check the working side first: it must stop before the real `## Deviations` heading and contain none of its entries; if it does not, an unclosed fence is the usual cause, so fix the fence and rerun rather than reporting. Any output goes in your report as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>`; never revert it.
@@ -112,8 +134,8 @@ Spec and plan files live in the repo only while their work is in flight; leftove
    ```
 
 4. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
-5. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no reconciliation, no Document, no ledger row.
-6. Commit the deletions and the ledger row together, staging each path exactly:
+5. Delete the spec file and the plan file. The plan gets no archive: its content already lives in the parent issue and sub-issues, and git history keeps the file. A plan with no spec file retires by plan deletion alone: no reconciliation, no Document, no ledger row. A to-spec spec has no plan file; delete the spec file alone.
+6. Commit the deletions and the ledger row together, staging each path exactly (for a to-spec spec, drop `<plan path>` and use the message `chore: retire <feature> spec`):
 
 ```bash
 git add docs/agents/design-history.md <spec path> <plan path>
