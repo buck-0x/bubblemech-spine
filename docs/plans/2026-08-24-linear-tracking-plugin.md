@@ -31,7 +31,7 @@
 - Consumes: nothing (first task).
 - Produces: the invariant vocabulary later files cite: "source-of-truth principle", "config-as-flag", "entity mapping", "core metadata", "no-duplication comments", "access ladder", "GitHub integration rule", "escalation criteria". Section headings must match those names exactly; Tasks 3 and 4 reference them.
 
-- [ ] **Step 1: Write `references/fundamentals.md` with exactly this content**
+- [x] **Step 1: Write `references/fundamentals.md` with exactly this content**
 
 ````markdown
 # Linear Tracking Fundamentals
@@ -108,7 +108,7 @@ A single framework-agnostic `linear-tracking` SKILL.md that auto-triggers on the
 Implementing it later should be mechanical: copy the invariants, add the binding table, write the trigger description.
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -c '^## ' ~/devOS/skills/linear-tracking/references/fundamentals.md`
 Expected: `8`
@@ -116,7 +116,7 @@ Expected: `8`
 Run: `grep -c '—' ~/devOS/skills/linear-tracking/references/fundamentals.md || true`
 Expected: `0`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git -C ~/devOS/skills/linear-tracking add references/fundamentals.md
@@ -134,7 +134,7 @@ git -C ~/devOS/skills/linear-tracking commit -m "feat: add framework-agnostic Li
 - Consumes: the "Access ladder" invariant from Task 1 (this file is ladder rung 2).
 - Produces: `references/graphql.md`, which Task 4's setup skill copies into target repos as `docs/agents/linear-graphql.md`. Task 3's template cites that copied path.
 
-- [ ] **Step 1: Write `references/graphql.md` with exactly this content**
+- [x] **Step 1: Write `references/graphql.md` with exactly this content**
 
 Adapted from superpowers `linear-workflow/references/graphql.md`, trimmed per the spec: no cycles, no estimates, no project status updates.
 
@@ -274,7 +274,7 @@ mutation {
 - The `branchName` field on an issue is the Linear-formatted branch name; use it verbatim for the feature branch.
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -c '^mutation {' ~/devOS/skills/linear-tracking/references/graphql.md`
 Expected: `7`
@@ -285,7 +285,7 @@ Expected: `0`
 Run: `grep -c '—' ~/devOS/skills/linear-tracking/references/graphql.md || true`
 Expected: `0`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git -C ~/devOS/skills/linear-tracking add references/graphql.md
@@ -303,7 +303,7 @@ git -C ~/devOS/skills/linear-tracking commit -m "feat: add Linear GraphQL recipe
 - Consumes: invariant names from Task 1; the copied-reference path convention `docs/agents/linear-graphql.md` from Task 2.
 - Produces: the template Task 4's setup skill instantiates. Placeholder tokens (exact spellings Task 4 must substitute): `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`.
 
-- [ ] **Step 1: Write `templates/issue-tracker.linear.md` with exactly this content**
+- [x] **Step 1: Write `templates/issue-tracker.linear.md` with exactly this content**
 
 ````markdown
 # Issue Tracker: Linear
@@ -355,7 +355,7 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 If you are doing Linear work this file does not cover, or you notice tracking steps being skipped mid-implementation (statuses not moving, completion comments missing), tell your human partner that this template adapter has hit its limit and suggest building the neutral-core skill specified in the linear-tracking plugin's `references/fundamentals.md` (section: Escalation criteria).
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -o '{{[A-Z_]*}}' ~/devOS/skills/linear-tracking/templates/issue-tracker.linear.md | sort -u`
 Expected output (exactly these five tokens):
@@ -370,7 +370,7 @@ Expected output (exactly these five tokens):
 Run: `grep -c '—' ~/devOS/skills/linear-tracking/templates/issue-tracker.linear.md || true`
 Expected: `0`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git -C ~/devOS/skills/linear-tracking add templates/issue-tracker.linear.md
@@ -389,7 +389,7 @@ git -C ~/devOS/skills/linear-tracking commit -m "feat: add Linear issue-tracker 
 - Consumes: `templates/issue-tracker.linear.md` and its five `{{TOKEN}}` placeholders (Task 3); `references/graphql.md` (Task 2).
 - Produces: the plugin's only skill, listed in the manifest as `./skills/setup-linear-tracking`.
 
-- [ ] **Step 1: Write `skills/setup-linear-tracking/SKILL.md` with exactly this content**
+- [x] **Step 1: Write `skills/setup-linear-tracking/SKILL.md` with exactly this content**
 
 ````markdown
 ---
@@ -453,7 +453,7 @@ Either order works:
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
 ````
 
-- [ ] **Step 2: Write `.claude-plugin/plugin.json` with exactly this content**
+- [x] **Step 2: Write `.claude-plugin/plugin.json` with exactly this content**
 
 ```json
 {
@@ -477,7 +477,7 @@ Either order works:
 }
 ```
 
-- [ ] **Step 3: Verify manifest is valid JSON and skill frontmatter parses**
+- [x] **Step 3: Verify manifest is valid JSON and skill frontmatter parses**
 
 Run: `python3 -m json.tool ~/devOS/skills/linear-tracking/.claude-plugin/plugin.json > /dev/null && echo OK`
 Expected: `OK`
@@ -488,7 +488,7 @@ Expected: frontmatter opening `---`, `name: setup-linear-tracking`, a `descripti
 Run: `grep -c '—' ~/devOS/skills/linear-tracking/skills/setup-linear-tracking/SKILL.md || true`
 Expected: `0`
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git -C ~/devOS/skills/linear-tracking add skills/setup-linear-tracking/SKILL.md .claude-plugin/plugin.json
@@ -506,7 +506,7 @@ git -C ~/devOS/skills/linear-tracking commit -m "feat: add setup-linear-tracking
 - Consumes: everything from Tasks 1-4 (documents the finished plugin).
 - Produces: install instructions and the manual acceptance pass from the spec's Testing section.
 
-- [ ] **Step 1: Write `README.md` with exactly this content**
+- [x] **Step 1: Write `README.md` with exactly this content**
 
 ````markdown
 # linear-tracking
@@ -553,7 +553,7 @@ If tracking steps get skipped mid-implementation or sessions keep needing Linear
 Migration of existing tickets, cross-repo product projects, cycles, estimates, and stage labels. See `docs/specs/2026-08-24-linear-tracking-plugin-design.md`.
 ````
 
-- [ ] **Step 2: Verify style and final structure**
+- [x] **Step 2: Verify style and final structure**
 
 Run: `grep -c '—' ~/devOS/skills/linear-tracking/README.md || true`
 Expected: `0`
@@ -572,7 +572,7 @@ Expected:
 ```
 (paths will print with the expanded home directory)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git -C ~/devOS/skills/linear-tracking add README.md

@@ -34,7 +34,7 @@
 **Interfaces:**
 - Produces: the section heading `## Recording deviations` and the revised `## Retiring specs and plans` section. Tasks 2, 3, and 4 refer to both by exact heading; Task 5's README tests reference the `None recorded` and `Not reconciled` bodies and the preface.
 
-- [ ] **Step 1: Insert the "Recording deviations" section**
+- [x] **Step 1: Insert the "Recording deviations" section**
 
 In `templates/issue-tracker.linear.md`, insert the following between the last bullet of "Working conventions (every session)" (line 43, `- **Missing provisioning:** ...`) and the `## Retiring specs and plans` heading (line 45). Keep one blank line on each side.
 
@@ -63,7 +63,7 @@ names what the spec said, what was built instead, and why.
 ```
 ````
 
-- [ ] **Step 2: Replace the retirement section (old lines 45-74)**
+- [x] **Step 2: Replace the retirement section (old lines 45-74)**
 
 Replace everything from the `## Retiring specs and plans` heading through the paragraph beginning `Each row holds:` (inclusive) with:
 
@@ -118,7 +118,7 @@ treat entries here as open work.
 Each row holds: the spec title; the Linear Document URL (or `none`, when the repo tracks without a project); the completion date; a commit-pinned permalink to the file's last version (`https://github.com/<org>/<repo>/blob/<sha>/<path>`, where `<sha>` is the reconciliation commit from step 1, which survives the deletion).
 ````
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run from the repo root:
 
@@ -137,7 +137,7 @@ grep -n 'WAYFINDING-SECTION' templates/issue-tracker.linear.md
 
 Expected: `1`, `1`, `1`, `1`, `1`, `0`, `0`, `1`, `0`, and one line for the wayfinding marker (it must still sit between the ledger paragraph and `## If this file is not enough`).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add templates/issue-tracker.linear.md
@@ -154,7 +154,7 @@ git commit -m "feat: adapter records spec deviations; retirement reconciles and 
 **Interfaces:**
 - Consumes: the headings `## Recording deviations` and `## Retiring specs and plans` from Task 1.
 
-- [ ] **Step 1: Replace the two spec rows in the entity mapping table**
+- [x] **Step 1: Replace the two spec rows in the entity mapping table**
 
 Replace this row:
 
@@ -180,7 +180,7 @@ with:
 | Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project (or the ledger's commit-pinned permalink when the repo tracks without a project), holding a preface, the frozen spec, and its reconciled `## Deviations` section; indexed by one row in the repo's `docs/agents/design-history.md` ledger whose permalink pins the reconciliation commit; the plan file is deleted, not archived |
 ```
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 ```bash
 grep -c 'Recording deviations' references/fundamentals.md
@@ -190,7 +190,7 @@ grep -c -- '—' references/fundamentals.md
 
 Expected: `1`, `1`, `0`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add references/fundamentals.md
@@ -208,7 +208,7 @@ git commit -m "docs: fundamentals map the Deviations section for in-flight and r
 - Consumes: Task 1's headings.
 - Produces: the tier names `reconciled` and `not reconciled` that Task 4's manifest line item uses, and the subsection heading `## Reconciliation tiers at retirement`.
 
-- [ ] **Step 1: Update the completed-spec mapping row (line 18)**
+- [x] **Step 1: Update the completed-spec mapping row (line 18)**
 
 Replace:
 
@@ -222,7 +222,7 @@ with:
 | Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: `## Deviations` reconciled and committed at the tier named in the manifest (below), Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
 ```
 
-- [ ] **Step 2: Fix the retirement commit rule in Completion rules (line 24)**
+- [x] **Step 2: Fix the retirement commit rule in Completion rules (line 24)**
 
 Replace the final sentence of the retirement bullet:
 
@@ -236,7 +236,7 @@ with:
 During migration, each retired spec's reconciliation edit is committed alone first (`chore: reconcile <feature> spec deviations`, one commit per plan, so the edit is not lost with the deletion, and the ledger permalink pins that SHA); the deletions and ledger rows then ride the single migration commit rather than per-feature retirement commits.
 ```
 
-- [ ] **Step 3: Add the reconciliation tiers subsection**
+- [x] **Step 3: Add the reconciliation tiers subsection**
 
 Insert after the Completion rules section (after line 24, before `## Oversized or asset-laden specs`):
 
@@ -251,7 +251,7 @@ Completed plans found at inventory predate the Deviations rule, and migration cr
 Either way the section is committed alone before the migration commit, per Completion rules.
 ```
 
-- [ ] **Step 4: Reword the oversized rule (line 28, now shifted)**
+- [x] **Step 4: Reword the oversized rule (line 28, now shifted)**
 
 Replace:
 
@@ -265,7 +265,7 @@ with:
 When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds the preface, a short summary, the full `## Deviations` section verbatim, and a commit-pinned permalink to the file's last version instead of the full body; never a partial copy of the frozen sections. (In-flight specs never get a Document, so this rule only applies at retirement.)
 ```
 
-- [ ] **Step 5: Verify**
+- [x] **Step 5: Verify**
 
 ```bash
 grep -c '^## Reconciliation tiers at retirement$' references/migrate-superpowers.md
@@ -278,7 +278,7 @@ grep -c -- '—' references/migrate-superpowers.md
 
 Expected: `1`, `1`, `1`, `0`, `1`, `0`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add references/migrate-superpowers.md
@@ -295,7 +295,7 @@ git commit -m "feat: superpowers lane reconciles deviations in two tiers at reti
 **Interfaces:**
 - Consumes: tier names `reconciled` / `not reconciled` and the heading `## Reconciliation tiers at retirement` from Task 3.
 
-- [ ] **Step 1: Inventory manifest names the tier (line 34)**
+- [x] **Step 1: Inventory manifest names the tier (line 34)**
 
 Replace the final sentence of the Imports bullet:
 
@@ -309,7 +309,7 @@ with:
 Fully completed plans additionally carry a proposed retirement (spec archived as a Linear Document, ledger row in `docs/agents/design-history.md`, spec and plan files deleted), listed as its own opt-in item that names its reconciliation tier, `reconciled` or `not reconciled`, per the superpowers reference's "Reconciliation tiers at retirement".
 ```
 
-- [ ] **Step 2: Confirm choice shows the tier (line 45)**
+- [x] **Step 2: Confirm choice shows the tier (line 45)**
 
 Replace:
 
@@ -323,7 +323,7 @@ with:
 - Per fully completed plan: retirement (reconcile the spec's Deviations section at the stated tier, archive spec, delete files, ledger row); never bundled into import scope, always its own yes/no. File deletion happens only through this approval.
 ```
 
-- [ ] **Step 3: Execute step orders the reconciliation commit (line 55)**
+- [x] **Step 3: Execute step orders the reconciliation commit (line 55)**
 
 Replace the final sentence of Execute step 3:
 
@@ -337,7 +337,7 @@ with:
 Approved retirements then run per the adapter's "Retiring specs and plans" section: reconciliation commit first (the spec file alone, at the approved tier), then Document, ledger row, file deletions, in that order.
 ```
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 ```bash
 grep -c 'Reconciliation tiers at retirement' skills/migrate-linear-tracking/SKILL.md
@@ -348,7 +348,7 @@ grep -c -- '—' skills/migrate-linear-tracking/SKILL.md
 
 Expected: `1`, `1`, `1`, `0`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add skills/migrate-linear-tracking/SKILL.md
@@ -366,7 +366,7 @@ git commit -m "feat: migration manifest names reconciliation tier; execute commi
 **Interfaces:**
 - Consumes: the exact `None recorded` and `Not reconciled` bodies and the preface from Tasks 1 and 3.
 
-- [ ] **Step 1: Annotate the prior design spec**
+- [x] **Step 1: Annotate the prior design spec**
 
 In `docs/specs/2026-08-28-spec-plan-retirement-design.md`, replace line 4:
 
@@ -380,7 +380,7 @@ with:
 **Status:** Approved; superseded in part by `docs/specs/2026-09-14-spec-deviations-design.md` (decision 3: the archived body opens with a preface and includes the reconciled `## Deviations` section, and the ledger permalink pins the reconciliation commit; decision 6: "never a partial body" becomes "never a partial copy of the frozen sections"; error handling: the reconciliation commit precedes Document creation)
 ```
 
-- [ ] **Step 2: Extend README acceptance test 8**
+- [x] **Step 2: Extend README acceptance test 8**
 
 Replace:
 
@@ -394,7 +394,7 @@ with:
 8. Retirement, go-forward: work three sub-issues of one plan. On the first, knowingly deviate from the spec and record it on that sub-issue's branch; verify the `## Deviations` entry rides its PR or commit, cites issue and evidence, and the completion comment carries `Deviation recorded in spec: <short name>`. On the second, deviate without recording. Cancel the third. Edit one line inside the spec's frozen region on a branch. Complete the parent issue and run a session against the adapter; verify a `chore: reconcile <feature> spec deviations` commit exists containing one `(reconstructed at retirement)` entry for the second sub-issue and one Dropped entry for the Canceled one, the report carries `SYNC-TODO: spec frozen region edited mid-flight`, the Document opens with the preface and ends with the Deviations section, the `docs/agents/design-history.md` row's permalink resolves to the reconciliation commit, spec and plan files are deleted in one commit, and a re-run proposes nothing.
 ```
 
-- [ ] **Step 3: Extend README acceptance test 9 and add tests 10 and 11**
+- [x] **Step 3: Extend README acceptance test 9 and add tests 10 and 11**
 
 Replace:
 
@@ -410,7 +410,7 @@ with:
 11. Retirement, oversized spec: complete a plan whose spec exceeds 20,000 characters; verify the Document holds the preface, a short summary, the full `## Deviations` section verbatim, and the commit-pinned permalink, and no partial copy of the frozen sections.
 ```
 
-- [ ] **Step 4: Verify repo-wide consistency**
+- [x] **Step 4: Verify repo-wide consistency**
 
 ```bash
 grep -rn 'partial body' --include='*.md' . --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs
@@ -422,7 +422,7 @@ grep -rn -- '—' README.md docs/specs/2026-08-28-spec-plan-retirement-design.md
 
 Expected: no output, no output, `2`, `1`, no output. (The `docs/` exclusion keeps the two design specs' historical wording out of the sweep; only live guidance must be consistent.)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/specs/2026-08-28-spec-plan-retirement-design.md README.md

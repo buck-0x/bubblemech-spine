@@ -34,7 +34,7 @@
 **Interfaces:**
 - Produces: the template's project line now carries the legacy-config rule that Task 7's orient-spine warning and Task 8's README test 17 refer to ("no Linear write; ask your human partner to run `/migrate-linear-tracking`").
 
-- [ ] **Step 1: Rewrite the project line (line 8)**
+- [x] **Step 1: Rewrite the project line (line 8)**
 
 Old:
 
@@ -48,7 +48,7 @@ New:
 - Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); both values are required. A config reading `none` here predates the project rule: make no Linear write of any kind (no issue, comment, Document, map, or backfill), skip retirement as when Linear is unreachable so no spec or plan file is deleted without its Document, and tell your human partner to run `/migrate-linear-tracking` first
 ```
 
-- [ ] **Step 2: Drop the Document skip in retirement step 3 (line 89)**
+- [x] **Step 2: Drop the Document skip in retirement step 3 (line 89)**
 
 Replace the sentence at the end of the line:
 
@@ -60,7 +60,7 @@ Old (trailing sentence):
 
 New: delete that sentence, including its leading space, so the line ends with `never a partial copy of the frozen sections.`
 
-- [ ] **Step 3: Drop the `none` clause from the ordering paragraph (line 111)**
+- [x] **Step 3: Drop the `none` clause from the ordering paragraph (line 111)**
 
 Old (substring):
 
@@ -74,7 +74,7 @@ New:
 Nothing is lost at any point.
 ```
 
-- [ ] **Step 4: Drop the ledger's `none` parenthetical (line 126)**
+- [x] **Step 4: Drop the ledger's `none` parenthetical (line 126)**
 
 Old (substring):
 
@@ -88,7 +88,7 @@ New:
 the Linear Document URL;
 ```
 
-- [ ] **Step 5: Drop the wayfinding map's team fallback (`templates/wayfinding-section.linear.md:7`)**
+- [x] **Step 5: Drop the wayfinding map's team fallback (`templates/wayfinding-section.linear.md:7`)**
 
 Old (substring):
 
@@ -102,7 +102,7 @@ New:
 in the configured project.
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 Run:
 
@@ -120,7 +120,7 @@ grep -rn 'team level\|team-level\|without a project' templates/
 
 Expected: no output.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add templates/issue-tracker.linear.md templates/wayfinding-section.linear.md
@@ -138,7 +138,7 @@ git commit -m "feat(template): require a Linear project; legacy none config rout
 **Interfaces:**
 - Produces: setup step 2's stop rule, which Task 5's migrate skill references by pointing at setup steps 1 through 4.
 
-- [ ] **Step 1: Config-as-flag requires the project (`references/fundamentals.md:11`)**
+- [x] **Step 1: Config-as-flag requires the project (`references/fundamentals.md:11`)**
 
 Old (substring):
 
@@ -152,7 +152,7 @@ New:
 The project is required: one repo binds to exactly one project. Its presence activates
 ```
 
-- [ ] **Step 2: Retired-spec row loses the ledger fallback (`references/fundamentals.md:26`)**
+- [x] **Step 2: Retired-spec row loses the ledger fallback (`references/fundamentals.md:26`)**
 
 Old (substring):
 
@@ -166,7 +166,7 @@ New:
 Linear Document titled `Spec: <feature>` in the project, holding a preface,
 ```
 
-- [ ] **Step 3: Setup step 2 finds or creates, with the stop rule (`skills/setup-linear-tracking/SKILL.md:21`)**
+- [x] **Step 3: Setup step 2 finds or creates, with the stop rule (`skills/setup-linear-tracking/SKILL.md:21`)**
 
 Old (whole line):
 
@@ -180,7 +180,7 @@ New:
 List teams; confirm the team with your human partner. List that team's projects; find the project for this repo, or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
 ```
 
-- [ ] **Step 4: Setup step 6 loses the team-level substitution (`skills/setup-linear-tracking/SKILL.md:40`)**
+- [x] **Step 4: Setup step 6 loses the team-level substitution (`skills/setup-linear-tracking/SKILL.md:40`)**
 
 Old (substring):
 
@@ -194,7 +194,7 @@ New:
 `{{GITHUB_INTEGRATION}}`. If triage-label overrides
 ```
 
-- [ ] **Step 5: Verify**
+- [x] **Step 5: Verify**
 
 Run:
 
@@ -204,7 +204,7 @@ grep -n '`none`\|team level\|team-level\|without a project\|optional' references
 
 Expected: no output.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add references/fundamentals.md skills/setup-linear-tracking/SKILL.md
@@ -221,7 +221,7 @@ git commit -m "feat(setup): project is required; find or create, never none"
 **Interfaces:**
 - Produces: the recipe name `projectCreate` that Task 2 (already written) and Task 5 refer to; `issueUpdate` with `projectId` that Task 4's backfill relies on.
 
-- [ ] **Step 1: issueUpdate shows projectId (lines 78 to 87)**
+- [x] **Step 1: issueUpdate shows projectId (lines 78 to 87)**
 
 Old:
 
@@ -254,7 +254,7 @@ mutation {
 ```
 ````
 
-- [ ] **Step 2: Add the projectCreate recipe after the Needs Human state recipe**
+- [x] **Step 2: Add the projectCreate recipe after the Needs Human state recipe**
 
 Insert directly after the closing fence of the `workflowStateCreate` block (line 127), separated by one blank line on each side:
 
@@ -272,7 +272,7 @@ mutation {
 ```
 ````
 
-- [ ] **Step 3: Open-parent-issues always filters by project (line 171)**
+- [x] **Step 3: Open-parent-issues always filters by project (line 171)**
 
 Old (substring):
 
@@ -286,7 +286,7 @@ New:
 restrict to the configured project client-side by `project.id`:
 ```
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run:
 
@@ -296,7 +296,7 @@ grep -n 'projectCreate\|projectId: "PROJECT_ID"\|when the config names one' refe
 
 Expected: one `projectCreate` line, three `projectId: "PROJECT_ID"` lines (issueCreate, the new issueUpdate, and documentCreate), and no `when the config names one`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add references/graphql.md
@@ -316,7 +316,7 @@ git commit -m "feat(graphql): projectCreate recipe, projectId on issueUpdate, al
 - Consumes: `projectCreate` and `issueUpdate` with `projectId` from Task 3.
 - Produces: the phrase "project trigger" (Inventory step 1) and the manifest shapes ("reuse", "create `<repo name>`", "set project") that Task 5's migrate skill names.
 
-- [ ] **Step 1: Detection: conformant adapters get a project-line rewrite (`references/migrate-retrofit.md:10`)**
+- [x] **Step 1: Detection: conformant adapters get a project-line rewrite (`references/migrate-retrofit.md:10`)**
 
 Old (whole line):
 
@@ -330,7 +330,7 @@ New:
 - An adapter that already carries this plugin's template structure (the `WAYFINDING-SECTION` marker or the template's section headings) is already conformant: skip the file merge and inventory only provisioning and backfill gaps, plus the spine marker check below. A conformant adapter whose project line reads `none`, or whose named project fires the project trigger in Inventory step 1, gets its project line proposed as a one-line rewrite carrying the provisioned project's real name and id.
 ```
 
-- [ ] **Step 2: Inventory step 1 gains the project trigger (`references/migrate-retrofit.md:17`)**
+- [x] **Step 2: Inventory step 1 gains the project trigger (`references/migrate-retrofit.md:17`)**
 
 Old (whole line):
 
@@ -344,7 +344,7 @@ New:
 1. **Validate the config against live Linear.** Confirm the named team exists and note whether every label, state, and project the file names still exists. Flag stale entries in the manifest instead of trusting them. This is a deliberate exception to the trust-the-config rule: migration is exactly the moment the config is suspect. **Project trigger:** when the file has no project line, its project line reads `none`, or it names a project that does not exist or is archived, list the team's projects and look for one named after the repo. Exactly one match: the manifest proposes reusing it. No match: the manifest proposes creating `<repo name>`. More than one match: the manifest lists them and proposes neither. In every case the human may substitute any existing project id at the confirm gate. A project is required; the merged adapter never carries `none`.
 ```
 
-- [ ] **Step 3: Inventory step 3 proposes set-project alongside the label (`references/migrate-retrofit.md:21`)**
+- [x] **Step 3: Inventory step 3 proposes set-project alongside the label (`references/migrate-retrofit.md:21`)**
 
 Old (whole line):
 
@@ -358,7 +358,7 @@ New:
 3. **Propose one or two exact changes per candidate.** The default proposals are: add the `agent` label to issues the agent workflow created (heuristic: carries a `wayfinder:` label, or was created by the authenticated Linear user or app user); and set the project on every open candidate that has none, whoever created it, because repo-reachability is what makes it this repo's issue. On open tickets with an assignee, propose labels and project only; never assignees or states, because /wayfinder's frontier query filters on assignee and open blockers and neither a label nor a project affects it.
 ```
 
-- [ ] **Step 4: Merge skeleton always carries real project values (`references/migrate-retrofit.md:30`)**
+- [x] **Step 4: Merge skeleton always carries real project values (`references/migrate-retrofit.md:30`)**
 
 Old (substring):
 
@@ -372,7 +372,7 @@ New:
 team key and id; project name and id, always real values (the configured project, or the one approved at the confirm gate per Inventory step 1's project trigger); `{{GITHUB_INTEGRATION}}`
 ```
 
-- [ ] **Step 5: Backfill's additive rule covers the project (`references/migrate-retrofit.md:44`)**
+- [x] **Step 5: Backfill's additive rule covers the project (`references/migrate-retrofit.md:44`)**
 
 Old (whole line):
 
@@ -386,7 +386,7 @@ New:
 - Additive only: add labels, never remove or rename existing ones, and never touch wayfinder labels. Set the project (`issueUpdate` with `projectId`) only on an issue that has none; never change or clear one, so issues sitting in an archived project stay there and are named in the report.
 ```
 
-- [ ] **Step 6: Superpowers lane: Mapping row and dropped note (`references/migrate-superpowers.md`)**
+- [x] **Step 6: Superpowers lane: Mapping row and dropped note (`references/migrate-superpowers.md`)**
 
 Insert a new last row in the Mapping table, directly after the `| Spec (its plan is fully complete) | ... |` row (line 18):
 
@@ -400,7 +400,7 @@ Then, under "Go-forward config: the adapter file", delete this bullet (line 47) 
 - A project is optional here as everywhere: retired-spec Documents need a project, so when the team tracks without one, retirement skips the Document and the ledger permalink is the archive (adapter template, "Retiring specs and plans").
 ```
 
-- [ ] **Step 7: Scratch lane: ticket-file row names the project (`references/migrate-scratch.md:34`)**
+- [x] **Step 7: Scratch lane: ticket-file row names the project (`references/migrate-scratch.md:34`)**
 
 Old (whole line):
 
@@ -414,7 +414,7 @@ New:
 | Ticket file | Issue, created in the configured project (`projectId`) in dependency order (blockers first); sub-issue when a parent issue is named in the ticket files or by your human partner at the confirm gate, standalone otherwise |
 ```
 
-- [ ] **Step 8: Verify**
+- [x] **Step 8: Verify**
 
 Run:
 
@@ -432,7 +432,7 @@ grep -c '`none`' references/migrate-retrofit.md
 
 Expected: `2` (Detection, line 10; Inventory step 1, line 17, which mentions `none` twice on one line). The skeleton line no longer mentions it.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add references/migrate-retrofit.md references/migrate-superpowers.md references/migrate-scratch.md
@@ -449,7 +449,7 @@ git commit -m "feat(migrate): retrofit provisions a project, rewrites the config
 **Interfaces:**
 - Consumes: the project trigger and manifest shapes from Task 4; `projectCreate` from Task 3; the amend-spine change kind `header Linear project <url>` from Task 6 (this task may land before Task 6; the string must match exactly).
 
-- [ ] **Step 1: Manifest's Retrofit bullet (line 33)**
+- [x] **Step 1: Manifest's Retrofit bullet (line 33)**
 
 Old (whole line):
 
@@ -463,7 +463,7 @@ New:
 - Retrofit: config validation results (stale entries flagged), the project proposal when the retrofit reference's project trigger fires (reuse the existing project named after the repo, or create `<repo name>`), the repo-reachable candidate issue set with one or two exact proposed changes per open issue (the `agent` label; set project where the issue has none), the closed-issue count with opt-in, and proposed near-miss mappings for existing states and labels.
 ```
 
-- [ ] **Step 2: Confirm gate gains the project item**
+- [x] **Step 2: Confirm gate gains the project item**
 
 Insert a new bullet directly before the `- Per issue: each retrofit backfill change.` line (line 47):
 
@@ -471,7 +471,7 @@ Insert a new bullet directly before the `- Per issue: each retrofit backfill cha
 - The project proposal, when present: approve reuse or creation, or substitute any existing project id. Everything downstream (the config rewrite, imports, backfill) depends on this approval.
 ```
 
-- [ ] **Step 3: Execute step 1 provisions the project first and stops on failure (line 54)**
+- [x] **Step 3: Execute step 1 provisions the project first and stops on failure (line 54)**
 
 Old (whole line):
 
@@ -485,7 +485,7 @@ New:
 1. **Provision.** First the project, when the manifest proposed one: create or confirm the approved project (MCP `save_project`, or the `projectCreate` recipe). If that fails, stop the run here: rewrite no file, import nothing, backfill nothing, and report why; a project is required for everything that follows. Then provision the team following `skills/setup-linear-tracking/SKILL.md` steps 1, 3, and 4 (sibling skill, one directory up; its step 2's project search is already settled by the approved manifest), honoring the approved near-miss mappings: create nothing that has a mapping, and record mappings as overrides in the config written next. Label and state failures stay non-fatal.
 ```
 
-- [ ] **Step 4: Execute step 3 creates imported issues in the project (line 56)**
+- [x] **Step 4: Execute step 3 creates imported issues in the project (line 56)**
 
 Old (substring, start of the line):
 
@@ -499,7 +499,7 @@ New:
 3. **Import** approved items per lane rules: issues created in the configured project, in dependency order (blockers first), with native `blocks` relations,
 ```
 
-- [ ] **Step 5: Execute step 7 offers the spine header repair (line 69)**
+- [x] **Step 5: Execute step 7 offers the spine header repair (line 69)**
 
 Old (whole line):
 
@@ -513,7 +513,7 @@ New:
 7. **Offer the spine.** If the repo has no `docs/agents/spine.md`, offer to run `setup-spine` now that the tracker contract is in place. If it has one whose header reads `Linear project: none`, offer to run `amend-spine` with trigger `human request` and the single change `header Linear project <url>` (the provisioned project's URL); that run fills the header and makes the project-description back-link offer itself. Declined, or Linear unreachable: add `SYNC-TODO: fill Linear project URL in spine header` to your report. Never run either skill unasked, and never edit the spine directly.
 ```
 
-- [ ] **Step 6: Report names the fatal case (line 73)**
+- [x] **Step 6: Report names the fatal case (line 73)**
 
 Old (substring, end of the line):
 
@@ -527,7 +527,7 @@ New:
 Project creation or reuse failing is fatal: report it as the reason the run stopped before the config rewrite. Note non-fatal issues (assignment failures, label or state provisioning steps that needed admin permissions) plainly.
 ```
 
-- [ ] **Step 7: Verify**
+- [x] **Step 7: Verify**
 
 Run:
 
@@ -537,7 +537,7 @@ grep -n 'project proposal\|header Linear project\|fatal\|configured project' ski
 
 Expected: `project proposal` on the manifest line and the confirm bullet; `header Linear project` on step 7; `fatal` on step 1, on step 3 (the existing `non-fatal` assignment note), and on the Report line; `configured project` on step 3.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add skills/migrate-linear-tracking/SKILL.md
@@ -554,7 +554,7 @@ git commit -m "feat(migrate): project proposal at confirm, fatal project provisi
 **Interfaces:**
 - Produces: change kind `header Linear project <url>`, log bullet `- Set header Linear project: <url>.`, patch bump; Task 5's migrate skill step 7 already names the change kind by that exact string.
 
-- [ ] **Step 1: Proposed changes list (line 15)**
+- [x] **Step 1: Proposed changes list (line 15)**
 
 Old (whole line):
 
@@ -568,7 +568,7 @@ New:
 - **Proposed changes**: for each, one of `add <section> <text>`, `supersede <ID> with <text>`, `withdraw <ID>`, `edit <ID> <new text>` (wording or pointer fix only; meaning unchanged), `header Linear project <url>` (fills or replaces the header's `Linear project:` value; no statement changes; used after a migration provisions a project for a repo whose spine was ratified with `none`), or `accepted drift <note>` (log only, no spine change). `regenerate block` and `split` take no changes.
 ```
 
-- [ ] **Step 2: Apply rule (insert after the edit bullet, line 33)**
+- [x] **Step 2: Apply rule (insert after the edit bullet, line 33)**
 
 Insert directly after this line:
 
@@ -582,7 +582,7 @@ this new line:
 - **header Linear project**: in the header block, replace the value after `Linear project:` with the URL. No statement changes.
 ```
 
-- [ ] **Step 3: Bump table (line 44)**
+- [x] **Step 3: Bump table (line 44)**
 
 Old (whole line):
 
@@ -596,7 +596,7 @@ New:
 | Only edits, `header Linear project`, `regenerate block`, `split`, accepted drift, or an empty change set (a no-change retirement) | patch |
 ```
 
-- [ ] **Step 4: Log entry format (line 58)**
+- [x] **Step 4: Log entry format (line 58)**
 
 In the log-entry code block, insert directly after the line `- Edited <ID>: <what changed>.` this line:
 
@@ -604,7 +604,7 @@ In the log-entry code block, insert directly after the line `- Edited <ID>: <wha
 - Set header Linear project: <url>.
 ```
 
-- [ ] **Step 5: Step 8 back-link offer fires on the header change (line 95, now shifted by two)**
+- [x] **Step 5: Step 8 back-link offer fires on the header change (line 95, now shifted by two)**
 
 Old (substring):
 
@@ -618,7 +618,7 @@ New:
 - If any statement added or superseded changes the Linear project URL or the project's one-line purpose, or the change set included `header Linear project`, offer to update
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 Run:
 
@@ -628,7 +628,7 @@ grep -c 'header Linear project' skills/amend-spine/SKILL.md
 
 Expected: `5` (proposed-changes list, apply bullet, bump table, log format, step 8).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add skills/amend-spine/SKILL.md
@@ -646,7 +646,7 @@ git commit -m "feat(amend-spine): header Linear project change kind (patch) for 
 **Interfaces:**
 - Consumes: the legacy warning text from Global Constraints; Task 8's README test 17 asserts it verbatim.
 
-- [ ] **Step 1: Introspection table's project row (`skills/setup-spine/SKILL.md:33`)**
+- [x] **Step 1: Introspection table's project row (`skills/setup-spine/SKILL.md:33`)**
 
 Old (substring):
 
@@ -660,7 +660,7 @@ New:
 (via the access ladder; skip when Linear is unreachable)
 ```
 
-- [ ] **Step 2: Spine header substitution (`skills/setup-spine/SKILL.md:43`)**
+- [x] **Step 2: Spine header substitution (`skills/setup-spine/SKILL.md:43`)**
 
 Old (substring):
 
@@ -674,7 +674,7 @@ New:
 `none` when Linear is unreachable, noted as
 ```
 
-- [ ] **Step 3: Back-link offer (`skills/setup-spine/SKILL.md:59`)**
+- [x] **Step 3: Back-link offer (`skills/setup-spine/SKILL.md:59`)**
 
 Old (substring):
 
@@ -688,7 +688,7 @@ New:
 When Linear is reachable, offer to append
 ```
 
-- [ ] **Step 4: orient-spine step 1.4 gains the legacy-config warning (`skills/orient-spine/SKILL.md:27`)**
+- [x] **Step 4: orient-spine step 1.4 gains the legacy-config warning (`skills/orient-spine/SKILL.md:27`)**
 
 Old (whole line):
 
@@ -702,7 +702,7 @@ New:
 4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, the state name the contract maps to Needs Human (its Triage labels section lists accepted label and state mappings as overrides; default `Needs Human` when no override exists), whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a Wayfinding section exists (any `## ` heading whose text contains `Wayfinding`; retrofit repos keep their hand-rolled heading verbatim). If the project id reads `none`, the config predates the project rule: queue the warning `tracker config predates the project rule; run /migrate-linear-tracking`, skip steps 2 and 3 entirely (team-scoped parts included), and print the volatile parts as `unavailable`, exactly as when Linear is unreachable.
 ```
 
-- [ ] **Step 5: Open parent issues always in the project (`skills/orient-spine/SKILL.md:33`)**
+- [x] **Step 5: Open parent issues always in the project (`skills/orient-spine/SKILL.md:33`)**
 
 Old (substring):
 
@@ -716,7 +716,7 @@ New:
 issues in the project whose state type
 ```
 
-- [ ] **Step 6: Latest project update always attempted (`skills/orient-spine/SKILL.md:36`)**
+- [x] **Step 6: Latest project update always attempted (`skills/orient-spine/SKILL.md:36`)**
 
 Old (substring):
 
@@ -730,7 +730,7 @@ New:
 when the tooling exposes project updates,
 ```
 
-- [ ] **Step 7: Verify**
+- [x] **Step 7: Verify**
 
 Run:
 
@@ -740,7 +740,7 @@ grep -n '`none`' skills/setup-spine/SKILL.md skills/orient-spine/SKILL.md
 
 Expected: exactly two lines: `skills/setup-spine/SKILL.md:43` (`\`none\` when Linear is unreachable`) and `skills/orient-spine/SKILL.md:27` (the legacy-config warning).
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add skills/setup-spine/SKILL.md skills/orient-spine/SKILL.md
@@ -760,7 +760,7 @@ git commit -m "feat(spine): drop none-project guards; orient-spine warns on lega
 **Interfaces:**
 - Consumes: every string the earlier tasks produced; the final grep is the acceptance check for the whole plan.
 
-- [ ] **Step 1: Annotate the migration design (`docs/specs/2026-08-27-migrate-linear-tracking-design.md:4`)**
+- [x] **Step 1: Annotate the migration design (`docs/specs/2026-08-27-migrate-linear-tracking-design.md:4`)**
 
 Append to the end of the Status line (after the closing parenthesis, on the same line):
 
@@ -768,7 +768,7 @@ Append to the end of the Status line (after the closing parenthesis, on the same
 ; superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 5: the project is required and the retrofit lane provisions one; the Architecture comments "project optional" and "note project-optionality"; the Retrofit merge bullet's "project-or-none"; the Error Handling item on provisioning permission failures, which project creation no longer follows: it is fatal)
 ```
 
-- [ ] **Step 2: Annotate the spec-deviations design (`docs/specs/2026-09-14-spec-deviations-design.md:4`)**
+- [x] **Step 2: Annotate the spec-deviations design (`docs/specs/2026-09-14-spec-deviations-design.md:4`)**
 
 Append to the end of the Status line:
 
@@ -776,7 +776,7 @@ Append to the end of the Status line:
 ; superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 8's last sentence and the ordering guarantees' final clause: the `none`-project case no longer exists)
 ```
 
-- [ ] **Step 3: Annotate the project-spine design (`docs/specs/2026-09-20-project-spine-design.md:4`)**
+- [x] **Step 3: Annotate the project-spine design (`docs/specs/2026-09-20-project-spine-design.md:4`)**
 
 Old (whole line):
 
@@ -790,7 +790,7 @@ New:
 **Status:** Approved; superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 5: the Linear side is skipped only when Linear is unreachable, never for a `none` project)
 ```
 
-- [ ] **Step 4: README test 5 (line 70)**
+- [x] **Step 4: README test 5 (line 70)**
 
 Old (whole line):
 
@@ -804,13 +804,13 @@ New:
 5. Retrofit: in a repo with a hand-rolled Linear adapter that names a team but no project, and a wayfinder map, run `/migrate-linear-tracking`. Verify the manifest proposes creating a project named after the repo, the merged `issue-tracker.md` preserves the Wayfinding section verbatim and carries the real project name and id, provisioning gaps were filled or mapped, the MCP-only override was flagged at confirm, and backfill touched only approved issues (labels and project only on claimed tickets, no assignee or state change, closed issues skipped); every approved repo-reachable open issue now has the project set and no issue outside the candidate set was touched. Re-run and verify no second project proposal appears.
 ```
 
-- [ ] **Step 5: README test 17 (insert after line 84, before the blank line and `## Escalation path`)**
+- [x] **Step 5: README test 17 (insert after line 84, before the blank line and `## Escalation path`)**
 
 ```markdown
 17. Legacy config: in a scratch repo, write an adapter in the plugin's template structure with `none` for both project values and a spine whose header reads `Linear project: none`. Ask a session to run `/to-tickets`; verify it creates nothing and asks you to run `/migrate-linear-tracking`. Run `/orient-spine`; verify the warning `tracker config predates the project rule; run /migrate-linear-tracking` and `unavailable` volatile parts. Run the migration; verify the manifest proposes the project line as a one-line rewrite, the `amend-spine` header repair is offered after the commit, and a re-run of `/to-tickets` lands its issues in the new project.
 ```
 
-- [ ] **Step 6: Plugin-wide verification**
+- [x] **Step 6: Plugin-wide verification**
 
 Run:
 
@@ -846,7 +846,7 @@ grep -rn 'tracker config predates the project rule; run /migrate-linear-tracking
 
 Expected: `2` (orient-spine and README test 17).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add docs/specs/2026-08-27-migrate-linear-tracking-design.md docs/specs/2026-09-14-spec-deviations-design.md docs/specs/2026-09-20-project-spine-design.md README.md

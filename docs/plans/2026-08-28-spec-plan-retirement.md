@@ -28,7 +28,7 @@
 **Interfaces:**
 - Produces: the section heading `## Retiring specs and plans` and the ledger format block; Tasks 3 and 4 refer to this section by that exact heading, and Task 5's README test references the ledger header text.
 
-- [ ] **Step 1: Replace the in-flight spec rule (line 35)**
+- [x] **Step 1: Replace the in-flight spec rule (line 35)**
 
 In `templates/issue-tracker.linear.md`, replace this line in the "Publishing tickets (to-tickets)" section:
 
@@ -42,7 +42,7 @@ with:
 - An in-flight spec's single source of truth is its repo file: link a repo permalink from the parent issue. Never paste a spec into an issue description, and never copy an in-flight spec into a Linear Document; the Document is created only at retirement (see "Retiring specs and plans" below).
 ```
 
-- [ ] **Step 2: Add the retirement section**
+- [x] **Step 2: Add the retirement section**
 
 Insert the following after the "Working conventions (every session)" section (after line 43, before the `<!-- WAYFINDING-SECTION ... -->` comment):
 
@@ -81,7 +81,7 @@ Each row holds: the spec title; the Linear Document URL (or `none`, when the rep
 
 Note: the inserted section itself contains triple-backtick fences (the bash block and the ledger format); when writing it into the template, keep those inner fences at three backticks exactly as shown above.
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run: `grep -c "Retiring specs and plans" templates/issue-tracker.linear.md`
 Expected: `2` (section heading plus the cross-reference from Step 1)
@@ -92,7 +92,7 @@ Expected: no output (exit 1); the old rule is gone
 Run: `grep -n "design-history.md" templates/issue-tracker.linear.md`
 Expected: at least two hits (step 2 of the procedure and the git add line)
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add templates/issue-tracker.linear.md
@@ -110,7 +110,7 @@ git commit -m "feat: add spec/plan retirement lifecycle to template adapter"
 - Consumes: nothing from other tasks.
 - Produces: the config-as-flag section names `docs/agents/issue-tracker.md` as the file for both frameworks; Task 3 and Task 4 rely on that being the documented go-forward config for superpowers-only repos.
 
-- [ ] **Step 1: Fix the provenance claim (line 3)**
+- [x] **Step 1: Fix the provenance claim (line 3)**
 
 Replace:
 
@@ -126,7 +126,7 @@ Framework-agnostic invariants for agent skill frameworks that track work in Line
 
 (Verified 2026-08-28: `obra/superpowers` contains no `linear-workflow` skill and reads no Linear config file; the extraction claim was wrong.)
 
-- [ ] **Step 2: Rewrite the config-as-flag file list (lines 13-14)**
+- [x] **Step 2: Rewrite the config-as-flag file list (lines 13-14)**
 
 Replace:
 
@@ -142,7 +142,7 @@ with:
 - superpowers: also `docs/agents/issue-tracker.md`; no superpowers skill reads a Linear config natively, so sessions in superpowers repos read the adapter file directly
 ```
 
-- [ ] **Step 3: Update the entity-mapping table**
+- [x] **Step 3: Update the entity-mapping table**
 
 In the table at lines 20-26, replace the row:
 
@@ -157,7 +157,7 @@ with these two rows:
 | Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project, indexed by one row in the repo's `docs/agents/design-history.md` ledger; the plan file is deleted, not archived |
 ```
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `grep -n "linear.yml" references/fundamentals.md`
 Expected: no output (exit 1)
@@ -168,7 +168,7 @@ Expected: `1`
 Run: `grep -n "Extracted from" references/fundamentals.md`
 Expected: no output (exit 1)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add references/fundamentals.md
@@ -186,7 +186,7 @@ git commit -m "fix: drop fictional superpowers linear.yml from fundamentals; map
 - Consumes: the template's `## Retiring specs and plans` section (Task 1) and fundamentals' config-as-flag rule (Task 2), both referenced by name.
 - Produces: the manifest line-item shape "propose retirement per completed plan" that Task 4's SKILL.md inventory/execute wording points at.
 
-- [ ] **Step 1: Update the mapping table spec row (line 17)**
+- [x] **Step 1: Update the mapping table spec row (line 17)**
 
 Replace:
 
@@ -201,7 +201,7 @@ with:
 | Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
 ```
 
-- [ ] **Step 2: Extend the Completion rules section**
+- [x] **Step 2: Extend the Completion rules section**
 
 After the existing two bullets (lines 21-22), add:
 
@@ -209,7 +209,7 @@ After the existing two bullets (lines 21-22), add:
 - A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves the files in place, annotated as usual.
 ```
 
-- [ ] **Step 3: Scope the oversized rule to Document creation**
+- [x] **Step 3: Scope the oversized rule to Document creation**
 
 Replace the section body at line 26:
 
@@ -223,7 +223,7 @@ with:
 When a retired spec exceeds 20,000 characters, or references repo-relative assets (images, attachments), the Linear Document holds a short summary plus a commit-pinned permalink to the file's last version instead of the full body. Never paste a partial body. (In-flight specs never get a Document, so this rule only applies at retirement.)
 ```
 
-- [ ] **Step 4: Replace the go-forward config section (lines 28-43)**
+- [x] **Step 4: Replace the go-forward config section (lines 28-43)**
 
 Replace the entire `## Go-forward config: \`.superpowers/linear.yml\`` section (heading, prose, the YAML block, and the Notes list) with:
 
@@ -238,7 +238,7 @@ Notes:
 - If the repo also uses mattpocock-skills, the single adapter file serves both; there is no second config.
 ```
 
-- [ ] **Step 5: Update provenance/annotation for retired sources**
+- [x] **Step 5: Update provenance/annotation for retired sources**
 
 In the Provenance and annotation section, replace the bullet:
 
@@ -253,7 +253,7 @@ with:
   - Spec left in flight: no Document exists; the parent issue's permalink is the only Linear-side reference, and the spec file gets no annotation.
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 Run: `grep -n "linear.yml" references/migrate-superpowers.md`
 Expected: exactly one hit, the detection-signal line 3 (`.superpowers/` directory **without** `linear.yml`); that signal still correctly identifies unconfigured repos
@@ -264,7 +264,7 @@ Expected: `3` (mapping row, completion rules, go-forward notes)
 Run: `grep -n "github_integration\|estimation: none" references/migrate-superpowers.md`
 Expected: no output (exit 1); the invented YAML schema is gone
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add references/migrate-superpowers.md
@@ -282,7 +282,7 @@ git commit -m "feat: superpowers lane adopts retirement lifecycle; drop linear.y
 - Consumes: Task 3's manifest line-item shape ("retirement proposed per completed plan, opt-in").
 - Produces: nothing later tasks depend on.
 
-- [ ] **Step 1: Add retirement to the Inventory manifest requirements**
+- [x] **Step 1: Add retirement to the Inventory manifest requirements**
 
 In stage 2's bullet list, extend the Imports bullet. Replace:
 
@@ -296,7 +296,7 @@ with:
 - Imports: each feature or plan found, its open and completed item counts, the proposed Linear structure (parents, sub-issues, `blocks` edges), and cycle-check results. Fully completed plans additionally carry a proposed retirement (spec archived as a Linear Document, ledger row in `docs/agents/design-history.md`, spec and plan files deleted), listed as its own opt-in item.
 ```
 
-- [ ] **Step 2: Add retirement to the Confirm choices**
+- [x] **Step 2: Add retirement to the Confirm choices**
 
 In stage 3's list, replace:
 
@@ -311,7 +311,7 @@ with:
 - Per fully completed plan: retirement (archive spec, delete files, ledger row); never bundled into import scope, always its own yes/no. File deletion happens only through this approval.
 ```
 
-- [ ] **Step 3: Fix Execute step 2 (go-forward config)**
+- [x] **Step 3: Fix Execute step 2 (go-forward config)**
 
 Replace:
 
@@ -325,7 +325,7 @@ with:
 2. **Write the go-forward config.** Every lane gets the merged `docs/agents/issue-tracker.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` copied from the plugin's `references/graphql.md` if missing; if the retrofit lane was not detected, read `references/migrate-retrofit.md`'s Merge rules now before writing the file. superpowers-only repos get this same adapter file (no superpowers skill reads a Linear config natively; see the superpowers reference); nothing emits a `.superpowers/linear.yml`.
 ```
 
-- [ ] **Step 4: Fix Execute step 3 (spec handling and retirement)**
+- [x] **Step 4: Fix Execute step 3 (spec handling and retirement)**
 
 Replace:
 
@@ -339,7 +339,7 @@ with:
 3. **Import** approved items per lane rules: issues created in dependency order (blockers first) with native `blocks` relations, the `agent` label plus the mapped triage label, and self-assignment (assignment failure is non-fatal; note it in the report). In-flight specs stay in the repo, linked by permalink from their parent issues; opted-in completed items are created directly in Done. Approved retirements then run per the adapter's "Retiring specs and plans" section: Document first, ledger row, file deletions, in that order.
 ```
 
-- [ ] **Step 5: Fix the commit block (lines 59-63)**
+- [x] **Step 5: Fix the commit block (lines 59-63)**
 
 Replace:
 
@@ -357,7 +357,7 @@ git add <each source file you annotated or deleted, by exact path>
 git commit -m "chore: migrate existing tracking into Linear"
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 Run: `grep -n "linear.yml" skills/migrate-linear-tracking/SKILL.md`
 Expected: exactly two hits: the detection-signal table row (lane signals, `without linear.yml`) and the Execute step 2 sentence saying nothing emits one
@@ -368,7 +368,7 @@ Expected: `2` (inventory bullet and commit block)
 Run: `grep -n "Specs become Linear Documents" skills/migrate-linear-tracking/SKILL.md`
 Expected: no output (exit 1)
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add skills/migrate-linear-tracking/SKILL.md
@@ -387,7 +387,7 @@ git commit -m "feat: migration skill applies retirement retroactively; adapter f
 - Consumes: everything prior; this task records the new state of the world.
 - Produces: nothing; terminal task.
 
-- [ ] **Step 1: Annotate the old design spec**
+- [x] **Step 1: Annotate the old design spec**
 
 In `docs/specs/2026-08-27-migrate-linear-tracking-design.md`, replace:
 
@@ -401,7 +401,7 @@ with:
 **Status:** Approved for planning; superseded in part by `docs/specs/2026-08-28-spec-plan-retirement-design.md` (decision 6: no `.superpowers/linear.yml` exists to write, superpowers-only repos get the adapter file; the spec row of the import entity mapping: permalink in flight, Document only at retirement; source disposition: deletion allowed with manifest approval; acceptance test 3: replaced)
 ```
 
-- [ ] **Step 2: Fix the README provenance line (line 3)**
+- [x] **Step 2: Fix the README provenance line (line 3)**
 
 Replace:
 
@@ -415,7 +415,7 @@ with:
 Track agent work in Linear from any skill framework. This plugin defines framework-agnostic Linear tracking fundamentals and ships a template-driven adapter for [mattpocock-skills](https://github.com/mattpocock/skills) and [superpowers](https://github.com/obra/superpowers) repos.
 ```
 
-- [ ] **Step 3: Fix the lane description (line 15)**
+- [x] **Step 3: Fix the lane description (line 15)**
 
 Replace:
 
@@ -429,7 +429,7 @@ with:
 | `references/migrate-superpowers.md` | Import lane: superpowers specs/plans, including retroactive retirement of completed ones |
 ```
 
-- [ ] **Step 4: Replace acceptance test 6 and add the retirement test**
+- [x] **Step 4: Replace acceptance test 6 and add the retirement test**
 
 Replace:
 
@@ -445,7 +445,7 @@ with:
 8. Retirement, migration: in a repo with one completed and one in-flight plan, verify the completed pair is proposed as an opt-in retirement and the in-flight pair is imported with a permalink link and its files left in place.
 ```
 
-- [ ] **Step 5: Verify repo-wide consistency**
+- [x] **Step 5: Verify repo-wide consistency**
 
 Run: `grep -rn "linear.yml" README.md docs/specs/2026-08-27-migrate-linear-tracking-design.md`
 Expected: hits only inside the old spec's original body text and its new supersession note plus README test 6's "no `.superpowers/linear.yml` is emitted"; no line describing it as something the plugin writes going forward
@@ -453,7 +453,7 @@ Expected: hits only inside the old spec's original body text and its new superse
 Run: `grep -rln "linear-workflow" README.md references/ templates/ skills/`
 Expected: no output (exit 1); the fictional skill is no longer cited as real anywhere outside the dated design specs
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add docs/specs/2026-08-27-migrate-linear-tracking-design.md README.md

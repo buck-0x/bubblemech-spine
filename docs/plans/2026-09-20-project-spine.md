@@ -54,7 +54,7 @@ Expected: `1`, `1`. If either is `0`, stop; the template is not in the state thi
 **Interfaces:**
 - Produces: the three shapes every skill reads and writes. Placeholders are `{{PROJECT_NAME}}`, `{{DATE}}`, `{{LINEAR_PROJECT_URL}}`, `{{VERSION}}`, `{{P_LINES}}`, `{{C_LINES}}`. Tasks 3, 4, and 5 refer to section headings by exact text: `## Purpose and success`, `## Constraints and non-goals`, `## Architecture`, `## Vocabulary`, `## Working agreements`.
 
-- [ ] **Step 1: Write `templates/spine.md`**
+- [x] **Step 1: Write `templates/spine.md`**
 
 ````markdown
 # Spine: {{PROJECT_NAME}}
@@ -100,7 +100,7 @@ A section with no statements holds the single line: None ratified yet.
 -->
 ````
 
-- [ ] **Step 2: Write `templates/spine-log.md`**
+- [x] **Step 2: Write `templates/spine-log.md`**
 
 ````markdown
 # Spine Log: {{PROJECT_NAME}}
@@ -130,7 +130,7 @@ A retirement that changes nothing still gets an entry whose only bullet is:
 -->
 ````
 
-- [ ] **Step 3: Write `templates/spine-block.claude.md`**
+- [x] **Step 3: Write `templates/spine-block.claude.md`**
 
 ````markdown
 <!-- spine:begin generated from docs/agents/spine.md version {{VERSION}} -->
@@ -149,7 +149,7 @@ docs/agents/spine.md. Do not edit it directly; run amend-spine.
 
 `{{P_LINES}}` and `{{C_LINES}}` expand to one line per live statement (not superseded, not withdrawn), each `- <ID>. <statement text>`, with any trailing marker omitted. When a section has no live statements the placeholder expands to `- None ratified yet.`
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 ```bash
 grep -c '^## ' templates/spine.md
@@ -162,7 +162,7 @@ grep -c -- '—' templates/spine.md templates/spine-log.md templates/spine-block
 
 Expected: `5`, `5` (four section bodies plus one in the comment), `1`, `1`, `1`, and three `0` lines.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add templates/spine.md templates/spine-log.md templates/spine-block.claude.md
@@ -181,7 +181,7 @@ git commit -m "feat: add spine, spine-log, and CLAUDE.md block templates"
 - Consumes: nothing from other tasks.
 - Produces: the heading `## Spine` (in the section template) and the `SPINE-SECTION` marker. Tasks 3, 4, 5, and 6 point at "the Spine section of `docs/agents/issue-tracker.md`" for the staleness window and the triggers.
 
-- [ ] **Step 1: Write `templates/spine-section.linear.md`**
+- [x] **Step 1: Write `templates/spine-section.linear.md`**
 
 ````markdown
 ## Spine
@@ -198,7 +198,7 @@ This repo's project spine is `docs/agents/spine.md`: ID-stable statements of pur
 - **Claim staleness window:** 72 hours. A matching branch whose last commit is older reads as `possibly stale`. Edit the number here to change it for this repo.
 ````
 
-- [ ] **Step 2: Add the branch convention to Working conventions**
+- [x] **Step 2: Add the branch convention to Working conventions**
 
 In `templates/issue-tracker.linear.md`, directly after this bullet (the last one under `## Working conventions (every session)`):
 
@@ -212,7 +212,7 @@ insert:
 - **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked.
 ```
 
-- [ ] **Step 3: Insert the spine step into the retirement flow and renumber**
+- [x] **Step 3: Insert the spine step into the retirement flow and renumber**
 
 In `## Retiring specs and plans`, directly after the reconciliation command block that ends step 1:
 
@@ -239,7 +239,7 @@ Then renumber the following four steps. Replace the start of each line exactly:
 | `4. Delete the spec file and the plan file.` | `5. Delete the spec file and the plan file.` |
 | `5. Commit the deletions and the ledger row together` | `6. Commit the deletions and the ledger row together` |
 
-- [ ] **Step 4: Update the ordering paragraph**
+- [x] **Step 4: Update the ordering paragraph**
 
 Replace:
 
@@ -255,7 +255,7 @@ Order matters: the reconciliation commit (when one is needed) precedes the spine
 
 The paragraph continues after the anchored sentences (`If Linear is unreachable, ...`); leave the remaining sentences in place.
 
-- [ ] **Step 5: Add the `SPINE-SECTION` marker**
+- [x] **Step 5: Add the `SPINE-SECTION` marker**
 
 Directly after the `WAYFINDING-SECTION` marker line and before `## If this file is not enough` (one blank line on each side), insert:
 
@@ -263,7 +263,7 @@ Directly after the `WAYFINDING-SECTION` marker line and before `## If this file 
 <!-- SPINE-SECTION: repos with a project spine replace this marker with the "Spine" section. Fresh setup: run setup-spine, which instantiates the linear-tracking plugin's templates/spine-section.linear.md here. Retrofit: per references/migrate-retrofit.md. -->
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 ```bash
 grep -c '^## Spine$' templates/spine-section.linear.md
@@ -279,7 +279,7 @@ grep -c -- '—' templates/issue-tracker.linear.md templates/spine-section.linea
 
 Expected: `1`, `1`, `1`, `1`, `1`, `1`, `1`, three lines in the order WAYFINDING, SPINE, `## If this file`, and two `0` lines.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add templates/spine-section.linear.md templates/issue-tracker.linear.md
@@ -297,7 +297,7 @@ git commit -m "feat: adapter gains spine section marker, branch-as-claim convent
 - Consumes: the templates from Task 1 (block shape) and the trigger list.
 - Produces: the procedure `setup-spine` (Task 5) and the tracker contract (Task 2) point at by name; the block regeneration procedure `orient-spine` (Task 4) offers.
 
-- [ ] **Step 1: Write `skills/amend-spine/SKILL.md`**
+- [x] **Step 1: Write `skills/amend-spine/SKILL.md`**
 
 ````markdown
 ---
@@ -408,7 +408,7 @@ If the branch has no upstream yet, use `git push -u origin HEAD`. On a split, al
 | Splitting inside the triggering amendment | Land the amendment, then offer `split` as its own run |
 ````
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 ```bash
 grep -c '^name: amend-spine$' skills/amend-spine/SKILL.md
@@ -423,7 +423,7 @@ grep -c -- '—' skills/amend-spine/SKILL.md
 
 Expected: `1`, `0` (the retirement and spec-approval flows have the executing session run this skill, so it must stay model-invocable; the trigger input and preconditions are the guard), `1`, `2` (the process step and the Common Mistakes row), `1`, `1`, `1`, `0`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add skills/amend-spine/SKILL.md
@@ -442,7 +442,7 @@ git commit -m "feat: add amend-spine skill (single writer for the project spine)
 - Consumes: the spine header fields from Task 1; the Spine section's staleness window and the `WAYFINDING-SECTION` frontier rules from Task 2; `amend-spine` with trigger `regenerate block` from Task 3.
 - Produces: the briefing shape referenced by README test 13 (Task 7); the `## Spine` recipes section that Task 5's setup step re-copies into repos.
 
-- [ ] **Step 0: Add the Spine recipes to `references/graphql.md`**
+- [x] **Step 0: Add the Spine recipes to `references/graphql.md`**
 
 Insert directly before the `## Notes` heading (one blank line on each side):
 
@@ -478,7 +478,7 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 ```
 ````
 
-- [ ] **Step 0b: Verify the recipes landed**
+- [x] **Step 0b: Verify the recipes landed**
 
 ```bash
 grep -n '^## ' references/graphql.md
@@ -488,7 +488,7 @@ grep -c 'projectUpdates(first: 1, orderBy: createdAt)' references/graphql.md
 
 Expected: headings in the order Lookups, Mutations, Wayfinding, Spine, Notes; `1`; `1`.
 
-- [ ] **Step 1: Write `skills/orient-spine/SKILL.md`**
+- [x] **Step 1: Write `skills/orient-spine/SKILL.md`**
 
 ````markdown
 ---
@@ -608,7 +608,7 @@ For In Progress issues that are not parent issues (standalone tickets), include 
 | Guessing Linear state when unreachable | Print `unavailable` |
 ````
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 ```bash
 grep -c '^name: orient-spine$' skills/orient-spine/SKILL.md
@@ -625,7 +625,7 @@ grep -c -- '—' skills/orient-spine/SKILL.md
 
 Expected: `1`, `0` (this skill may be model-invoked), then seven counts each at least `1`, then `0`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add skills/orient-spine/SKILL.md references/graphql.md
@@ -644,7 +644,7 @@ git commit -m "feat: add orient-spine skill and its GraphQL recipes"
 - Consumes: templates from Tasks 1 and 2; `amend-spine` (Task 3) as the redirect when a spine exists.
 - Produces: the `setup-spine` name that Task 6's setup-linear-tracking step 7 and Task 7's README reference.
 
-- [ ] **Step 1: Write `skills/setup-spine/SKILL.md`**
+- [x] **Step 1: Write `skills/setup-spine/SKILL.md`**
 
 ````markdown
 ---
@@ -728,7 +728,7 @@ If step 5 refreshed `docs/agents/linear-graphql.md`, add that path to the `git a
 | Writing status or "current work" into the spine | Never; `orient-spine` derives it from Linear |
 ````
 
-- [ ] **Step 2: Register the three skills and bump the plugin version**
+- [x] **Step 2: Register the three skills and bump the plugin version**
 
 In `.claude-plugin/plugin.json`, replace:
 
@@ -763,7 +763,7 @@ with:
   ]
 ```
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 ```bash
 grep -c '^name: setup-spine$' skills/setup-spine/SKILL.md
@@ -779,7 +779,7 @@ grep -c -- '—' skills/setup-spine/SKILL.md
 
 Expected: `1`, `1`, `1`, `1`, `1`, `1`, `1`, `json ok`, `0`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add skills/setup-spine/SKILL.md .claude-plugin/plugin.json
@@ -799,7 +799,7 @@ git commit -m "feat: add setup-spine skill; register spine skills; plugin 0.3.0"
 **Interfaces:**
 - Consumes: `setup-spine` (Task 5), the `SPINE-SECTION` marker and Spine section (Task 2), `amend-spine` trigger `plan retired` (Task 3), the `Not reconciled: migrated plan, no evidence.` log line.
 
-- [ ] **Step 1: setup-linear-tracking offers the spine**
+- [x] **Step 1: setup-linear-tracking offers the spine**
 
 In `skills/setup-linear-tracking/SKILL.md`, directly after the commit block that ends step 6:
 
@@ -824,7 +824,7 @@ Then add this row at the end of the Common Mistakes table:
 | Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
 ```
 
-- [ ] **Step 2: Migration inventory, confirm, and execute**
+- [x] **Step 2: Migration inventory, confirm, and execute**
 
 In `skills/migrate-linear-tracking/SKILL.md`, in the Inventory stage's Imports bullet, replace the final sentence:
 
@@ -874,7 +874,7 @@ Append to the Execute stage after step 6's commit block paragraph `(Keep whichev
 7. **Offer the spine.** If the repo has no `docs/agents/spine.md`, offer to run `setup-spine` now that the tracker contract is in place. Never run it unasked.
 ```
 
-- [ ] **Step 3: Retrofit reference handles the marker**
+- [x] **Step 3: Retrofit reference handles the marker**
 
 In `references/migrate-retrofit.md`, in Detection, replace:
 
@@ -895,7 +895,7 @@ In Merge rules, after the `No existing Wayfinding section` bullet, insert:
 - **Spine section:** if the hand-rolled file already has a section describing a project spine or orientation document, preserve it verbatim at the `SPINE-SECTION` marker's position and flag it at the confirm gate for a later reconciliation with `templates/spine-section.linear.md`; otherwise leave the marker in place. Migration never ratifies a spine; `setup-spine` does, on request, after the migration commit.
 ```
 
-- [ ] **Step 4: Superpowers reference notes the spine tier rule**
+- [x] **Step 4: Superpowers reference notes the spine tier rule**
 
 In `references/migrate-superpowers.md`, in `## Reconciliation tiers at retirement`, after the `not reconciled` bullet and before `Either way the section is committed alone before the migration commit, per Completion rules.`, insert:
 
@@ -903,7 +903,7 @@ In `references/migrate-superpowers.md`, in `## Reconciliation tiers at retiremen
 When the repo has a spine (`docs/agents/spine.md`), the retirement item also carries an "amend spine" opt-in. At the `reconciled` tier it runs the adapter's retirement spine step in full. At the `not reconciled` tier there is no evidence to dispose of, so the amendment changes no statements and its log entry's only bullet is `Not reconciled: migrated plan, no evidence.`; it exists so the log shows the plan was seen.
 ```
 
-- [ ] **Step 5: Verify**
+- [x] **Step 5: Verify**
 
 ```bash
 grep -c '^### 7. Offer the project spine$' skills/setup-linear-tracking/SKILL.md
@@ -919,7 +919,7 @@ grep -c -- '—' skills/setup-linear-tracking/SKILL.md skills/migrate-linear-tra
 
 Expected: `1`, `1`, `1`, `1`, two lines each `1`, `1`, `1`, `1`, four `0` lines.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add skills/setup-linear-tracking/SKILL.md skills/migrate-linear-tracking/SKILL.md references/migrate-retrofit.md references/migrate-superpowers.md
@@ -938,7 +938,7 @@ git commit -m "feat: setup and migration offer the spine; retrofit handles the m
 **Interfaces:**
 - Consumes: every name defined in Tasks 1 through 6.
 
-- [ ] **Step 1: Fundamentals gains the ninth invariant**
+- [x] **Step 1: Fundamentals gains the ninth invariant**
 
 In `references/fundamentals.md`, replace the opening paragraph:
 
@@ -972,7 +972,7 @@ with:
 It carries the nine invariants in this document as agent instructions,
 ```
 
-- [ ] **Step 2: README What's inside table**
+- [x] **Step 2: README What's inside table**
 
 In `README.md`, after the row:
 
@@ -1001,7 +1001,7 @@ insert:
 | `skills/amend-spine/` | The spine's only writer: applies changes, bumps the version, appends the log entry, regenerates the block, commits the spine files alone |
 ```
 
-- [ ] **Step 3: README How it works**
+- [x] **Step 3: README How it works**
 
 After the paragraph beginning `` `/wayfinder` uses the same file: `` and ending `keep theirs verbatim via the migration skill's retrofit lane.`, insert (one blank line on each side):
 
@@ -1009,7 +1009,7 @@ After the paragraph beginning `` `/wayfinder` uses the same file: `` and ending 
 The project spine gives sessions orientation. `docs/agents/spine.md` holds ID-stable statements of purpose, constraints, architecture, vocabulary, and working-agreement pointers; `docs/agents/spine-log.md` holds why each changed. A generated excerpt in CLAUDE.md keeps purpose and constraints always loaded; `orient-spine` adds the live picture from Linear and git (open parent issues, open maps, and whether each In Progress issue has a recently pushed branch behind it). The spine changes only through `amend-spine`, at spec approval, at plan retirement (where the spec's reconciled Deviations are disposed into amendments or accepted drift), or on request.
 ```
 
-- [ ] **Step 4: README acceptance tests 12 to 16**
+- [x] **Step 4: README acceptance tests 12 to 16**
 
 After test 11 (the line beginning `11. Retirement, oversized spec:`), append:
 
@@ -1024,7 +1024,7 @@ Spine acceptance:
 16. Guardrails: hand-edit `spine.md` without a log entry and run `/orient-spine`; verify the `spine edited without log entry at <sha>` warning and no revert. Run `/amend-spine` with trigger `regenerate block`; verify a patch bump, a log entry, and a block stamped with the new version.
 ```
 
-- [ ] **Step 5: Annotate the deviations spec as superseded in part**
+- [x] **Step 5: Annotate the deviations spec as superseded in part**
 
 In `docs/specs/2026-09-14-spec-deviations-design.md`, replace line 4:
 
@@ -1038,7 +1038,7 @@ with:
 **Status:** Approved; superseded in part by `docs/specs/2026-09-20-project-spine-design.md` (retirement flow: a spine amendment commit sits between the reconciliation commit and Document creation when the repo has a spine)
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 ```bash
 grep -c 'all nine invariants' references/fundamentals.md
@@ -1053,7 +1053,7 @@ grep -c -- '—' references/fundamentals.md README.md docs/specs/2026-09-14-spec
 
 Expected: `1`, `1`, `1`, `3`, `1`, `5`, `1`, three `0` lines.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add references/fundamentals.md README.md docs/specs/2026-09-14-spec-deviations-design.md
@@ -1067,7 +1067,7 @@ git commit -m "docs: fundamentals gain the spine invariant; README documents spi
 **Files:**
 - Read-only verification across the plugin; fix anything found in the file where it lives.
 
-- [ ] **Step 1: Run the sweep**
+- [x] **Step 1: Run the sweep**
 
 ```bash
 grep -rn --include='*.md' --exclude-dir=.claude --exclude-dir=.superpowers --exclude-dir=docs --exclude-dir=.git --exclude=migrate-scratch.md -e '—' .
@@ -1080,7 +1080,7 @@ grep -c 'SPINE-SECTION' templates/issue-tracker.linear.md templates/spine-sectio
 
 Expected: no output (the `migrate-scratch.md` exclusion covers two intentional em dashes quoted from the mattpocock ticket format); no output; `setup-spine` appears in `README.md`, `skills/migrate-linear-tracking/SKILL.md`, `skills/setup-linear-tracking/SKILL.md`, `skills/setup-spine/SKILL.md`, `skills/amend-spine/SKILL.md`, `skills/orient-spine/SKILL.md`; `orient-spine` appears in at least `README.md`, `skills/orient-spine/SKILL.md`, `templates/spine.md`, `templates/spine-block.claude.md`, `templates/spine-section.linear.md`, `skills/setup-linear-tracking/SKILL.md`; `amend-spine` appears in at least `README.md`, `skills/amend-spine/SKILL.md`, `skills/orient-spine/SKILL.md`, `skills/setup-spine/SKILL.md`, `skills/migrate-linear-tracking/SKILL.md`, `templates/spine.md`, `templates/spine-block.claude.md`, `templates/spine-section.linear.md`, `templates/issue-tracker.linear.md`; the last command prints a count of at least `1` for each of the four files.
 
-- [ ] **Step 2: Fix and commit anything the sweep found**
+- [x] **Step 2: Fix and commit anything the sweep found**
 
 If every check matched, there is nothing to commit and the plan is complete. Otherwise fix each hit in place and commit by exact path:
 

@@ -33,7 +33,7 @@
 - Consumes: nothing (first task).
 - Produces: a template whose project is optional (`none` sentinel for `{{PROJECT_NAME}}` and `{{PROJECT_ID}}`) and which contains the exact marker line `<!-- WAYFINDING-SECTION: repos using /wayfinder keep a preserved "Wayfinding operations" section here; see the linear-tracking plugin's references/migrate-retrofit.md -->`. Task 2's merge rules and Task 5's execute stage reference that marker and the `none` sentinel by these exact strings.
 
-- [ ] **Step 1: Edit `templates/issue-tracker.linear.md`: make the project optional**
+- [x] **Step 1: Edit `templates/issue-tracker.linear.md`: make the project optional**
 
 Replace the line:
 
@@ -47,7 +47,7 @@ with:
 - Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); when both read `none`, this repo tracks at team level: create issues on the team and set a project only when the work clearly belongs to one
 ```
 
-- [ ] **Step 2: Edit `templates/issue-tracker.linear.md`: document fallback without a project**
+- [x] **Step 2: Edit `templates/issue-tracker.linear.md`: document fallback without a project**
 
 Replace the line:
 
@@ -61,7 +61,7 @@ with:
 - Long-form specs go in a Linear Document in the project when one is set, linked from the parent issue; never paste a spec into an issue description. With no project, keep the spec in the repo and link a permalink from the parent issue.
 ```
 
-- [ ] **Step 3: Edit `templates/issue-tracker.linear.md`: add the Wayfinding slot marker**
+- [x] **Step 3: Edit `templates/issue-tracker.linear.md`: add the Wayfinding slot marker**
 
 Insert directly above the `## If this file is not enough` heading, with a blank line on each side:
 
@@ -69,7 +69,7 @@ Insert directly above the `## If this file is not enough` heading, with a blank 
 <!-- WAYFINDING-SECTION: repos using /wayfinder keep a preserved "Wayfinding operations" section here; see the linear-tracking plugin's references/migrate-retrofit.md -->
 ```
 
-- [ ] **Step 4: Edit `references/fundamentals.md`: note project-optionality**
+- [x] **Step 4: Edit `references/fundamentals.md`: note project-optionality**
 
 In the `## Config-as-flag` section, replace the sentence:
 
@@ -95,7 +95,7 @@ with:
 | Long-form document (spec, plan header) | Linear Document in the project when one is set (otherwise a repo permalink), linked from issues, never pasted into them |
 ```
 
-- [ ] **Step 5: Edit `skills/setup-linear-tracking/SKILL.md`: allow `none` for the project**
+- [x] **Step 5: Edit `skills/setup-linear-tracking/SKILL.md`: allow `none` for the project**
 
 In section `### 2. Confirm team and project`, replace the sentence:
 
@@ -121,7 +121,7 @@ with:
 substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`; for a team-level repo, substitute `none` for both project placeholders.
 ```
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 Run: `grep -c 'WAYFINDING-SECTION' templates/issue-tracker.linear.md`
 Expected: `1`
@@ -132,7 +132,7 @@ Expected: `1` or more
 Run: `grep -c '—' templates/issue-tracker.linear.md references/fundamentals.md skills/setup-linear-tracking/SKILL.md | grep -v ':0' || true`
 Expected: no output (zero em dashes in all three files)
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add templates/issue-tracker.linear.md references/fundamentals.md skills/setup-linear-tracking/SKILL.md
@@ -150,7 +150,7 @@ git commit -m "feat: make Linear project optional; add wayfinding slot marker to
 - Consumes: the `WAYFINDING-SECTION` marker and `none` project sentinel from Task 1.
 - Produces: the retrofit lane rules Task 5's SKILL.md points at via the path `references/migrate-retrofit.md`; section headings `## Detection`, `## Inventory`, `## Merge rules`, `## Backfill` are cited by name in the SKILL.md pipeline.
 
-- [ ] **Step 1: Write `references/migrate-retrofit.md` with exactly this content**
+- [x] **Step 1: Write `references/migrate-retrofit.md` with exactly this content**
 
 ````markdown
 # Migration Lane: Hand-Rolled Linear Adapter (Retrofit)
@@ -195,7 +195,7 @@ The upgraded `docs/agents/issue-tracker.md` is a merge, not a replacement:
 - Additive only: add labels, never remove or rename existing ones, and never touch wayfinder labels.
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -c '^## ' references/migrate-retrofit.md`
 Expected: `4`
@@ -203,7 +203,7 @@ Expected: `4`
 Run: `grep -c '—' references/migrate-retrofit.md || true`
 Expected: `0`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add references/migrate-retrofit.md
@@ -221,7 +221,7 @@ git commit -m "feat: add retrofit lane reference for hand-rolled Linear adapters
 - Consumes: global marker strings (provenance line, `> Migrated:` annotation).
 - Produces: the superpowers lane rules Task 5 points at via `references/migrate-superpowers.md`, including the exact `.superpowers/linear.yml` schema the execute stage emits.
 
-- [ ] **Step 1: Write `references/migrate-superpowers.md` with exactly this content**
+- [x] **Step 1: Write `references/migrate-superpowers.md` with exactly this content**
 
 ````markdown
 # Migration Lane: superpowers File Artifacts
@@ -278,7 +278,7 @@ Notes:
 - Dedup at inventory: search the team's issues for the provenance path and for matching titles; hits are proposed as "annotate source, link, do not create".
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -c '^## ' references/migrate-superpowers.md`
 Expected: `6`
@@ -286,7 +286,7 @@ Expected: `6`
 Run: `grep -c '—' references/migrate-superpowers.md || true`
 Expected: `0`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add references/migrate-superpowers.md
@@ -304,7 +304,7 @@ git commit -m "feat: add superpowers lane reference with linear.yml emission sch
 - Consumes: global marker strings.
 - Produces: the scratch lane rules Task 5 points at via `references/migrate-scratch.md`, including the exact ticket-file grammar (which contains two em dashes as part of the quoted upstream format).
 
-- [ ] **Step 1: Write `references/migrate-scratch.md` with exactly this content**
+- [x] **Step 1: Write `references/migrate-scratch.md` with exactly this content**
 
 ````markdown
 # Migration Lane: mattpocock Local Tickets
@@ -352,7 +352,7 @@ Path: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dep
 - Dedup at inventory: search the team's issues for the provenance path and for matching titles; hits are proposed as "annotate source, link, do not create".
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -c '^## ' references/migrate-scratch.md`
 Expected: `4`
@@ -360,7 +360,7 @@ Expected: `4`
 Run: `grep -c '—' references/migrate-scratch.md || true`
 Expected: `2` (both inside the quoted upstream ticket template; none elsewhere)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add references/migrate-scratch.md
@@ -378,7 +378,7 @@ git commit -m "feat: add scratch-tickets lane reference with ticket grammar and 
 - Consumes: the three lane references (Tasks 2, 3, 4) by relative path; `skills/setup-linear-tracking/SKILL.md` steps 1 through 4 (provisioning playbook); the template markers from Task 1.
 - Produces: the `/migrate-linear-tracking` entry point Task 6 registers in the plugin manifest.
 
-- [ ] **Step 1: Write `skills/migrate-linear-tracking/SKILL.md` with exactly this content**
+- [x] **Step 1: Write `skills/migrate-linear-tracking/SKILL.md` with exactly this content**
 
 ````markdown
 ---
@@ -462,7 +462,7 @@ Summarize what landed, with Linear links per created or changed item. Anything t
 | Guessing edge direction from "Blocked by" lists | The blocker blocks the blocked issue; cycle-check first |
 ````
 
-- [ ] **Step 2: Verify structure and style**
+- [x] **Step 2: Verify structure and style**
 
 Run: `grep -c '^## ' skills/migrate-linear-tracking/SKILL.md`
 Expected: `6`
@@ -473,7 +473,7 @@ Expected: `0`
 Run: `grep -c 'references/migrate-retrofit.md\|references/migrate-superpowers.md\|references/migrate-scratch.md' skills/migrate-linear-tracking/SKILL.md`
 Expected: `3` or more (all three lane references cited)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add skills/migrate-linear-tracking/SKILL.md
@@ -492,7 +492,7 @@ git commit -m "feat: add migrate-linear-tracking skill (detect, inventory, confi
 - Consumes: the skill directory from Task 5.
 - Produces: the installable plugin surface; nothing downstream.
 
-- [ ] **Step 1: Register the skill and bump the version in `.claude-plugin/plugin.json`**
+- [x] **Step 1: Register the skill and bump the version in `.claude-plugin/plugin.json`**
 
 Change `"version": "0.1.0"` to `"version": "0.2.0"` and change the `skills` array to:
 
@@ -503,7 +503,7 @@ Change `"version": "0.1.0"` to `"version": "0.2.0"` and change the `skills` arra
   ]
 ```
 
-- [ ] **Step 2: Update the README's "What's inside" table**
+- [x] **Step 2: Update the README's "What's inside" table**
 
 Add these rows to the table (after the `setup-linear-tracking` row):
 
@@ -514,7 +514,7 @@ Add these rows to the table (after the `setup-linear-tracking` row):
 | `references/migrate-scratch.md` | Import lane: mattpocock `.scratch` ticket files |
 ```
 
-- [ ] **Step 3: Add a Migration section to the README**
+- [x] **Step 3: Add a Migration section to the README**
 
 Insert after the Install section:
 
@@ -530,7 +530,7 @@ In a repo that already tracks work somewhere (a hand-rolled Linear `issue-tracke
 The skill inventories what it finds and writes nothing until you approve the manifest: per-plan import scope, per-issue retrofit changes, and flagged items (tracker switches, MCP-only rule replacements) are all confirmed explicitly. Re-running is safe; provenance markers on both sides prevent duplicates.
 ````
 
-- [ ] **Step 4: Extend the acceptance test and trim out-of-scope**
+- [x] **Step 4: Extend the acceptance test and trim out-of-scope**
 
 Append to the README's Acceptance test section:
 
@@ -554,7 +554,7 @@ with:
 Cross-repo product projects, cycles, estimates, stage labels, bulk import from GitHub/GitLab trackers, and two-way sync after migration.
 ```
 
-- [ ] **Step 5: Verify**
+- [x] **Step 5: Verify**
 
 Run: `python3 -c "import json; json.load(open('.claude-plugin/plugin.json'))" && echo OK`
 Expected: `OK`
@@ -565,7 +565,7 @@ Expected: `2` or more
 Run: `grep -c '—' README.md || true`
 Expected: `0`
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add .claude-plugin/plugin.json README.md

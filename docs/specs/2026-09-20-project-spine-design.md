@@ -1,7 +1,7 @@
 # Project Spine: Defining, Structuring, and Updating It
 
 **Date:** 2026-09-20
-**Status:** Approved; superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 5: the Linear side is skipped only when Linear is unreachable, never for a `none` project)
+**Status:** Implemented; superseded in part by `docs/specs/2026-09-20-require-project-design.md` (decision 5: the Linear side is skipped only when Linear is unreachable, never for a `none` project); superseded in part by `docs/specs/2026-10-01-serialize-spine-amendments-design.md` (decision 6 and `amend-spine` step 5: an amendment is a spine-only pull request against a freshly fetched default branch that must pass the `validate-spine` check and merge before the triggering flow continues, not a commit pushed directly); superseded in part by PR #4, Codex plugin support, which has no spec (decision 7, the "CLAUDE.md block" artifact, `amend-spine` step 4, and `W-2`: the always-loaded excerpt lives in `AGENTS.md`, rendered from `templates/spine-block.agents.md`, and the spine skills no longer write `CLAUDE.md`)
 
 ## Problem
 
