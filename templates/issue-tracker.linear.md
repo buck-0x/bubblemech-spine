@@ -1,6 +1,6 @@
 # Issue Tracker: Linear
 
-Issues for this repo live in Linear. This file is the tracker contract that `to-tickets`, `triage`, `to-spec`, and `qa` follow; work-time conventions apply to every session that touches these issues. Use the `linear-tracking` lifecycle skill at start, when waiting for input, on resume, and at completion; this contract supplies its repository-specific settings and workflow exceptions.
+Issues for this repo live in Linear. This file is the tracker contract that tracker-aware skills (mattpocock-skills' `to-spec`, `to-tickets`, `triage`, `implement`, `implement-spec`, `code-review`, and `wayfinder`, the last through its Wayfinding operations section) follow; work-time conventions apply to every session that touches these issues. Use the `linear-tracking` lifecycle skill at start, when waiting for input, on resume, and at completion; this contract supplies its repository-specific settings and workflow exceptions.
 
 ## Where issues live
 
@@ -26,23 +26,30 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 
 - (no overrides)
 
+## Referencing and reading issues
+
+- An issue reference is a Linear identifier (`ENG-142`) or a Linear issue URL. A bare `#<n>` is a GitHub issue or PR number, not a Linear issue.
+- When a skill says "fetch the relevant ticket" or is handed a ticket reference, read the issue's title, description, state, labels, parent, blocking relations, and comments: MCP issue reads, or the issue-by-identifier and lifecycle-read recipes in `docs/agents/linear-graphql.md`.
+- To find the issue behind a branch or a diff (as `code-review` does), use the identifier in the branch name and the `Fixes <ID>` / `Part of <ID>` lines in commit messages or the PR description.
+- External pull requests are not a triage surface here; `triage` works Linear issues only.
+
 ## Publishing tickets (to-tickets)
 
 - One Linear issue per ticket, created in dependency order (blockers first) so blocking edges can reference real identifiers.
-- Blocking edges are native `blocks` relations: the blocker issue blocks the blocked issue. No relation means the tickets can run in parallel.
-- If the source is an existing Linear issue, create each ticket as a sub-issue of it; do not close or modify the parent.
+- Blocking edges are native `blocks` relations: the blocker issue blocks the blocked issue. No relation means the tickets can run in parallel. Because the edges are native, ticket descriptions omit the `## Blocked by` section.
+- If the source is an existing Linear issue, create each ticket as a sub-issue of it (`parentId` = the source issue); do not close or modify the parent.
 - Every issue gets the `agent` label plus `ready-for-agent` (unless instructed otherwise); self-assign to the authenticated Linear user.
 - An in-flight spec's single source of truth is its repo file: link a repo permalink from the parent issue. Never paste a spec into an issue description, and never copy an in-flight spec into a Linear Document; the Document is created only at retirement (see "Retiring specs and plans" below).
 - **Spine walk before publishing:** when `docs/agents/spine.md` exists, walk the approved spec's decisions against it first, per the Spine section's spec-approval bullet: a contradiction with a `C` or `A` statement stops for your human partner, and a new project-level fact becomes an `amend-spine` run with trigger `spec approved: <spec path>`. Skip when the repo has no spine.
 
 ## Working conventions (every session)
 
-- **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition.
+- **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition. This is how this tracker closes work: through PRs when the integration is installed, by manual state changes otherwise. A PR that completes several issues, such as one from an `implement-spec` integration branch, lists `Fixes <ID>` for each and `Part of <parent-ID>` once; add these lines to whatever PR body template is in use (for example the `pr` skill's).
 - **Needs Human:** when your active open issue stops for a specific human answer or approval (blocker, failed verification, review gate, unclear instruction), use the mapped Needs Human state AND post or reuse the exact unresolved question. Preserve completed/canceled issues and other owners' claims when asking what to do next. Ordinary submitted review follows the configured review flow; a specific answer/approval gate takes precedence and uses Needs Human.
 - **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
-- **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked.
+- **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked. An `implement-spec` integration branch carries its parent's identifier; each ticket branch merged into it carries that ticket's identifier.
 
 ## PR review
 

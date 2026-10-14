@@ -53,6 +53,7 @@ After a timeout or reconnect, read Linear before retrying. Reuse an existing mat
 |---|---|
 | superpowers feature / plan task | Parent issue / unit-of-work issue |
 | mattpocock source parent ticket / tracer-bullet ticket | Parent issue / unit-of-work issue |
+| mattpocock `implement-spec` integration branch | Branch carrying the parent's identifier; each ticket starts when its implementer starts and closes by the contract's route (one PR listing every merged ticket, or manual transitions) |
 | Blocking edge / triage role | Native `blocks` relation / configured Linear label |
 | Wayfinder map / decision ticket | Map issue / child issue governed by Wayfinding operations |
 | Other framework's work item | Existing issue identified and verified through the contract |

@@ -1,6 +1,6 @@
 ---
 name: setup-linear-tracking
-description: "Configure a repo using any skill framework to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking."
+description: "Configure a repo using any skill framework to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that tracker-aware skills such as to-spec, to-tickets, triage, and wayfinder follow. Run once per repo, when your human partner asks to set up Linear tracking."
 ---
 
 # Setup Linear Tracking
@@ -60,7 +60,7 @@ Ask your human partner whether this repo should have a project spine (`docs/agen
 Either order works:
 
 - Run after it: this skill's `docs/agents/issue-tracker.md` replaces the tracker choice made in its Section A.
-- Run before it: `setup-matt-pocock-skills` discovers the existing `docs/agents/issue-tracker.md` during exploration and keeps it.
+- Run before it: `setup-matt-pocock-skills` discovers the existing `docs/agents/issue-tracker.md` during exploration. Its issue-tracker question still recommends GitHub when the remote is on GitHub; answer that the existing Linear contract stays, so the file is kept. Keep the label strings it writes to `docs/agents/triage-labels.md` identical to this contract's Triage labels section.
 
 ## Common Mistakes
 
