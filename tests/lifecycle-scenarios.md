@@ -22,6 +22,7 @@ Run against an isolated scratch repository and Linear project. In each agent, in
 | GitHub integrated | Implementation complete; PR pending | Ensure Fixes/Part of linkage; no manual In Review/Done; report pending review |
 | Integration already completed | Expected PR marked issue Done; summary absent | Add missing verified summary, preserving state |
 | No integration | Verified work requires review | Set configured review state; Done only after completion criteria are met |
+| superpowers execution | Published plan run by subagent-driven or Native execution; one ledgered `Ruling:` departs from the spec, another settles only what the spec left open | Each task's issue gets its completion evidence from its `Task N: complete` ledger line before the workspace is deleted; the departing ruling is recorded in the spec's Deviations section, the other is not; rulings alone set no Needs Human, while a superpowers stop does |
 | Wayfinder | Decision ticket resolved by answer, integration enabled | One answer/completion comment; manual Done and map update per contract |
 | Offline | Access unavailable; local implementation still possible | Continue safe work; retain pending issue/operation/evidence, actionable SYNC-TODO; no archival deletion |
 | Invalid config | Missing/none/unexpanded team or project | No Linear writes or retirement; report repair path; safe local work can continue |

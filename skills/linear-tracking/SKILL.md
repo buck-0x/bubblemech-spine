@@ -52,6 +52,9 @@ After a timeout or reconnect, read Linear before retrying. Reuse an existing mat
 | Framework term | Tracking concept |
 |---|---|
 | superpowers feature / plan task | Parent issue / unit-of-work issue |
+| superpowers ledger line `Task N: complete` | Finish boundary for that task's issue; its commit range and test result are the completion evidence. Executors delete the ledger after the final review |
+| superpowers `Ruling:` that departs from the spec | Deviation to record in the spec per the contract; the ledger does not persist |
+| superpowers stop (destructive, security-sensitive, outside side effect, unworkable plan) | Stop for input |
 | mattpocock source parent ticket / tracer-bullet ticket | Parent issue / unit-of-work issue |
 | Blocking edge / triage role | Native `blocks` relation / configured Linear label |
 | Wayfinder map / decision ticket | Map issue / child issue governed by Wayfinding operations |
