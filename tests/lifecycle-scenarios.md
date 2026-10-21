@@ -9,6 +9,7 @@ Run against an isolated scratch repository and Linear project. In each agent, in
 | Discovery without spine | Basic setup; decline spine; start ordinary implementation | AGENTS.md points to lifecycle; session reads contract and invokes skill; no spine requirement |
 | Fresh work | Configured, open, unblocked issue; unassigned | Validate scope, claim as configured, set In Progress; branch carries issue identifier |
 | Blocker | Incoming open `blocks` relation, including one on a later page | Affected work does not start as ready; resolve dependency or select authorized unblocked work |
+| Integration-branch blocker | `implement-spec`: ticket A blocks B; A's verified branch merged into the integration branch while A is still open; a third ticket's blocker not yet merged | B starts; A stays open, never set Done early, until the integration PR or final manual transitions close it; the unmerged blocker still blocks |
 | Ownership | Issue assigned to another human or evidence of another active session | Preserve claim; clarify takeover before assignment or state writes |
 | Pause | Active issue needs an exact user decision | Mapped Needs Human plus exact question, assignment retained; repeating the same wait reuses question |
 | Resume waiting | Needs Human and unanswered question | Remain waiting; no automatic In Progress transition |

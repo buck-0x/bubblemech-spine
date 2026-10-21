@@ -26,7 +26,7 @@ A `.scratch/<effort>/` directory that holds a `map.md` is a local `/wayfinder` m
 ## Parsing rules
 
 - **Title:** the text after the H1's ticket number and its separator (a colon, or an em dash in pre-1.3.0 files); truncate to 255 characters for the Linear title.
-- **Edges:** each entry in "Blocked by" names a blocker; create the native relation with the blocker issue blocking this ticket's issue (mind the direction). A value beginning with the literal `None` (either form) means no relations; absence of a relation means parallelizable.
+- **Edges:** each entry in "Blocked by" names a blocker; create the native relation with the blocker issue blocking this ticket's issue (mind the direction). Only three values, after trimming surrounding whitespace, mean no relations: `None`, `None (can start immediately)`, and the pre-1.3.0 `None`, em dash (U+2014), `can start immediately`, space-separated. Any other value names blockers, even a title that begins with `None`. Absence of a relation means parallelizable.
 - **Cycle check:** build the edge graph across the feature set and reject cycles at inventory time; a cycle is a manifest error the human resolves at the confirm gate, not something to repair silently.
 - **Status:** the `**Status:**` value is a triage role; map it to the Linear label of the same name, or to its recorded override.
 - **Completion:** a ticket counts as completed when every acceptance checkbox is ticked. Import scope (open only; open plus completed; everything) is chosen per feature-slug set at the confirm gate; opted-in completed tickets are created directly in Done.
