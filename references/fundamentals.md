@@ -6,6 +6,8 @@ Framework-agnostic invariants for agent skill frameworks that track work in Line
 
 Linear is the source of truth for what work exists and where it stands. The repo holds code; Linear holds work items, their status, and long-form work documents. Link between them; never duplicate content. A work item links to the PR and to any spec document; the PR description remains the authoritative changelog.
 
+Links from Linear into the repo must outlive the branch they were written on. A **permalink** is a commit-pinned URL (GitHub's `y` shortcut: `.../blob/<sha>/<path>`); use it when the content at a point in time matters, such as a spec or a ledger row. Use the path on the default branch when the current content matters, such as a contract or a README section. Never link to a feature branch: it is deleted when its PR merges and every such link dies (a `blob/feature/...` URL in an issue description is the failure this rule exists for). Content that exists only on an unmerged branch is linked through its PR, which outlives the branch. At completion, rewrite any branch link in the issue's description or completion comment to the default-branch path or a permalink.
+
 ## Config-as-flag
 
 A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). The project is required: one repo binds to exactly one project. The file's presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
