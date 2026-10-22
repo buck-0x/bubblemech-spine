@@ -16,7 +16,7 @@ Every issue has one completion scope. **Implementation** is the default: the iss
 
 ### Stage mapping
 
-The team's statuses as read at setup: Backlog (backlog), Todo (unstarted), In Progress, In Review, Ready, Needs Human (started), Done (completed), Canceled, Duplicate. Proposed mapping, with the category each row would have:
+An illustrative status list of the kind setup reads: Backlog (backlog), Todo (unstarted), In Progress, In Review, Ready, Needs Human (started), Done (completed), Canceled, Duplicate. Proposed mapping, with the category each row would have:
 
 | Stage | Meaning | This team's status |
 |---|---|---|
@@ -48,8 +48,8 @@ As in the template. For Powertrain, deployment evidence names the hosted project
 
 As in the template. Applied to the kind of tree such a repository has:
 
-- `PWR-201` (protected entity and CRM MCP operations) reached Done through its implementation sub-issues' PRs while deployment and client verification were still outstanding. It stays Done: history is not reclassified. Its outstanding release work is tracked on the open release issues below, which the Document preface and orientation name.
-- `PWR-186` (hosted entity registry MCP) already carries per-release sub-issues: `PWR-192` (release 1: hosted preflight and shared-dev deployment, In Review), `PWR-194` (release 3: promote to production, Todo), `PWR-195` (release 4: activate CRM MCP after pilot acceptance, Todo). Under this contract those sub-issues take the `scope:release` label with a release target each (`PWR-192` ends at Dev Acceptance; `PWR-194` and `PWR-195` end at Done), and implementation issues `blocks` them. PRs reference them with `Related to`, never `Fixes` or `Part of`.
+- `PWR-201` (a protected write-operations feature) reached Done through its implementation sub-issues' PRs while deployment and client verification were still outstanding. It stays Done: history is not reclassified. Its outstanding release work is tracked on the open release issues below, which the Document preface and orientation name.
+- `PWR-186` (a hosted read-only service) already carries per-release sub-issues: `PWR-192` (release 1: shared-dev deployment, In Review), `PWR-194` (release 3: production promotion, Todo), `PWR-195` (release 4: activation after pilot acceptance, Todo). Under this contract those sub-issues take the `scope:release` label with a release target each (`PWR-192` ends at Dev Acceptance; `PWR-194` and `PWR-195` end at Done), and implementation issues `blocks` them. PRs reference them with `Related to`, never `Fixes` or `Part of`.
 - A new feature gets one release-scope parent with the full ladder, or one release-scope sub-issue per environment, whichever the plan prefers; both are valid here.
 
 ### Team settings while release tracking is on

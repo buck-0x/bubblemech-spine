@@ -71,11 +71,13 @@ query {
     state { id name type } assignee { id name }
     parent { id identifier }
     labels { nodes { id name } }
+    children { nodes { identifier state { type } } }
+    relations(first: 50) { nodes { type relatedIssue { identifier state { type } } } }
   }
 }
 ```
 
-The `labels` connection is how the lifecycle reads completion scope: the contract's scope label (default `scope:release`) present means release scope; absent, or release tracking off, means implementation scope.
+`children` and the outgoing `relations` (type `blocks`, where `relatedIssue` is the blocked issue) let the finish boundary find the release-scope issue this implementation issue feeds and check whether every dependency is closed. The `labels` connection is how the lifecycle reads completion scope: the contract's scope label (default `scope:release`) present means release scope; absent, or release tracking off, means implementation scope.
 
 Incoming dependencies; only `type: blocks` entries are blockers, and `issue` is the blocker:
 
@@ -250,10 +252,10 @@ Issues in a named state (run once for `In Progress`, once for the state the cont
 query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
 ```
 
-Release-scope issues in the configured project, for the Release obligations table (run only when the contract's release tracking is `on`; substitute the configured scope label; keep open ones, and completed ones whose `completedAt` is within the staleness window for the closed-without-evidence check; read the `## Release evidence` block from `description` client-side):
+Release-scope issues in the configured project, for the Release obligations table (run only when the contract's release tracking is `on`; substitute the configured scope label; keep open ones, and completed or canceled ones whose `completedAt` or `canceledAt` is within the staleness window for the closed-without-evidence check; read the `## Release evidence` block from `description` client-side):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, labels: { name: { eq: "scope:release" } } }) { nodes { identifier title description completedAt assignee { name } state { name type } children { nodes { identifier state { type } } } inverseRelations(first: 50) { nodes { type issue { identifier state { type } } } } } } }
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, labels: { name: { eq: "scope:release" } } }) { nodes { identifier title description completedAt canceledAt assignee { name } state { name type } children { nodes { identifier state { type } } } inverseRelations(first: 50) { nodes { type issue { identifier state { type } } } } } } }
 ```
 
 Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`):

@@ -80,7 +80,7 @@ Verify the applicable branch rules before calling serialization active; an insta
 
 ## Lifecycle skill and activation
 
-`skills/linear-tracking/SKILL.md` implements the framework-neutral lifecycle: start, wait for input, resume, and finish. It reads these invariants and the installed tracker contract rather than replacing repository-specific settings, Wayfinding operations, retirement, or spine procedures.
+`skills/linear-tracking/SKILL.md` implements the framework-neutral lifecycle: start, wait for input, resume, finish, and release-stage advancement. It reads these invariants and the installed tracker contract rather than replacing repository-specific settings, Wayfinding operations, retirement, or spine procedures.
 
 Setup installs `templates/tracking-block.agents.md` in AGENTS.md independently of spine setup. Migration proposes the same block for existing repositories, including ones whose tracker contract is otherwise current. The skill description permits discovery; the pointer explicitly routes implementation sessions to it. Neither mechanism is a runtime hook or guarantees invocation.
 
