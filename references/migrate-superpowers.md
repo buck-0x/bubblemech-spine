@@ -1,19 +1,22 @@
 # Migration Lane: superpowers File Artifacts
 
-Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `docs/superpowers/specs/`, `docs/superpowers/plans/` (or the older layout `docs/specs/`, `docs/plans/` in repos that predate the superpowers paths), or a `.superpowers/` directory without `linear.yml`; for the older layout, claim this lane only when the files match the plan grammar (`### Task N:` headings with `- [ ]` steps).
+Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `docs/superpowers/specs/`, `docs/superpowers/plans/` (or the older layout `docs/specs/`, `docs/plans/` in repos that predate the superpowers paths), or a `.superpowers/` directory without `linear.yml`; for the older layout, claim this lane only when the files match the plan grammar (`### Task N:` headings with `- [ ]` steps). `.superpowers/` holds only git-ignored scratch (`sdd/` execution workspaces, `brainstorm/` mockups): import nothing from it; its ledgers only inform completion (see Completion rules).
 
 ## What the artifacts look like
 
-- **Spec:** `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; long-form prose.
-- **Plan:** `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`; a header (Goal, Architecture, Tech Stack, Global Constraints) followed by `### Task N: <name>` sections whose steps are `- [ ]` checkboxes.
+Checked against superpowers v7.0.0.
+
+- **Spec:** `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; long-form prose. Brainstorming writes one only for work it sizes as a project; small changes are agreed in chat and leave no spec or plan.
+- **Plan:** `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`; a header (Goal, Architecture, Tech Stack, and a `**Spec:**` line naming the spec it implements), then `## Global Constraints` and `## Review Focus` sections, then `### Task N: <name>` sections, each with `**Files:**` and `**Interfaces:**` blocks followed by `- [ ]` checkbox steps. Older plans may lack the Spec line, Review Focus, or Interfaces blocks.
+- **Execution ledger:** `.superpowers/sdd/<plan-basename>/progress.md` (the directory name gains a suffix when two plans share a basename), git-ignored. Its first line names the plan file; each finished task adds a `Task N: complete` line with its commit range and test result. Both superpowers executors (subagent-driven and Native) write it and never tick the plan's checkboxes, and both delete the workspace once the plan's final review is clean.
 - **Not this lane's:** the adapter's "Publishing specs (to-spec)" section also writes specs to `docs/specs/`. A spec linked from a to-spec parent, as that section defines it (`agent` label, a `Spec:` permalink line into `docs/specs/`, no `Migrated from` provenance line), is already tracked by that issue. Never import, pair, or retire it through this lane; list it in the manifest as `to-spec spec, tracked by <IDENTIFIER>`. Inventory finds these with the same team-issue path search dedup uses. An issue that does carry the provenance line is this lane's own earlier import, handled by dedup.
 
 ## Mapping
 
 | Artifact | Linear entity |
 |---|---|
-| Plan (one feature) | Parent issue; description = plan header plus a repo permalink to the spec file |
-| Plan task | Sub-issue titled `Task N: <name>`; description = that task's steps as a markdown checklist |
+| Plan (one feature) | Parent issue; description = plan header (through `## Global Constraints` and `## Review Focus` when present) plus a repo permalink to the spec file, the one named by the plan's `**Spec:**` line when present |
+| Plan task | Sub-issue titled `Task N: <name>`; description = that task's `**Files:**` and `**Interfaces:**` blocks when present, then its steps as a markdown checklist |
 | Task ordering | `blocks` relations following task order (Task N blocks Task N+1) unless the plan marks tasks as parallelizable |
 | Spec (its plan has open work) | Stays in the repo; the parent issue links a repo permalink. No Document is created for an in-flight spec |
 | Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: `## Deviations` reconciled and committed at the tier named in the manifest (below), Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
@@ -21,9 +24,10 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 
 ## Completion rules
 
-- A plan task counts as completed only when every one of its checkboxes is ticked. A task with any unchecked box imports as open, with its already-ticked boxes pre-ticked in the sub-issue description.
+- A plan task counts as completed when every one of its checkboxes is ticked, or when this plan's execution ledger (the one whose first line names this plan file) has a `Task N: complete` line for it; a ledger naming another plan is ignored. A completed task's sub-issue description has every box ticked. Any other task imports as open, with its already-ticked boxes pre-ticked in the sub-issue description.
+- **Completion unknown:** a plan with no ticked box and no execution ledger may be finished (current superpowers deletes that ledger after the final review and never ticks boxes) or never started. List it in the manifest as `completion unknown`; your human partner states at the confirm gate whether it is open or complete. Never infer completion from git history. A plan confirmed complete counts as fully completed below, and its retirement tier follows "Reconciliation tiers at retirement".
 - Import scope is chosen per plan at the confirm gate: open work only; open plus completed; everything. Opted-in completed tasks are created directly in the Done state.
-- A fully completed plan (every task's every checkbox ticked) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves both files in place with no spec annotation; the parent issue's provenance line and permalink carry the linkage. During migration, each retired spec's reconciliation edit is committed alone first (`chore: reconcile <feature> spec deviations`, one commit per plan, so the edit is not lost with the deletion, and the ledger permalink pins that SHA; when the pass changed nothing, no commit is made and the permalink pins the last commit that touched the spec); the deletions and ledger rows then ride the single migration commit rather than per-feature retirement commits.
+- A fully completed plan (every task completed under the rules above, or confirmed complete at the gate) is additionally proposed for **retirement** in the manifest, as its own opt-in line item per plan: archive the spec as a Linear Document, append one row to `docs/agents/design-history.md`, delete the spec and plan files, one commit. Execution order and ledger format follow the adapter template's "Retiring specs and plans" section exactly. Declining retirement leaves both files in place with no spec annotation; the parent issue's provenance line and permalink carry the linkage. During migration, each retired spec's reconciliation edit is committed alone first (`chore: reconcile <feature> spec deviations`, one commit per plan, so the edit is not lost with the deletion, and the ledger permalink pins that SHA; when the pass changed nothing, no commit is made and the permalink pins the last commit that touched the spec); the deletions and ledger rows then ride the single migration commit rather than per-feature retirement commits.
 
 ## Reconciliation tiers at retirement
 
@@ -42,7 +46,7 @@ When a retired spec exceeds 20,000 characters, or references repo-relative asset
 
 ## Go-forward config: the adapter file
 
-superpowers-only repos get `docs/agents/issue-tracker.md` (the same adapter every other lane gets), written from `templates/issue-tracker.linear.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` if missing. No superpowers skill reads a Linear config file natively (verified against `obra/superpowers`, 2026-08-28), so the adapter file is the go-forward contract for sessions in these repos too; there is no `.superpowers/linear.yml` and nothing must emit one.
+superpowers-only repos get `docs/agents/issue-tracker.md` (the same adapter every other lane gets), written from `templates/issue-tracker.linear.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` if missing. No superpowers skill reads a Linear config file natively (verified against `obra/superpowers`, 2026-08-28; rechecked at v7.0.0, 2026-10-14), so the adapter file is the go-forward contract for sessions in these repos too; there is no `.superpowers/linear.yml` and nothing must emit one.
 
 Notes:
 
