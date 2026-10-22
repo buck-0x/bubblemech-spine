@@ -1,6 +1,6 @@
 ---
 name: setup-linear-tracking
-description: "Configure a repo using any skill framework to track work in Linear. Provisions the Linear team (labels, Needs Human state), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking."
+description: "Configure a repo using any skill framework to track work in Linear. Provisions the Linear team (labels, Needs Human state, optional release stages), then writes a Linear-flavored docs/agents/issue-tracker.md that to-tickets, triage, to-spec, and qa follow. Run once per repo, when your human partner asks to set up Linear tracking."
 ---
 
 # Setup Linear Tracking
@@ -36,9 +36,18 @@ Ask your human partner whether the Linear GitHub integration is installed for th
 
 Ask your human partner whether this repo uses `/wayfinder` (or plans to). Record yes or no; this decides step 6's marker handling. Wayfinder labels (`wayfinder:map`, `wayfinder:<type>`) are created on demand by the binding itself, so provision nothing here.
 
+### 5a. Offer release tracking
+
+Ask your human partner whether this repo should distinguish accepted release from merged implementation (read `references/fundamentals.md`, "Completion scope"). Default no: record `off` and provision nothing. On yes:
+
+1. List the team's workflow states with their categories. For each stage (Ready for Dev, Dev Acceptance, Ready for Production, Production Acceptance) propose one of: reuse an existing `unstarted` or `started` state whose meaning fits (ask; an existing `Ready`, `In QA`, `Staging`, or `Deployed` is a candidate, never a certainty; never a backlog or triage state, and never Todo, In Progress, In Review, Needs Human, or any other state already mapped to a role, because orientation and the PR automation checks rely on those), create the suggested name (Ready for Dev in `unstarted`, the others in `started`), or `none` when the repo has no such stage. Mapped stages keep their order; Done is the team's completed state. Create only approved states.
+2. Create the `scope:release` label if missing, or record an existing team label as the override when your human partner prefers it.
+3. Read, without changing, the team's pull request automations and auto-close settings (`references/settings-validation.md`, "Auto-close" and "PR automations"; MCP tools may not expose them, in which case ask your human partner to read them). Report as a concrete settings list anything that conflicts: parent, sub-issue, or inactivity auto-close on; any automation event landing in a mapped stage status. The human changes team settings; this skill never does.
+4. Ask for the release owner and production authorization values, or record `none`.
+
 ### 6. Write the config files
 
-1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all five placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
+1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all six placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`, `{{RELEASE_TRACKING}}` (`on` or `off`). When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
 3. Propose and apply the tracking block using `references/install-tracking-pointer.md` at the plugin root. Preserve unrelated instructions and the spine excerpt.
 4. Show your human partner all changed files, let them edit, then commit only this run's changes:
@@ -73,3 +82,5 @@ Either order works:
 | Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |
 | Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
+| Mapping a release stage to a completed-category state | Only non-completed categories; Done is the ladder's end |
+| Changing team automation or auto-close from this skill | Report the exact settings for a human to change |

@@ -1,6 +1,6 @@
 # Linear Tracking Fundamentals
 
-Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor all nine invariants below.
+Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor all ten invariants below.
 
 ## Source-of-truth principle
 
@@ -51,9 +51,17 @@ Work is never blocked on Linear availability.
 
 ## GitHub integration rule
 
-When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for the container. In Review and Done happen automatically via PR events; never set them manually. Without the integration, agents set states themselves at each transition.
+When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status for implementation-scope issues: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for an implementation-scope container. In Review and Done happen automatically via PR events; never set them manually. A release-scope issue is referenced with `Related to <ID>` or through hierarchy alone, because Linear's non-closing words still apply the pre-merge statuses and its automation is per team and target branch, not per issue (see Completion scope). Without the integration, agents set states themselves at each transition.
 
 Required automated PR review is part of completion, independently of the Linear GitHub integration setting. Verify review evidence for the current PR revision and dispose of required findings; successful workflow execution alone is not approval. Machine waiting follows the review flow, while a specific human decision uses Needs Human. The lifecycle uses `references/pr-review.md` for discovery, feedback, and repeat-review handling.
+
+## Completion scope
+
+Every issue has one completion scope. **Implementation** (the default) completes when the verified change is merged, reviewed as required, and summarized; source-only, documentation, tooling, and non-deployed work need nothing more. **Release** completes when the promised change is deployed to its final target and accepted there; it is declared by one team label (default `scope:release`) and nothing else. Release tracking is opt-in per repository through the contract's "Completion scope and release stages" section; a contract without that section, or with `Release tracking: off`, treats every issue as implementation scope.
+
+When release tracking is on, the contract maps suggested stage names (Ready for Dev, Dev Acceptance, Ready for Production, Production Acceptance) to this team's statuses, reusing existing ones where the meaning fits and mapping any subset in order. Every mapped stage is a non-completed category; only acceptance at the issue's release target (production for a full ladder) reaches Done. A release-scope issue records the entry evidence for each stage in its description, and its current stage is the highest evidenced one, which its status is expected to match. Needs Human stays an interruption with a specific question, never a stage.
+
+Release-scope issues never complete through PR events: PRs reference them with a relation word or hierarchy alone, and every stage transition, including Done, is set manually after the evidence is recorded, with or without the GitHub integration. A merge is not a deployment, a passing run is not acceptance, and a status is not authority: deployment evidence names the artifact and target, acceptance evidence names who accepted and what was checked, and authorization comes from the named authority. Nothing completes a release-scope parent from its children or children from a parent; the plugin requires Linear's auto-close settings off, reported for a human to change, and completes release work only through this route.
 
 ## Project spine
 
@@ -72,7 +80,7 @@ Verify the applicable branch rules before calling serialization active; an insta
 
 ## Lifecycle skill and activation
 
-`skills/linear-tracking/SKILL.md` implements the framework-neutral lifecycle: start, wait for input, resume, and finish. It reads these invariants and the installed tracker contract rather than replacing repository-specific settings, Wayfinding operations, retirement, or spine procedures.
+`skills/linear-tracking/SKILL.md` implements the framework-neutral lifecycle: start, wait for input, resume, finish, and release-stage advancement. It reads these invariants and the installed tracker contract rather than replacing repository-specific settings, Wayfinding operations, retirement, or spine procedures.
 
 Setup installs `templates/tracking-block.agents.md` in AGENTS.md independently of spine setup. Migration proposes the same block for existing repositories, including ones whose tracker contract is otherwise current. The skill description permits discovery; the pointer explicitly routes implementation sessions to it. Neither mechanism is a runtime hook or guarantees invocation.
 

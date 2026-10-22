@@ -33,16 +33,78 @@ The five canonical triage roles map to Linear labels of the same name: `needs-tr
 - If the source is an existing Linear issue, create each ticket as a sub-issue of it; do not close or modify the parent.
 - Every issue gets the `agent` label plus `ready-for-agent` (unless instructed otherwise); self-assign to the authenticated Linear user.
 - An in-flight spec's single source of truth is its repo file: link a repo permalink from the parent issue. Never paste a spec into an issue description, and never copy an in-flight spec into a Linear Document; the Document is created only at retirement (see "Retiring specs and plans" below).
+- **Completion scope at publishing:** when release tracking is on (see "Completion scope and release stages"), label a parent you create `scope:release` if the spec or acceptance criteria promise deployment, hosting, or user or client acceptance, give it a `## Release evidence` block listing its stages, and assign it to the release owner the section names or leave it unassigned (this overrides the self-assign rule above for release-scope issues). For an existing parent, propose the label and block instead of modifying it unasked. Implementation tickets carry no scope label.
 - **Spine walk before publishing:** when `docs/agents/spine.md` exists, walk the approved spec's decisions against it first, per the Spine section's spec-approval bullet: a contradiction with a `C` or `A` statement stops for your human partner, and a new project-level fact becomes an `amend-spine` run with trigger `spec approved: <spec path>`. Skip when the repo has no spine.
 
 ## Working conventions (every session)
 
-- **Status flow:** Todo when published; In Progress when work starts. With GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>`); never set them manually. Without it, set states yourself at each transition.
+- **Status flow:** Todo when published; In Progress when work starts. For implementation-scope issues with GitHub integration installed, In Review and Done happen automatically via PR magic words (`Fixes <ID>` per completed issue, `Part of <parent-ID>` for an implementation-scope container); never set them manually. Without it, set states yourself at each transition. Release-scope issues follow "Completion scope and release stages" below: PRs reference them with `Related to <ID>` or hierarchy alone, and their stages are set manually with evidence.
 - **Needs Human:** when your active open issue stops for a specific human answer or approval (blocker, failed verification, review gate, unclear instruction), use the mapped Needs Human state AND post or reuse the exact unresolved question. Preserve completed/canceled issues and other owners' claims when asking what to do next. Ordinary submitted review follows the configured review flow; a specific answer/approval gate takes precedence and uses Needs Human.
-- **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
+- **Completion:** one comment per issue at completion: what was done, verification output summary, commit SHAs, and any `Deviation recorded in spec: <short name>` pointer (see "Recording deviations"). For a release-scope issue the same comment also states the stage reached, remaining blockers, owner, and next action, and is revised as stages advance. Mid-task chatter stays out of Linear. Tick acceptance criteria in the issue description as you go.
 - **Trust Linear, not memory:** re-read an issue's status before acting on it; never cache status across a session boundary.
 - **Missing provisioning:** if a label from this file is missing at publish time, create it on demand. If the Needs Human state is missing, tell your human partner and offer to re-run `/setup-linear-tracking`; do not invent a substitute state.
-- **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked.
+- **Branches carry the identifier:** use the issue's Linear `branchName` verbatim, or any branch name containing the identifier as a whole segment (`ENG-142-retry-policy`, `btw/eng-142-retry-policy`); for a release-scope issue, name branches after the implementation issue instead ("Completion scope and release stages"). A pushed branch is how other sessions see that an In Progress issue is genuinely being worked.
+
+## Completion scope and release stages
+
+- Release tracking: `{{RELEASE_TRACKING}}`
+
+Every issue has one completion scope. **Implementation** is the default: the issue completes when its verified change is merged, required review is satisfied, and the completion comment is posted. Source-only, documentation, tooling, and non-deployed work stay implementation scope and need nothing from this section. **Release** scope means the issue completes only when the promised change is deployed to its final target and accepted there; it is declared by the `scope:release` label (override below) and nothing else. When release tracking is `off`, the label is not provisioned and every issue is implementation scope; the rest of this section is inert until setup or migration turns it on.
+
+### Stage mapping
+
+Suggested stage names map to this team's statuses. A row reading `none` is a stage this repository does not use; mapped stages keep this order. Every mapped status must be in a non-completed category (`unstarted` or `started`); only the final acceptance reaches this team's Done. Overrides:
+
+| Stage | Meaning | This team's status |
+|---|---|---|
+| Ready for Dev | implementation complete, nothing deployed | `none` |
+| Dev Acceptance | deployed to dev, acceptance pending | `none` |
+| Ready for Production | dev accepted, production pending | `none` |
+| Production Acceptance | deployed to production, acceptance pending | `none` |
+| Done | production accepted | `Done` |
+
+Done is the team's completed state, reached only through the issue's release target (production for a full ladder; an earlier stage for a per-environment release issue).
+
+- Scope label: `scope:release` (override: `none`; an existing team label may be recorded here instead). Applied when the issue is published, to a parent whose spec or acceptance criteria promise deployment, hosting, or user or client acceptance; a human may add or remove it any time. An agent that finds such a promise on an unlabeled open issue proposes the label and asks before treating the implementation as the whole feature; it never relabels on its own and never relabels closed issues. Before its first mapped stage a release-scope issue sits in Todo or In Progress as this repository prefers.
+- Release owner: `none` (a Linear user name; the assignee of a release-scope issue owns its next action; when `none` or unresolvable, ask who owns the release before advancing a stage)
+- Production authorization: `none` (who must authorize a production deployment; `none` means the repository has no separate gate)
+
+### Entry evidence
+
+A release-scope issue's description carries a `## Release evidence` block with one line per stage up to its **release target** (the last stage it promises: the full mapped ladder for a feature parent, or a shorter ladder for a per-environment release issue such as "Deploy and accept on dev", which ends at Dev Acceptance). Each line is ticked only when every item of that stage's entry evidence is recorded and every earlier line is ticked; a line may hold partial evidence while unticked. An unmapped stage's entry evidence is not waived: record it on the next mapped line together with that line's own evidence (with Ready for Production unmapped, the dev acceptance and any named production authorization go on the Production Acceptance line before the deployment; with Ready for Dev unmapped, the closed dependencies go on the first mapped line, unticked until that stage's own evidence exists). Done for the issue means its target's acceptance. If a labeled issue has no block, create one from the mapped ladder up to its release target (a feature parent defaults to the full ladder; ask when the title does not say) before advancing anything, and never add a second block. The current stage is the highest ticked line; the issue's status is expected to match it, and a mismatch is reported, never silently corrected. Never infer deployment from a merge, acceptance from a passing run, or authority from a status.
+
+| Stage | Entry evidence |
+|---|---|
+| Ready for Dev | every implementation issue it depends on (sub-issue or `blocks` source) is closed, with PR or commit references |
+| Dev Acceptance | deployment: artifact (version, image digest, or commit SHA), target (environment name or URL), when, by whom or which run, link |
+| Ready for Production | acceptance: who accepted, what was checked, when, link; plus the production authorization above when one is named |
+| Production Acceptance | deployment: artifact, target, when, by whom or which run, link |
+| Done | acceptance at the release target: who accepted, what was checked, when, link |
+
+```markdown
+## Release evidence
+
+- [x] Ready for Dev: ENG-142 (PR #88, merged 2026-10-20), ENG-143 (PR #91, merged 2026-10-21)
+- [x] Dev Acceptance: deployed sha 3f9a2c1 to dev (https://dev.example.test) 2026-10-21 by deploy run #412 (link)
+- [ ] Ready for Production: accepted by <name> on <date>, checked <what>, link; authorized by <name>, link
+- [ ] Production Acceptance: deployed <artifact> to <target> <date> by <who or run>, link
+- [ ] Done: accepted by <name> on <date>, checked <what>, link
+```
+
+### Closure route
+
+- Release-scope issues never complete through PR events, with or without GitHub integration. A PR references one with `Related to <ID>` or not at all (its implementation sub-issues carry `Fixes`); never `Fixes`, `Part of`, or `Contributes to`, which Linear applies to the pre-merge statuses even when non-closing and which would pull a feature at Dev Acceptance back to In Progress. `Related to` is one of Linear's relation words, documented as linking the PR with no status change ([Linear GitHub docs](https://linear.app/docs/github), read 2026-10-22). Branch names, PR titles, and commit messages (when commit linking is on) also link issues with full automation, so an implementation branch, PR title, or commit message carries the implementation issue's identifier and never a release-scope identifier. While a label proposal is unanswered, reference the issue with `Related to` at most.
+- Advance a stage by recording its entry evidence in the block, then setting the mapped status. Set Done only with the acceptance evidence for the issue's release target. Advancing a stage does not change the assignment: the release owner keeps it, and any session may record evidence and set the mapped status without reassigning, because the evidence names who deployed or accepted. A stage that needs a specific human answer (authorization, acceptance decision) uses Needs Human on that issue with the exact question, keeps the owner's assignment, and returns to the evidenced stage's mapped status when answered, or to the status it had before Needs Human when no line is ticked; never to In Progress from a mapped stage. Starting or resuming work on a release-scope issue at a mapped stage keeps that status; only this route changes it. An acceptor is the named human or client, never the agent that ran the check. Required review, acceptance, and authorization requirements are unchanged.
+- An implementation PR that merges does not advance the release-scope issue. The session finishing the last implementation dependency re-reads the release-scope issue and records its first mapped stage when every dependency is closed; otherwise the next session touching the issue does. A Canceled dependency counts as closed and is named as dropped on that line.
+- A release-scope issue found completed or canceled with unticked lines is not reopened: report `release closed without evidence: <ID>` with the unticked stages, add a `SYNC-TODO:` line, and ask your human partner how to record it.
+
+### Feature pattern
+
+A feature parent carries the release scope, the spec permalink, the evidence block, and an assignee who owns the next release action; its implementation sub-issues complete by PR; optional release sub-issues (one per environment) carry the release scope and are blocked by the implementation issues. Standalone release-scope issues blocked by standalone implementation issues are equally valid. A release-scope issue cannot enter its first mapped stage while an implementation issue it depends on is open. Nothing completes a release-scope parent from its children or children from a parent; any parent-closure convention in this contract (closing a parent with its last sub-issue, for example) applies to implementation-scope parents only, and a release-scope parent is never listed with `Fixes`.
+
+### Team settings while release tracking is on
+
+Required, reported by setup, migration, and validation for a human to change, never changed by a skill: parent auto-close off, sub-issue auto-close off, inactivity auto-close off, and no pull request or commit automation event (draft, open, review, mergeable, merge, on any target branch) landing in a mapped stage status. The default merge-to-Done rule stays for implementation issues.
 
 ## PR review
 
@@ -75,7 +137,7 @@ names what the spec said, what was built instead, and why.
 
 ## Retiring specs and plans
 
-Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any sub-issue is still open, do not retire. `<feature>` below is the spec's H1 title with any date or "design" decoration dropped; use the same string in the Document title, the reconciliation commit, and the ledger row.
+Spec and plan files live in the repo only while their work is in flight; leftover files pollute agent context (stale designs, unchecked boxes that look like open work). When you observe a plan's parent issue reaching Done, retire its documents. Re-read the parent issue first (trust Linear, not memory); if any implementation-scope sub-issue is still open, do not retire. Read the parent's completion scope ("Completion scope and release stages"): for an implementation-scope parent, Done means the implementation is complete and the spec retires now, open release-scope sub-issues included; for a release-scope parent, Done means acceptance at its release target as evidenced in its block (unticked lines produce the second preface form below). Then collect any still-open release-scope issue linked to the parent (an open release-scope sub-issue, a `blocks` target, or a related issue) for the preface line below; retirement proceeds, and the obligation stays tracked on that issue. `<feature>` below is the spec's H1 title with any date or "design" decoration dropped; use the same string in the Document title, the reconciliation commit, and the ledger row.
 
 1. **Reconcile the Deviations section**, then commit the spec file alone when it changed.
    - Frozen-region check: the baseline is the last commit that touched the spec before the parent issue was created, `git log --follow -1 --before=<parent createdAt> --format=%H -- <spec path>` (`createdAt` from the parent issue; the issue query in `docs/agents/linear-graphql.md` returns it, and `--follow` keeps a renamed spec's history); if that returns nothing, use the commit that added the file, `git log --follow --diff-filter=A -1 --format=%H -- <spec path>`. Extract the frozen region (first `##` heading through the line before `## Deviations`) from the baseline and from the working file and compare them, ignoring blank-line-only differences: `diff -B <(git show <baseline sha>:<spec path> | awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on') <(awk '$0 ~ "^ *(\140\140\140|~~~)" {s=$0; sub(/^ */,"",s); match(s,"^(\140+|~+)"); n=RLENGTH; c=substr(s,1,1); if(!f){f=1;m=n;fc=c} else if(c==fc && n>=m){f=0}} !f && /^## Deviations[[:space:]]*$/{exit} !f && /^## /{on=1} on' <spec path>)` (the awk program skips backtick and tilde fenced code blocks so a quoted `## Deviations` heading does not end the region early, and it tolerates trailing whitespace on the real heading; `\140` is a backtick, spelled in octal so the program itself contains none). Sanity-check the working side first: it must stop before the real `## Deviations` heading and contain none of its entries; if it does not, an unclosed fence is the usual cause, so fix the fence and rerun rather than reporting. Any output goes in your report as `SYNC-TODO: spec frozen region edited mid-flight; baseline <sha>`; never revert it.
@@ -102,6 +164,13 @@ Spec and plan files live in the repo only while their work is in flight; leftove
 
    ```markdown
    > Substantially diverged; read the Deviations section first.
+   ```
+
+   When a linked release-scope issue is still open, add one preface line per such issue, and name the same obligation in your final report; when the parent itself is release scope and its evidence block has unticked stages, add the second form instead:
+
+   ```markdown
+   > Release obligations outstanding at retirement: ENG-140 (deployed to dev, owner <name>).
+   > Release evidence incomplete at retirement: Production Acceptance, Done.
    ```
 
 4. Append one row to `docs/agents/design-history.md`, creating the file with the header below if it does not exist.
