@@ -4,7 +4,7 @@ Read with `validate-linear-settings`. These are audit queries, not provisioning 
 
 ## Expectations and results
 
-Use explicit repository policy first, including existing label/state mappings and linked instructions. For the overridable recommendations below, use the plugin default only when no explicit expectation exists. Quote an override's source and evaluate that check against it. An override for parent auto-close does not override child or inactivity auto-close. Ambiguous policy is `UNVERIFIED`, not an invented default.
+Use explicit repository policy first, including existing label/state mappings and linked instructions. For the overridable recommendations below, use the plugin default only when no explicit expectation exists. Quote an override's source and evaluate that check against it. An override for parent auto-close does not override child or inactivity auto-close. Ambiguous policy is `UNVERIFIED`, not an invented default. When the contract's `Release tracking` is `on`, its Completion scope section makes all three auto-close expectations required: a mismatch is `FAIL`, not `WARN`, and a contract that also explicitly permits one of them is a policy conflict reported `UNVERIFIED` with the contract named as the next step.
 
 | Check / scope | Required invariant or default expectation | Evidence and interpretation |
 |---|---|---|
@@ -13,6 +13,11 @@ Use explicit repository policy first, including existing label/state mappings an
 | Project / team | Configured ID resolves to a non-archived project associated with the configured team | Compare IDs after paging project teams. A renamed project with the same ID warns about the stale name; wrong team or archived project fails. |
 | Labels / team and workspace | Applicable `agent` and five triage roles from the contract | Default triage names: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Honor overrides and explicit workflow exceptions. Include workspace/inherited labels; only active, applicable non-group labels qualify. Resolve by configured ID when provided; ambiguous names are unverified. Wayfinder labels provisioned on demand are not setup failures merely because absent. |
 | Workflow / team | Every configured role resolves to an active effective state; Needs Human has type `started` | Default Todo: `unstarted`; In Progress and In Review: `started`; Done: `completed`. Honor mapped names. Inherited states count when effective for this team. A missing required role or wrong category fails; don't invent a replacement. |
+| Release tracking / local | `Release tracking` line reads `on` or `off`; with `on`, every mapped stage names a status and a scope label is named | An absent section is `off`. A mapped row reading a name not on the team fails below; `none` rows are unmapped stages, not failures. |
+| Scope label / team and workspace | With release tracking on: the configured scope label (default `scope:release`) is an active, applicable label | Same applicability rules as the triage labels. Off: `N/A`. |
+| Stage states / team | With release tracking on: every mapped stage resolves to an active effective state whose type is `unstarted` or `started`; Done resolves to `completed` | A mapped stage in a `completed` or `canceled` category fails: unfinished release work must stay non-completed. Off: `N/A`. |
+| Git automation into stages / team and target branch | With release tracking on: no effective rule for any event or target branch lands in a mapped stage status | A rule into a stage would infer deployment or acceptance from Git events; FAIL. Off: informational. |
+| Release automations / team | With release tracking on: manual check that no Linear Releases automation moves issues into Done or a stage without the contract's evidence | The inspected schema exposes no documented read field; report `UNVERIFIED — manual verification required: Settings > Team > Workflows & automations > Release automations`. Off: `N/A`. |
 | Inactivity auto-close / team | **Default: disabled** | `autoClosePeriod: null` means disabled per schema. A positive period enables it; include period and `autoCloseStateId`. Do not treat an absent/error field or an undocumented value such as zero as disabled. |
 | Parent auto-close / team | **Default: false** | `autoCloseParentIssues`; parent closure can precede the parent work's completion checks. Null is unverified unless the current schema documents its effective meaning. |
 | Child auto-close / team | **Default: false** | `autoCloseChildIssues`; closing a parent can otherwise mark unfinished children complete. Null is unverified unless documented. |
@@ -163,7 +168,7 @@ query AuditGitAutomations($teamId: String!, $after: String) {
 }
 ```
 
-The current event enum is `draft`, `start`, `review`, `mergeable`, `merge`. Confirm semantics from the current schema. Record configured events, including an unexpected early transition to a terminal state that could bypass repository completion policy. Do not require draft/start/mergeable automation without an explicit policy.
+The current event enum is `draft`, `start`, `review`, `mergeable`, `merge`. Confirm semantics from the current schema. Record configured events, including an unexpected early transition to a terminal state that could bypass repository completion policy. With release tracking on, also compare every effective rule's state against the contract's mapped stage statuses; any match is the stage-automation FAIL above. Linear's automation is a team and target-branch setting (verified against [Linear's GitHub docs](https://linear.app/docs/github), 2026-10-22) and cannot distinguish an implementation issue from a feature, so this check is about where rules land, not which issues they touch. Do not require draft/start/mergeable automation without an explicit policy.
 
 For each relevant PR **target** branch (not the issue's source branch) and event:
 
@@ -209,3 +214,4 @@ The published schema inspected on 2026-10-03 contains no documented read field f
 - [GraphQL API and error handling](https://linear.app/developers/graphql), [pagination](https://linear.app/developers/pagination), and the [public schema](https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql).
 - [Issue status / auto-close](https://linear.app/docs/configuring-workflows) and [parent/sub-issue automations](https://linear.app/docs/parent-and-sub-issues).
 - [Code & reviews / Git attachment format](https://linear.app/docs/code-and-reviews).
+- [GitHub integration: magic words, PR automations, branch rules](https://linear.app/docs/github) and [Releases](https://linear.app/docs/releases).

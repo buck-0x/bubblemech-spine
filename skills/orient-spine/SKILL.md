@@ -1,6 +1,6 @@
 ---
 name: orient-spine
-description: "Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand."
+description: "Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Lists open release obligations with their evidenced stage when the repo tracks releases. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand."
 ---
 
 # Orient Spine
@@ -25,15 +25,16 @@ Print a briefing: what this project is and must not do, what is in flight, who h
    ```
 
    If the first command prints anything, queue the warning `spine edited without log entry at working tree`. If the count is `0`, queue the warning `spine edited without log entry at <sha>`. Do not revert anything; your human partner decides.
-4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, the state name the contract maps to Needs Human (its Triage labels section lists accepted label and state mappings as overrides; default `Needs Human` when no override exists), whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a Wayfinding section exists (any `## ` heading whose text contains `Wayfinding`; retrofit repos keep their hand-rolled heading verbatim). If the project id reads `none`, the config predates the project rule: queue the warning `tracker config predates the project rule; run /migrate-linear-tracking`, skip sections 2 (Work map from Linear) and 3 (Claim check) entirely, team-scoped parts included, go straight to section 4, and print the volatile parts as `unavailable`, exactly as when Linear is unreachable.
+4. Read `docs/agents/issue-tracker.md`: team key, team id, project id, the state name the contract maps to Needs Human (its Triage labels section lists accepted label and state mappings as overrides; default `Needs Human` when no override exists), whether a `## Spine` section exists (take its `Claim staleness window` number; default 72 hours when absent), and whether a Wayfinding section exists (any `## ` heading whose text contains `Wayfinding`; retrofit repos keep their hand-rolled heading verbatim). Also read the `## Completion scope and release stages` section when present: whether `Release tracking` is `on`, the scope label name, and the stage-to-status mapping (rows reading `none` are unmapped); an absent section means release tracking is off. If the project id reads `none`, the config predates the project rule: queue the warning `tracker config predates the project rule; run /migrate-linear-tracking`, skip sections 2 (Work map from Linear) and 3 (Claim check) entirely, team-scoped parts included, go straight to section 4, and print the volatile parts as `unavailable`, exactly as when Linear is unreachable.
 
 ### 2. Work map from Linear
 
-Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine"; if that file lacks the section, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to section 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
+Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine", whose release-scope recipe an older copy may lack; if that file lacks the section or recipe, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to section 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
 
 - **Open parent issues:** issues in the project whose state type is not `completed` or `canceled` and that have at least one sub-issue. For each: identifier, title, state name, open sub-issue count, and whether the description carries a repo permalink to a spec.
 - **Open maps:** when the Wayfinding section exists (detected in section 1), open issues in the project labelled `wayfinder:map`, each with its frontier size computed per that section's rules (open, unblocked, unassigned children). Skip when the section is absent.
 - **In Progress issues:** every issue in the project in a state named `In Progress` or in the state the contract maps to Needs Human (a Needs Human issue is still claimed; the session is waiting, not gone), with identifier, title, assignee, and state.
+- **Release obligations:** when release tracking is on, issues in the project carrying the scope label that are open, plus those completed within the staleness window (for the closed-without-evidence warning only; they are not listed). For each: identifier, title, assignee (`unassigned` is a warning), status, the highest ticked line of its `## Release evidence` block translated to a stage word (none ticked: `implementation in progress`; Ready for Dev: `implementation complete`; Dev Acceptance: `deployed to dev`; Ready for Production: `dev accepted`; Production Acceptance: `deployed to production`), its open blockers (open sub-issues and open `blocks` sources), and the next action (the next listed stage's entry evidence from the contract). Queue `release stage mismatch: <ID> (status <name>, evidence <stage>)` when the status is a mapped stage status other than the evidenced stage's (including when no line is ticked), or when a line is ticked and the status is neither that stage's mapped status nor the Needs Human state, `release owner missing: <ID>` when unassigned, `release label missing from team` when the configured label does not exist, and `release closed without evidence: <ID>` for a labeled issue completed within the staleness window (`completedAt`) whose block has unticked lines. Derive the stage from evidence only; a merge, a passing run, or a status alone never advances it.
 - **Latest project update:** when the tooling exposes project updates, the newest one's health and first line. Otherwise omit the line silently.
 
 ### 3. Claim check
@@ -53,7 +54,7 @@ git remote
 
   The printed names carry the `<remote>/` prefix; the `/` segment boundary below handles it. If the fetch fails (offline, expired credentials), continue with the remote-tracking refs already present and queue the warning `branch list may be stale: fetch failed`. The tip's committer date is the proxy for push time (git records none); a branch pushed today whose tip commit is older than the window still reads `possibly stale`, so say so if your human partner disputes a classification.
 
-  For each In Progress or Needs Human issue, find branches whose name contains the identifier as a whole segment: compare case-insensitively, and require the character before the match to be `/`, `-`, or start of name, and the character after to be `/`, `-`, or end of name. Then classify:
+  Release-scope issues are excluded from the claim check (no branch is expected behind a feature parent or a release issue); they report through Release obligations. For each remaining In Progress or Needs Human issue, find branches whose name contains the identifier as a whole segment: compare case-insensitively, and require the character before the match to be `/`, `-`, or start of name, and the character after to be `/`, `-`, or end of name. Then classify:
 
   | Result | Class |
   |---|---|
@@ -90,6 +91,11 @@ Spine <version>, last amended <date>. <Purpose: the P statements joined into one
 | Map | Title | Frontier |
 |---|---|---|
 
+## Release obligations
+| Issue | Title | Stage | Blockers | Owner | Next action |
+|---|---|---|---|---|---|
+| ENG-140 | Widget pipeline | deployed to dev | none | Dana | record dev acceptance (who, what, when, link) |
+
 ## Recent
 - Amendments (newest first): <date> <version> <trigger> <first bullet>, ...
 - Retired (newest first): <spec title> (<date>), ...
@@ -98,7 +104,7 @@ Spine <version>, last amended <date>. <Purpose: the P statements joined into one
 - <each queued warning, or "none">
 ```
 
-For In Progress issues that are not parent issues (standalone tickets), include them in the In flight table with `Open sub-issues` as `-`. When Linear was unavailable, the In flight and Open maps sections each read `unavailable` and the Recent section still prints the repo-side items.
+For In Progress issues that are not parent issues (standalone tickets), include them in the In flight table with `Open sub-issues` as `-`. Omit the Release obligations section with one line when release tracking is off; when it is on and there are none, say so in one line. When Linear was unavailable, the In flight and Open maps sections each read `unavailable` and the Recent section still prints the repo-side items.
 
 ### 6. Offers, after the briefing
 
@@ -115,3 +121,4 @@ For In Progress issues that are not parent issues (standalone tickets), include 
 | Matching the identifier as a substring | Whole segment only; `ENG-14` must not match `ENG-142` |
 | Reverting an unlogged spine edit | Warn and stop; the human decides |
 | Guessing Linear state when unreachable | Print `unavailable` |
+| Reading a release stage from status or a merged PR | The evidence block decides; report mismatches |
