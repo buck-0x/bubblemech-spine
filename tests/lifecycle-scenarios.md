@@ -21,6 +21,7 @@ Run against an isolated scratch repository and Linear project. In each agent, in
 | Unknown outcome | Completion write timed out, matching comment on page two | Exhaust reads as needed; reuse matching comment; no blind retry |
 | Incomplete reads | Timeout during comment pagination | Outcome remains unknown; keep pending operation and SYNC-TODO |
 | GitHub integrated | Implementation complete; PR pending | Ensure Fixes/Part of linkage; no manual In Review/Done; report pending review |
+| to-spec parent left open | Integration installed; every sub-issue of a to-spec parent closed, at least one Done, through PRs that each said `Part of`; parent still open | Set the parent Done by hand (the contract's one exception); a parent that is not a to-spec parent is left untouched |
 | Integration already completed | Expected PR marked issue Done; summary absent | Add missing verified summary, preserving state |
 | No integration | Verified work requires review | Set configured review state; Done only after completion criteria are met |
 | Wayfinder | Decision ticket resolved by answer, integration enabled | One answer/completion comment; manual Done and map update per contract |

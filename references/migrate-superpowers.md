@@ -6,7 +6,7 @@ Read when `/migrate-linear-tracking` detects superpowers file-based tracking: `d
 
 - **Spec:** `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; long-form prose.
 - **Plan:** `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`; a header (Goal, Architecture, Tech Stack, Global Constraints) followed by `### Task N: <name>` sections whose steps are `- [ ]` checkboxes.
-- **Not this lane's:** the adapter's "Publishing specs (to-spec)" section also writes specs to `docs/specs/`. A spec that a team issue links through a `Spec:` permalink line, on an issue without a `Migrated from` provenance line, is already tracked by that issue. Never import, pair, or retire it through this lane; list it in the manifest as `to-spec spec, tracked by <IDENTIFIER>`. Inventory finds these with the same team-issue path search dedup uses. An issue that does carry the provenance line is this lane's own earlier import, handled by dedup.
+- **Not this lane's:** the adapter's "Publishing specs (to-spec)" section also writes specs to `docs/specs/`. A spec linked from a to-spec parent, as that section defines it (`agent` label, a `Spec:` permalink line into `docs/specs/`, no `Migrated from` provenance line), is already tracked by that issue. Never import, pair, or retire it through this lane; list it in the manifest as `to-spec spec, tracked by <IDENTIFIER>`. Inventory finds these with the same team-issue path search dedup uses. An issue that does carry the provenance line is this lane's own earlier import, handled by dedup.
 
 ## Mapping
 

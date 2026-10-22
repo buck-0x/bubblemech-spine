@@ -48,7 +48,7 @@ query { team(id: "TEAM_ID") { labels { nodes { id name } } } }
 Issue by identifier (status, description, branch name, creation time for the retirement baseline; re-read before acting):
 
 ```graphql
-query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } project { id archivedAt } } }
+query { issue(id: "DEV-123") { id identifier title description branchName createdAt state { name type } labels { nodes { id name } } project { id archivedAt } } }
 ```
 
 Sub-issues and relations of a parent:
@@ -69,9 +69,16 @@ query {
     id identifier url title description branchName
     team { id key } project { id archivedAt }
     state { id name type } assignee { id name }
+    labels { nodes { id name } }
     parent { id identifier }
   }
 }
+```
+
+Spec-parent lookup (project issues whose description mentions a spec path; keep only to-spec parents as the tracker contract defines them):
+
+```graphql
+query { issues(filter: { project: { id: { eq: "PROJECT_ID" } }, description: { contains: "docs/specs/2026-10-14-retry-policy.md" } }) { nodes { id identifier title description labels { nodes { name } } state { name type } } } }
 ```
 
 Incoming dependencies; only `type: blocks` entries are blockers, and `issue` is the blocker:

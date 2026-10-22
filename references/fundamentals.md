@@ -51,7 +51,7 @@ Work is never blocked on Linear availability.
 
 ## GitHub integration rule
 
-When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for the container. In Review and Done happen automatically via PR events; never set them manually. Without the integration, agents set states themselves at each transition.
+When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for the container. In Review and Done happen automatically via PR events; never set them manually. The exception is a container whose binding defines its closing (the tracker contract's to-spec parent): when its last child has closed and no PR remains to close it, the binding sets it Done by hand. Without the integration, agents set states themselves at each transition.
 
 Required automated PR review is part of completion, independently of the Linear GitHub integration setting. Verify review evidence for the current PR revision and dispose of required findings; successful workflow execution alone is not approval. Machine waiting follows the review flow, while a specific human decision uses Needs Human. The lifecycle uses `references/pr-review.md` for discovery, feedback, and repeat-review handling.
 
