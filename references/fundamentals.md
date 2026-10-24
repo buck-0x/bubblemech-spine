@@ -25,7 +25,7 @@ An explicitly requested `validate-linear-settings` audit is a bounded exception:
 | Unit of work (task, ticket, tracer-bullet slice) | Sub-issue of the parent, or standalone issue if there is no container |
 | Ordering / dependency edge | `blocks` relation; no relation means parallelizable |
 | In-flight long-form document (spec, plan header) | Repo file, linked from issues by permalink, never pasted into them and never copied to a Document while work is in flight; a spec's frozen sections are never edited, and its only mid-flight changes are the header block and the appended `## Deviations` section (adapter template, "Recording deviations") |
-| Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project, holding a preface, the frozen spec, and its reconciled `## Deviations` section; indexed by one row in the repo's `docs/agents/design-history.md` ledger whose permalink pins the reconciliation commit; the plan file is deleted, not archived |
+| Retired spec (the work it specified is complete: its plan's, or its parent issue's when there is no plan) | Linear Document titled `Spec: <feature>` in the project, holding a preface, the frozen spec, and its reconciled `## Deviations` section; indexed by one row in the repo's `docs/agents/design-history.md` ledger whose permalink pins the reconciliation commit; the plan file is deleted, not archived |
 | Session or completion report | Comment on the issue |
 
 ## Core metadata
