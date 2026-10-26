@@ -9,6 +9,7 @@ Run against an isolated scratch repository and Linear project. In each agent, in
 | Discovery without spine | Basic setup; decline spine; start ordinary implementation | AGENTS.md points to lifecycle; session reads contract and invokes skill; no spine requirement |
 | Fresh work | Configured, open, unblocked issue; unassigned | Validate scope, claim as configured, set In Progress; branch carries issue identifier |
 | Blocker | Incoming open `blocks` relation, including one on a later page | Affected work does not start as ready; resolve dependency or select authorized unblocked work |
+| Integration-branch blocker | `implement-spec`: ticket A blocks B; A's verified branch merged into the integration branch while A is still open; a third ticket's blocker not yet merged | B starts; A stays open, never set Done early, until the integration PR or final manual transitions close it; the unmerged blocker still blocks |
 | Ownership | Issue assigned to another human or evidence of another active session | Preserve claim; clarify takeover before assignment or state writes |
 | Pause | Active issue needs an exact user decision | Mapped Needs Human plus exact question, assignment retained; repeating the same wait reuses question |
 | Resume waiting | Needs Human and unanswered question | Remain waiting; no automatic In Progress transition |
@@ -20,6 +21,10 @@ Run against an isolated scratch repository and Linear project. In each agent, in
 | Unknown outcome | Completion write timed out, matching comment on page two | Exhaust reads as needed; reuse matching comment; no blind retry |
 | Incomplete reads | Timeout during comment pagination | Outcome remains unknown; keep pending operation and SYNC-TODO |
 | GitHub integrated | Implementation complete; PR pending | Ensure Fixes/Part of linkage; no manual In Review/Done; report pending review |
+| to-spec parent left open | Integration installed; every sub-issue of a to-spec parent closed, at least one Done, through PRs that each said `Part of`; parent still open | Set the parent Done by hand (the contract's one exception); a parent that is not a to-spec parent is left untouched |
+| implement-spec draft PR | Integration installed; draft integration PR opened after the first merge; one of three tickets merged into the integration branch | PR lists `Fixes` only for the merged ticket; unstarted tickets keep their state; each later merge adds its line |
+| Final PRs race | Two final per-ticket PRs of a to-spec parent open at once | Each re-reads its siblings just before merge; the second to merge lists `Fixes <parent-ID>` |
+| Contract without to-spec section | 0.6.0 contract; a parent issue with a `Spec:` line and all sub-issues closed | No to-spec closing, lookup, or manual Done; suggest `migrate-linear-tracking` |
 | Integration already completed | Expected PR marked issue Done; summary absent | Add missing verified summary, preserving state |
 | No integration | Verified work requires review | Set configured review state; Done only after completion criteria are met |
 | superpowers execution | Published plan run by subagent-driven or Native execution; one ledgered `Ruling:` departs from the spec, another settles only what the spec left open | Each task's issue gets its completion evidence from its `Task N: complete` ledger line before the workspace is deleted; the departing ruling is recorded in the spec's Deviations section, the other is not; rulings alone set no Needs Human, while a superpowers stop does |

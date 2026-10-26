@@ -25,7 +25,7 @@ An explicitly requested `validate-linear-settings` audit is a bounded exception:
 | Unit of work (task, ticket, tracer-bullet slice) | Sub-issue of the parent, or standalone issue if there is no container |
 | Ordering / dependency edge | `blocks` relation; no relation means parallelizable |
 | In-flight long-form document (spec, plan header) | Repo file, linked from issues by permalink, never pasted into them and never copied to a Document while work is in flight; a spec's frozen sections are never edited, and its only mid-flight changes are the header block and the appended `## Deviations` section (adapter template, "Recording deviations") |
-| Retired spec (its plan's work is complete) | Linear Document titled `Spec: <feature>` in the project, holding a preface, the frozen spec, and its reconciled `## Deviations` section; indexed by one row in the repo's `docs/agents/design-history.md` ledger whose permalink pins the reconciliation commit; the plan file is deleted, not archived |
+| Retired spec (the work it specified is complete: its plan's, or its parent issue's when there is no plan) | Linear Document titled `Spec: <feature>` in the project, holding a preface, the frozen spec, and its reconciled `## Deviations` section; indexed by one row in the repo's `docs/agents/design-history.md` ledger whose permalink pins the reconciliation commit; the plan file is deleted, not archived |
 | Session or completion report | Comment on the issue |
 
 ## Core metadata
@@ -51,7 +51,7 @@ Work is never blocked on Linear availability.
 
 ## GitHub integration rule
 
-When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status for implementation-scope issues: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for an implementation-scope container. In Review and Done happen automatically via PR events; never set them manually. A release-scope issue is referenced with `Related to <ID>` or through hierarchy alone, because Linear's non-closing words still apply the pre-merge statuses and its automation is per team and target branch, not per issue (see Completion scope). Without the integration, agents set states themselves at each transition.
+When the Linear GitHub integration is installed for the repo (recorded in config), PR magic words drive status for implementation-scope issues: `Fixes <ID>` for each issue the PR completes, `Part of <parent-ID>` for an implementation-scope container. In Review and Done happen automatically via PR events; never set them manually. The exception is an implementation-scope container whose binding defines its closing (the tracker contract's to-spec parent): when its last child has closed and no PR remains to close it, the binding sets it Done by hand. A release-scope issue is referenced with `Related to <ID>` or through hierarchy alone, because Linear's non-closing words still apply the pre-merge statuses and its automation is per team and target branch, not per issue (see Completion scope). Without the integration, agents set states themselves at each transition.
 
 Required automated PR review is part of completion, independently of the Linear GitHub integration setting. Verify review evidence for the current PR revision and dispose of required findings; successful workflow execution alone is not approval. Machine waiting follows the review flow, while a specific human decision uses Needs Human. The lifecycle uses `references/pr-review.md` for discovery, feedback, and repeat-review handling.
 
