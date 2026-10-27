@@ -1,7 +1,7 @@
 # Team Scope, a Derived Team, and an Optional Repository Property
 
 **Date:** 2026-10-26
-**Status:** Approved for planning
+**Status:** Implemented on `feature/team-scope-and-repo-property`; live acceptance pending
 
 ## Problem
 
@@ -159,3 +159,17 @@ Outside the table: the GraphQL "Context and ownership" recipe told sessions to c
 - Updating consuming repositories' installed contracts; `migrate-linear-tracking` is the path.
 - Rewriting historical specs or plans beyond the superseded-in-part annotation.
 - Possible future direction, not designed here: replacing per-repo projects with a repo label, or any other re-modelling of what a project means.
+
+## Deviations
+
+Departures from the design above, recorded during implementation and review on the PR branch. Each entry names what the spec said, what was built instead, and why.
+
+- **Changed: decision 2, project search.** Spec: find the project "by repo name". Built: a case-insensitive substring search, then a project your human partner names (by name or id) or picks from a team's projects, before creation is offered. Why: review found an exact-name search misses `LegacyCore Lib` for `legacycore` (the Behavior example) and would create a duplicate. Commit 87d7b7f.
+- **Changed: decision 3, Team line rewrite.** Spec: proposed "as its own gate item", implicitly declinable. Built: the rewrite is approved or replaced by a different project; with neither, migration stops before any write. Why: Linear keeps an issue in a project only when the issue's team is one of the project's teams, so a contract keeping the old team could not create issues in its project. Commit 87d7b7f.
+- **Added: setup step 1a.** Spec: setup step 2 reads the property. Built: a step 1a before step 2 reads it and tells your human partner about a disagreement before any write and before a project is created; step 2 keeps its heading. Why: review asked for the notice before creation, and a separate step keeps the property commit revertible on its own. Commit c7842bc.
+- **Changed: migration defaults.** Spec: the property is "the default". Built: for a project to be created or a multi-team project, the adapter's team first, then the property's team, then ask; the property is read before the project search. Why: review found the two defaults conflicted. Commit c7842bc.
+- **Added: audit next steps by side.** `Team / repository property` names the stale side from the `Team / project` result; `Extra work projects / team` also reports extras against the project's teams when the team row fails; the `gh` reads check `origin` before the CLI and use `gh auth status --hostname`. Why: simulation found no next step for either side, and a clone with no `origin` and no `gh` came out `UNVERIFIED` instead of `N/A`. Commits c7842bc, c061112.
+- **Added: step 3 details.** Step 3 says when an issue is on another team, suggests `validate-linear-settings` when such an issue sits in the home project (a likely team move), accepts an issue in no project, and supersedes older `docs/agents/linear-graphql.md` copies that compare project IDs; the context recipe returns the project name. Why: review and simulation. Commit c061112.
+- **Added: a neutral first commit.** Setup step 6 lists each placeholder with its source, the migrate skill names each, and the contract test checks both against the template. Why: each of the three changes then adds its own placeholders on separate lines, so each reverts alone. Commit d001827.
+- **Changed: fundamentals placement.** Spec: two sentences in "Config-as-flag". Built: the derivation sentence in its first paragraph, the work-scope sentence after the framework list, and the property sentence after the audit paragraph, all within "Config-as-flag". Why: separate lines keep each commit revertible on its own. Commits 87d7b7f, c7842bc, c061112.
+- **Added: second review round.** A final-text simulation and a PR review found ordering and edge gaps, fixed in the same commits: the multi-team question is asked at the confirm gate, and a restarted stage 2 accepts only one of the project's teams (87d7b7f); the property row's next step is keyed on the `Team / project` verdict, a non-`github.com` origin counts as GitHub only when `gh` is signed in to that host, migration reads the property before its project search, and `linear-project` is recorded when a value is observed even if the schema is unreadable (c7842bc); a declared extra off the corrected team is a `WARN` that migration proposes removing, a confirmed other-team issue gets no tracker write, and orientation lists stale-branch extras instead of dropping them (c061112).
