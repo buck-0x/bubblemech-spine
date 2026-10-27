@@ -38,7 +38,7 @@ Results:
 - `UNVERIFIED`: absent/partial/ambiguous evidence or policy. Include the reason and exact next step.
 - `N/A`: a check does not apply; include why. An unavailable API field is never N/A.
 
-Report all rows; split combined rows when their parts have different results. Overall: **FAIL** if any failure exists; otherwise **INCOMPLETE** if any applicable check is unverified; otherwise **WARN** if warnings remain; otherwise **PASS**. Informational auto-archive has no effect unless an explicit expectation exists. A FAIL summary still lists outstanding unverified checks.
+Report all rows; split combined rows when their parts have different results. When `Team / project` fails, the team-scoped rows (labels, workflow and stage states, Git automation into stages, release automations, auto-close, PR automations) describe the contract's team rather than the project's: say so in their evidence. When the project has a single team, also evaluate those rows on it as split rows marked `(project's team)`, so what migration must remap shows before it runs, and repeat the audit after migration rewrites the Team line. Overall: **FAIL** if any failure exists; otherwise **INCOMPLETE** if any applicable check is unverified; otherwise **WARN** if warnings remain; otherwise **PASS**. Informational auto-archive has no effect unless an explicit expectation exists. A FAIL summary still lists outstanding unverified checks.
 
 Format: `Check / scope | Expected (source) | Actual (evidence) | Result | Next step`. Header: repository, observation time, authenticated viewer/workspace, configured team/project, and audited target branches. Evidence identifies query/field and entity ID or a manual source; keep response dumps and credentials out of the report.
 
