@@ -228,7 +228,7 @@ query {
 }
 ```
 
-The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
+The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project; it then keeps only the maps that reference names as this repo's, since a team can hold other repositories' maps. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
 
 Frontier candidates (open, unassigned children of the map, with their blockers):
 
