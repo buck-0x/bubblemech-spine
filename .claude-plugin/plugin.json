@@ -3,7 +3,7 @@
   "version": "0.6.0",
   "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills for Codex and Claude Code.",
   "author": {
-    "name": "btw"
+    "name": "Brad Weiers"
   },
   "license": "MIT",
   "keywords": [
