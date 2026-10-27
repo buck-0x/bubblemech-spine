@@ -17,6 +17,12 @@ Read the existing tracker contract and `AGENTS.md` before proceeding. If the con
 
 Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). If neither works, stop and tell your human partner what is missing; do not write any files.
 
+### 1a. Read the repository property
+
+Before step 2 lists anything, read the optional repository property: run the reads in `references/settings-validation.md`, section "Repository property" (plugin root), for `linear-team` (or the property name your human partner gives for this organization), and for `linear-project` when the organization's schema defines it. A value is a default, never an answer: step 2 proposes the project a `linear-project` value names (by name or id) before searching, proposes the `linear-team` value's team (by key, name, or id) when a project must be created, and defaults to that team when a project has several. Any other outcome (no GitHub `origin`, no `gh`, `gh` signed out, a personal-account owner, a fork, no schema, no value, an ambiguous value) means no default: say so in one line and continue exactly as without it. The property never stops setup.
+
+When step 2's project or team disagrees with a value, tell your human partner before anything is written, and before step 2 creates a project on a team other than the property's: what the property says, what Linear says, and that the contract records Linear's values. The project's team in Linear wins; the property is a default and a cross-check, not an authority. Correcting it is a job for an organization administrator, or a repository administrator where the property allows it (README, "Repository property"); never run those calls yourself. Record the property names for step 6: `linear-team` (or the name given) for the team unless your human partner declines (`none`), and `linear-project` for the project only when the organization's schema defines it or a value was observed (a non-member cannot read the schema), otherwise `none`.
+
 ### 2. Confirm team and project
 
 The project is the key; the team follows from it. Find the live project for this repo first: search the workspace for projects whose name contains the repo name (MCP project search, or "Projects named after the repo" in `references/graphql.md`; skip any whose `archivedAt` is set) and confirm one with your human partner, showing each match's teams; with several matches, they pick. Names often differ from the repo's, so with no match, or when they reject the matches, ask whether the project exists under another name: they may name it or give its id (resolve it with "A project's teams" in `references/graphql.md`), or pick from a team's projects ("Projects on the team"). Only when it does not exist, offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`); creating it needs a team, so list teams and confirm the one it is created on. A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report.
@@ -53,6 +59,7 @@ Ask your human partner whether this repo should distinguish accepted release fro
    - `{{TEAM_KEY}}`, `{{TEAM_ID}}`: the team derived in step 2
    - `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`: the project confirmed in step 2
    - `{{GITHUB_INTEGRATION}}`: step 4's `true` or `false`
+   - `{{TEAM_PROPERTY}}`, `{{PROJECT_PROPERTY}}`: the property names recorded in step 1a, or `none`
    - `{{RELEASE_TRACKING}}`: `on` or `off` (step 5a)
 
    When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
@@ -87,6 +94,9 @@ Either order works:
 | Asking for the team before the project | Find the project; derive the team from its teams |
 | Creating duplicate triage labels when the team has its own | Ask about overrides; reuse existing labels |
 | Guessing whether the GitHub integration is installed | Ask your human partner; record the answer |
+| Recording the repository property's team over the project's | Linear wins; tell your human partner about the disagreement first |
+| Stopping because `gh` or the property is missing | Note it in one line and continue without a default |
+| Running the README's administrator `gh api` calls | The plugin never writes to GitHub; tell your human partner what an administrator would change |
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
 | Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |

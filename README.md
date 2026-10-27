@@ -9,7 +9,7 @@ Track agent work in Linear from Codex or Claude Code, using any skill framework.
 | `references/fundamentals.md` | The framework-agnostic invariants every binding and the lifecycle skill honor, plus activation and escalation guidance |
 | `references/pr-review.md` | Required automated PR review: discover workflows, verify the current revision, address findings and recheck after fixes |
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
-| `references/settings-validation.md` | Read-only GraphQL audit queries, expected settings, and evidence rules |
+| `references/settings-validation.md` | Read-only GraphQL audit queries, the read-only `gh api` repository property reads, expected settings, and evidence rules |
 | `docs/examples/` | Example contract excerpts for a simple repository and Powertrain, plus the Powertrain release-tracking migration plan |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
@@ -100,9 +100,27 @@ Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. 
 
 Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
 
+The optional repository property needs the GitHub CLI (`gh`) signed in. Without it, setup and migration skip the property with a note, and the audit reports that one row unverified.
+
 For Claude Code, verify the tracking pointer is loaded using `/memory`. Native AGENTS.md support requires v2.1.277 or later and can be shadowed by CLAUDE.md files. If it is not loaded, use the Project instructions option to read both files or import `@AGENTS.md` from a root CLAUDE.md, preserving existing instructions. See [Claude Code project memory](https://code.claude.com/docs/en/memory#agentsmd).
 
 The spine uses `AGENTS.md` as the shared session-rules file for both agents. For a repository with an existing spine excerpt in `CLAUDE.md`, run `amend-spine` with trigger `human request` and an `edit W-2` change pointing session rules to `AGENTS.md`; it also regenerates the block there. Review and remove the obsolete excerpt from `CLAUDE.md` in a separate change; the spine skills only write `AGENTS.md`.
+
+### Repository property
+
+An organization can record each repository's Linear team as a GitHub [repository custom property](https://docs.github.com/en/rest/orgs/custom-properties), `linear-team` by default (and optionally the project, as `linear-project`). The contract's `Repository property` line names the properties to read, or `none`. Setup and migration offer the value as the default and tell you when it disagrees with the project's team in Linear, which wins; `validate-linear-settings` reports a disagreement as `WARN`. Only those three skills read it, with read-only `gh api` calls; work sessions never do. No schema, no value, a personal-account or forked repository, no `origin`, or no `gh` all leave setup and migration on their ordinary path: find the project, derive the team, and ask where needed.
+
+The plugin never writes to GitHub. An organization administrator defines the property once; an organization administrator, or a repository administrator when the property's `values_editable_by` allows it, sets each repository's value:
+
+```bash
+gh api --method PUT orgs/<org>/properties/schema/linear-team -f value_type=string -f description='Linear team key for this repository'
+```
+
+```bash
+gh api --method PATCH repos/<org>/<repo>/properties/values --input - <<'EOF'
+{"properties":[{"property_name":"linear-team","value":"INN"}]}
+EOF
+```
 
 ## Migrating existing work
 
@@ -122,7 +140,7 @@ The report checks team/project identity (including whether the contract's team i
 
 Each finding shows expected and actual values, evidence, and a suggested fix. Missing API fields, permissions, or complete results remain unverified. In particular, Git attachment format is an account preference without a documented read field in the schema inspected for this audit; the audit reports the manual check under **Account settings > Code & reviews > Git attachment format**. A workspace GitHub connection alone does not prove this repository is covered.
 
-Validation changes no settings or files and does not run setup or migration. Ordinary work sessions continue trusting the contract. Automatic validation during setup/migration and repairs are outside this skill's scope.
+Validation changes no settings or files, makes only read-only `gh api` calls to GitHub, and does not run setup or migration. Ordinary work sessions continue trusting the contract. Automatic validation during setup/migration and repairs are outside this skill's scope.
 
 ## Acceptance test
 

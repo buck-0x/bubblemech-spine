@@ -7,6 +7,7 @@ A library or tooling repository with no deployment. Only the sections that compl
 - Team: `ENG` (id `11111111-1111-4111-8111-111111111111`)
 - Project: `widget-lib` (id `22222222-2222-4222-8222-222222222222`); both values are required.
 - GitHub integration installed: `true`
+- Repository property: team `linear-team`, project `none`
 
 ## Completion scope and release stages
 

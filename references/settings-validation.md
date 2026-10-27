@@ -26,6 +26,7 @@ Use explicit repository policy first, including existing label/state mappings an
 | Git attachment format / authenticated account | **Default: `Title+Repository`** | A viewer preference for displaying GitHub/GitLab attachments. Read only when a supported field and value semantics are verified; otherwise manual verification is required. |
 | Branch template / workspace; generated branch / scoped issue | Complete issue identifier plus any repository structure/prefix | Inspect `Organization.gitBranchFormat` and an existing scoped issue's `branchName`. Null format selects Linear's default. See Branch naming below. |
 | GitHub integration / repository | Coverage agrees with the contract's boolean | Team automation rules or a workspace integration record alone do not prove repository coverage. Require current repository-specific evidence or mark unverified. |
+| Team / repository property | With the contract's `Repository property` line naming a team property: its value on this repository names the contract's team (key, name, or id, compared case-insensitively). A named project property is a split row: its value names the contract's project (name or id) | Read with `gh` per "Repository property" below. A different value warns, and its next step follows the `Team / project` verdict: when that row passes, the property is stale (an organization administrator, or a repository administrator where the property allows it, updates it); when it fails and the value names one of the project's teams, the contract is stale (`migrate-linear-tracking`); when it fails and the value names none of them, both need review. No line or `none`, no GitHub `origin`, a personal-account owner, a fork, the property absent from the schema, or no value: `N/A` with the reason. `gh` missing or signed out: `UNVERIFIED` with the exact next step. Any other HTTP failure, or a multi-select value with several entries: `UNVERIFIED`. The property alone never fails the audit. |
 | PR automations / team and target branch | With integration true: `review` routes to mapped In Review, `merge` to mapped Done; respect explicit documented routes | Resolve effective rules below. With integration false, automatic transitions are `N/A` for the manual route, not missing-automation failures. Manual workflow states still need validation. An unclear integration value leaves the route unverified. |
 
 Results:
@@ -39,6 +40,8 @@ Results:
 Report all rows; split combined rows when their parts have different results. Overall: **FAIL** if any failure exists; otherwise **INCOMPLETE** if any applicable check is unverified; otherwise **WARN** if warnings remain; otherwise **PASS**. Informational auto-archive has no effect unless an explicit expectation exists. A FAIL summary still lists outstanding unverified checks.
 
 Format: `Check / scope | Expected (source) | Actual (evidence) | Result | Next step`. Header: repository, observation time, authenticated viewer/workspace, configured team/project, and audited target branches. Evidence identifies query/field and entity ID or a manual source; keep response dumps and credentials out of the report.
+
+The header also names each repository property the contract lists, with the value observed or the reason there is none (`N/A` or `UNVERIFIED`, as in its row).
 
 ## GraphQL requests
 
@@ -210,9 +213,48 @@ This is the authenticated user's **Code & reviews > Git attachment format** pref
 
 The published schema inspected on 2026-10-03 contains no documented read field for this preference. Use the schema probe to look for a supported viewer/settings field and follow its type only when its meaning is documented. If available, query just that field and interpret its documented values. Otherwise return `UNVERIFIED — manual verification required: Account settings > Code & reviews > Git attachment format; expected Title+Repository` (or the repository override). Never invent a field, integer flag, or private endpoint; never use a mutation as a getter. A human-provided value can be evaluated with evidence labeled manual and tied to the named account.
 
+## Repository property
+
+Run only when the contract's `Repository property` line names a property other than `none`; setup and migration use the same reads for their defaults, without the audit's results. `gh` is the only access path; there is no token fallback. Every call is a read: never pass `--method` (`-X`) with anything but `GET`, and never pass `-f`, `-F`, `--raw-field`, `--field`, or `--input`, each of which makes `gh api` send a write. Never print `gh auth token`, request headers, or the environment. For a GitHub Enterprise Server host, add `--hostname <host>` to each `gh api` call.
+
+1. **Repository.** `git remote get-url origin`. No `origin`: `N/A: no GitHub origin`, and nothing below runs. Otherwise take `<host>` and `<owner>/<repo>` from the URL, in either the `git@<host>:<owner>/<repo>.git` or the `https://<host>/<owner>/<repo>.git` form. A host other than `github.com` is treated as GitHub Enterprise Server only when `gh auth status --hostname <host>` succeeds; otherwise, `gh` installed or not, it is `N/A: no GitHub origin`.
+2. **CLI and sign-in.** `command -v gh` finds nothing: `UNVERIFIED`, next step "install the GitHub CLI (https://cli.github.com), then run `gh auth login`". `gh auth status --hostname <host>` exits non-zero: `UNVERIFIED`, next step "run `gh auth login --hostname <host>`".
+3. **Owner type and fork.**
+
+   ```bash
+   gh api repos/<owner>/<repo> --jq '{fork: .fork, owner_type: .owner.type}'
+   ```
+
+   Observed: `{"fork":false,"owner_type":"Organization"}` for an organization repository and `{"fork":false,"owner_type":"User"}` for a personal-account one. `owner_type` `User`: `N/A: custom properties are organization-only`. `fork` `true`: `N/A: fork; property values belong to the upstream repository`. HTTP 404 (the repository is not visible to this account) or any other failure: `UNVERIFIED` with the status.
+4. **Schema.**
+
+   ```bash
+   gh api orgs/<owner>/properties/schema
+   ```
+
+   A JSON array of definitions, `[]` when the organization defines none. Observed for an organization defining one property:
+
+   ```json
+   [{"property_name":"linear-team","url":"https://api.github.com/orgs/<org>/properties/schema/linear-team","source_type":"organization","value_type":"string","required":false,"description":"The Linear team that is associated with this repository.","values_editable_by":"org_and_repo_actors","require_explicit_values":false}]
+   ```
+
+   GitHub also documents `default_value` and `allowed_values` (null for a free string); `value_type` is one of `string`, `single_select`, `multi_select`, `true_false`, `url`. The configured name absent from the array: `N/A: organization defines no <name> property`. HTTP 404 here after step 3 read an organization repository means this account is not an organization member, which GitHub requires for reading the schema: continue with step 5 and name `schema unreadable` in the reason.
+5. **Values.**
+
+   ```bash
+   gh api repos/<owner>/<repo>/properties/values
+   ```
+
+   A JSON array of `{"property_name": ..., "value": ...}` objects for the properties set on this repository. Observed: `[]` for a repository with none set, including one whose organization defines `linear-team`; string values such as `{"property_name":"ownership-type","value":"Team"}` on a public organization repository. The organization-wide listing (`orgs/<org>/properties/values`) reports unset properties as `"value":null`; treat absence and `null` alike: `N/A: no <name> value on this repository`. A string value (types `string`, `single_select`, `url`) is the observation. A `multi_select` array with one entry uses that entry; with several, `UNVERIFIED: ambiguous value`.
+
+Observed on 2026-10-26 with `gh` 2.101.0 signed in as an organization member: a personal-account repository returned HTTP 404 from step 5 and from step 4 for the account's own name; an organization the account does not belong to returned HTTP 404 from step 4; an invalid token made `gh api` exit 1 with `Bad credentials`. No organization repository with a `linear-team` value set was available, so a set value's shape is the documented one plus the populated string values above.
+
+Compare a team value case-insensitively with the contract team's key, its name (from `AuditTeam`), and its id; a project value with the contract project's name and id. Never dump full responses into the report.
+
 ## Sources
 
 - [GraphQL API and error handling](https://linear.app/developers/graphql), [pagination](https://linear.app/developers/pagination), and the [public schema](https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql).
 - [Issue status / auto-close](https://linear.app/docs/configuring-workflows) and [parent/sub-issue automations](https://linear.app/docs/parent-and-sub-issues).
 - [Code & reviews / Git attachment format](https://linear.app/docs/code-and-reviews).
 - [GitHub integration: magic words, PR automations, branch rules](https://linear.app/docs/github) and [Releases](https://linear.app/docs/releases).
+- [GitHub custom properties REST API](https://docs.github.com/en/rest/orgs/custom-properties) (schema reads need organization membership; values need repository read access), read 2026-10-26.

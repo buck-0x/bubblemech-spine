@@ -17,7 +17,9 @@ A committed per-repo file records the Linear team, project, and workspace settin
 
 Read the config at session start. If it is missing, the integration does not apply.
 
-An explicitly requested `validate-linear-settings` audit is a bounded exception: compare the contract with live settings through read-only GraphQL queries when repository access policy permits. It may use direct GraphQL even when narrower MCP tools are present. Its plugin reference defines the audit's expectations and evidence rules. The audit reports drift and unverifiable settings without editing the contract, provisioning anything, or changing the ordinary lifecycle's trust and access rules.
+An explicitly requested `validate-linear-settings` audit is a bounded exception: compare the contract with live settings through read-only GraphQL queries when repository access policy permits, and with the repository property through read-only `gh api` reads. It may use direct GraphQL even when narrower MCP tools are present. Its plugin reference defines the audit's expectations and evidence rules. The audit reports drift and unverifiable settings without editing the contract, provisioning anything, or changing the ordinary lifecycle's trust and access rules.
+
+An optional GitHub repository custom property (default `linear-team`) may supply the default team, and the project, at setup and migration; Linear wins when they disagree, and no work session reads it.
 
 ## Entity mapping
 
