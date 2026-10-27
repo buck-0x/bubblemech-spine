@@ -50,6 +50,8 @@ Every issue completes at one of two scopes. Implementation scope, the default, c
 
 The `linear-tracking` skill applies the contract at start, when waiting for input, on resume, and at completion. It rereads current state, respects human changes and workflow exceptions, and checks existing comments before completing or retrying an uncertain write. Setup installs a short tracking pointer in `AGENTS.md` even when no spine is wanted; migration proposes it for existing repositories. This is agent guidance, not a runtime hook or guaranteed enforcement.
 
+The project is the repo's home: every issue, retired-spec Document, wayfinder map, and spine back-link the plugin creates goes there. The team is the work scope: a session may work any issue in the configured team, whatever project it sits in, and names that project in its report when it is not the home project; an issue from another team still stops for a question. The contract's optional `Also works issues from` line declares the team's other projects a repo regularly takes work from (setup offers the list; migration proposes it). `orient-spine` adds one line per declared project with its open issues assigned to you or with an active branch here, and `validate-linear-settings` checks each declared project is live on the team. The list is a hint, not a gate; nothing is created in those projects.
+
 For PR-backed work, the lifecycle also follows repository-required automated reviews, including GitHub Actions. It reads results and findings for the current revision, addresses valid feedback, and checks again after fixes. Machine waiting stays in the review flow; unresolved human decisions use Needs Human. Completion evidence is updated in the same summary. This procedure does not install a background watcher or grant merge permission.
 
 Invoke it directly with `$linear-tracking:linear-tracking` in Codex or `/linear-tracking` in Claude Code. Repository settings stay in the tracker contract. A configured repo can use this skill with any planning or implementation framework.
@@ -201,4 +203,4 @@ If tracking steps are skipped, verify that the lifecycle skill is installed and 
 
 ## Out of scope
 
-Cross-repo product projects, cycles, estimates, bulk import from GitHub/GitLab trackers, two-way sync after migration, deployment tooling, and a Linear Releases integration (a release record may serve as deployment evidence; the plugin does not read or write releases). See `docs/specs/2026-08-24-linear-tracking-plugin-design.md`.
+Cross-repo product projects as a place to create work (a repo may work and declare issues from its team's other projects, but creates only in its home project), cycles, estimates, bulk import from GitHub/GitLab trackers, two-way sync after migration, deployment tooling, and a Linear Releases integration (a release record may serve as deployment evidence; the plugin does not read or write releases). See `docs/specs/2026-08-24-linear-tracking-plugin-design.md`.

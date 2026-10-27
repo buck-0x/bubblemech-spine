@@ -6,6 +6,7 @@ A hosted-service repository (here called Powertrain) with release tracking on. T
 
 - Team: `PWR` (id `33333333-3333-4333-8333-333333333333`)
 - Project: `Powertrain` (id `44444444-4444-4444-8444-444444444444`); both values are required.
+- Also works issues from: none
 - GitHub integration installed: `true`
 - Repository property: team `linear-team`, project `none`
 

@@ -53,11 +53,16 @@ Ask your human partner whether this repo should distinguish accepted release fro
 3. Read, without changing, the team's pull request automations and auto-close settings (`references/settings-validation.md`, "Auto-close" and "PR automations"; MCP tools may not expose them, in which case ask your human partner to read them). Report as a concrete settings list anything that conflicts: parent, sub-issue, or inactivity auto-close on; any automation event landing in a mapped stage status. The human changes team settings; this skill never does.
 4. Ask for the release owner and production authorization values, or record `none`.
 
+### 5b. Offer extra work projects
+
+List the team's other live projects ("Projects on the team" in `references/graphql.md`; skip archived ones and the project from step 2) and ask your human partner whether this repo regularly takes work from any of them, for example program-level issues such as a CI matrix tracked in an SDK project. Default none. Record each pick's name and id for step 6. The list provisions nothing and is not a gate: nothing is created in those projects, and a session may still work an issue from an undeclared project of the team; it only tells orientation and the audit to expect them.
+
 ### 6. Write the config files
 
 1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting every placeholder; none may remain:
    - `{{TEAM_KEY}}`, `{{TEAM_ID}}`: the team derived in step 2
    - `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`: the project confirmed in step 2
+   - `{{EXTRA_PROJECTS}}`: step 5b's picks as `` `<name>` (id `<id>`) `` entries separated by commas, or `none`
    - `{{GITHUB_INTEGRATION}}`: step 4's `true` or `false`
    - `{{TEAM_PROPERTY}}`, `{{PROJECT_PROPERTY}}`: the property names recorded in step 1a, or `none`
    - `{{RELEASE_TRACKING}}`: `on` or `off` (step 5a)
@@ -100,6 +105,7 @@ Either order works:
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
 | Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |
+| Treating an extra work project as a place to create issues | Extras are a scope hint; everything is created in the home project |
 | Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
 | Mapping a release stage to a completed-category state | Only non-completed categories; Done is the ladder's end |
 | Changing team automation or auto-close from this skill | Report the exact settings for a human to change |

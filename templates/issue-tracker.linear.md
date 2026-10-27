@@ -6,12 +6,15 @@ Issues for this repo live in Linear. This file is the tracker contract that trac
 
 - Team: `{{TEAM_KEY}}` (id `{{TEAM_ID}}`)
 - Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); both values are required. A config reading `none` here predates the project rule: make no Linear write of any kind (no issue, comment, Document, map, or backfill), skip retirement, as when Linear is unreachable, so no spec or plan file is deleted without its Document, and tell your human partner to run `/migrate-linear-tracking` first (that run is the repair and is not bound by this rule)
+- Also works issues from: {{EXTRA_PROJECTS}}
 - GitHub integration installed: `{{GITHUB_INTEGRATION}}`
 - Repository property: team `{{TEAM_PROPERTY}}`, project `{{PROJECT_PROPERTY}}`: names of optional GitHub repository custom properties (`none`: not used). Only setup, migration, and `validate-linear-settings` read them, as a default and a cross-check for the values above; Linear wins when they disagree, and no work session reads GitHub for them
 
 The team is derived from the project: it is the project's team in Linear, recorded here so sessions need no lookup. Setup and migration derive it, and `validate-linear-settings` checks it against the project's teams; after a team move, `migrate-linear-tracking` proposes the corrected Team line.
 
 Trust these values; do not probe Linear to rediscover them.
+
+The project is this repo's home: every issue, sub-issue, retired-spec Document, wayfinder map, and spine back-link this repo creates goes there, whatever project the work came from. The team is the work scope: any issue in the team may be worked, whatever project it sits in; when it is not the home project, say so in your report. `Also works issues from` (`none`, or project names and ids) lists the team's other projects this repo regularly takes work from, so orientation and `validate-linear-settings` expect them; it is a hint, not a gate, and nothing is created in those projects.
 
 ## How to talk to Linear
 

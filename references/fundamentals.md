@@ -15,6 +15,8 @@ A committed per-repo file records the Linear team, project, and workspace settin
 - mattpocock-skills: `docs/agents/issue-tracker.md`
 - superpowers and other frameworks: also `docs/agents/issue-tracker.md`; the AGENTS.md pointer routes implementation sessions through the framework-neutral lifecycle skill, which reads the adapter
 
+The project is the repo's home for everything the plugin creates (issues, retired-spec Documents, wayfinder maps, the spine back-link), while the team is the scope for the issues a session may work, whatever project they sit in. An optional list in the file declares the team's other projects a repo regularly takes work from; it informs orientation and the audit and is never a place to create.
+
 Read the config at session start. If it is missing, the integration does not apply.
 
 An explicitly requested `validate-linear-settings` audit is a bounded exception: compare the contract with live settings through read-only GraphQL queries when repository access policy permits, and with the repository property through read-only `gh api` reads. It may use direct GraphQL even when narrower MCP tools are present. Its plugin reference defines the audit's expectations and evidence rules. The audit reports drift and unverifiable settings without editing the contract, provisioning anything, or changing the ordinary lifecycle's trust and access rules.

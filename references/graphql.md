@@ -73,17 +73,16 @@ query { issue(id: "DEV-100") { children { nodes { id identifier title state { na
 
 For `linear-tracking`, read context, incoming blockers, and comments separately so each connection can be paginated independently. Field shapes follow the [Linear schema](https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql); cursor handling follows [Linear pagination](https://linear.app/developers/pagination).
 
-Context and ownership (compare team/project IDs against the contract before writes):
+Context and ownership (compare the team ID against the contract before writes; note the project, which may be any project of the team, or none):
 
 ```graphql
 query {
   issue(id: "DEV-123") {
     id identifier url title description branchName
-    team { id key } project { id archivedAt }
+    team { id key } project { id name archivedAt }
     state { id name type } assignee { id name }
     labels { nodes { id name } }
     parent { id identifier }
-    labels { nodes { id name } }
     children { nodes { identifier state { type } } }
     relations(first: 50) { nodes { type relatedIssue { identifier state { type } } } }
   }
@@ -264,6 +263,12 @@ query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project:
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
+
+Open issues in a declared extra project (the contract's `Also works issues from` line) that are assigned to the viewer or whose number appears in this repo's branch names; run once per extra project, drop the `number` clause when no branch carries an identifier, and label each number match by whether its branch is active or stale:
+
+```graphql
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "EXTRA_PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, or: [{ assignee: { isMe: { eq: true } } }, { number: { in: [60, 61] } }] }) { nodes { identifier title branchName state { name type } assignee { name isMe } } } }
+```
 
 Issues in a named state (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`):
 
