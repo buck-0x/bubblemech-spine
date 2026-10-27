@@ -19,7 +19,9 @@ Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with 
 
 ### 2. Confirm team and project
 
-List teams; confirm the team with your human partner. List that team's projects; find the live project for this repo (skip any whose `archivedAt` is set), or offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`). A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report. Capture the team key, team id, project name, and project id.
+The project is the key; the team follows from it. Find the live project for this repo first: search the workspace for projects whose name contains the repo name (MCP project search, or "Projects named after the repo" in `references/graphql.md`; skip any whose `archivedAt` is set) and confirm one with your human partner, showing each match's teams; with several matches, they pick. Names often differ from the repo's, so with no match, or when they reject the matches, ask whether the project exists under another name: they may name it or give its id (resolve it with "A project's teams" in `references/graphql.md`), or pick from a team's projects ("Projects on the team"). Only when it does not exist, offer to create one named after the repo (MCP `save_project`, or the `projectCreate` recipe in `references/graphql.md`); creating it needs a team, so list teams and confirm the one it is created on. A project is required: if your human partner declines both finding and creating one, stop and write no files; tracking does not activate until a project exists. A project created in this step and then orphaned by a later stop is left in place and named in your report.
+
+Derive the team from the project's teams (MCP project read, or "A project's teams" in `references/graphql.md`): a project on one team gives this repo's team; for a project on several teams, ask which one this repo works in. Never record a team that is not derived from the confirmed project. Capture the team key, team id, project name, and project id.
 
 ### 3. Provision labels and the Needs Human state
 
@@ -48,7 +50,7 @@ Ask your human partner whether this repo should distinguish accepted release fro
 ### 6. Write the config files
 
 1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting every placeholder; none may remain:
-   - `{{TEAM_KEY}}`, `{{TEAM_ID}}`: the team confirmed in step 2
+   - `{{TEAM_KEY}}`, `{{TEAM_ID}}`: the team derived in step 2
    - `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`: the project confirmed in step 2
    - `{{GITHUB_INTEGRATION}}`: step 4's `true` or `false`
    - `{{RELEASE_TRACKING}}`: `on` or `off` (step 5a)
@@ -82,6 +84,7 @@ Either order works:
 | Mistake | Instead |
 |---|---|
 | Writing config files before verifying Linear access | Verify access first; stop if unavailable |
+| Asking for the team before the project | Find the project; derive the team from its teams |
 | Creating duplicate triage labels when the team has its own | Ask about overrides; reuse existing labels |
 | Guessing whether the GitHub integration is installed | Ask your human partner; record the answer |
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |

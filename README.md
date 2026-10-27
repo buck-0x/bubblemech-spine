@@ -54,6 +54,10 @@ For PR-backed work, the lifecycle also follows repository-required automated rev
 
 Invoke it directly with `$linear-tracking:linear-tracking` in Codex or `/linear-tracking` in Claude Code. Repository settings stay in the tracker contract. A configured repo can use this skill with any planning or implementation framework.
 
+### Team and project
+
+The project is the key. Setup and migration find the repo's project first and derive the team from it (`project.teams`; a project on several teams asks which), and the contract records both so sessions need no lookup. When Linear moves a project to another team, the project id survives but the contract's Team line goes stale: `validate-linear-settings` reports it as `FAIL` under `Team / project`, and `migrate-linear-tracking` proposes the corrected line. Run `$linear-tracking:migrate-linear-tracking` in Codex or `/migrate-linear-tracking` in Claude Code after a team move.
+
 ## Install
 
 ### Codex
@@ -114,7 +118,7 @@ The skill inventories what it finds and writes nothing until you approve the man
 
 Run `$linear-tracking:validate-linear-settings` in Codex or `/validate-linear-settings` in Claude Code to compare a configured repository with live Linear settings. The audit works with fresh and existing tracker contracts; it reads its queries from the plugin and does not require updating the repository's copied GraphQL recipes.
 
-The report checks team/project identity, required labels and mapped states (including the release label and stage states when release tracking is on), repository integration coverage, effective PR automations for the relevant target branches, all three auto-close settings, Git attachment display, and branch naming. Its defaults are disabled inactivity/parent/child auto-close and `Title+Repository` attachments. Branch names must contain the complete issue identifier and satisfy explicit repository structure/prefix rules. Documented repository settings override the audit's recommendations independently; they do not waive required tracking invariants.
+The report checks team/project identity (including whether the contract's team is still one of the project's teams), required labels and mapped states (including the release label and stage states when release tracking is on), repository integration coverage, effective PR automations for the relevant target branches, all three auto-close settings, Git attachment display, and branch naming. Its defaults are disabled inactivity/parent/child auto-close and `Title+Repository` attachments. Branch names must contain the complete issue identifier and satisfy explicit repository structure/prefix rules. Documented repository settings override the audit's recommendations independently; they do not waive required tracking invariants.
 
 Each finding shows expected and actual values, evidence, and a suggested fix. Missing API fields, permissions, or complete results remain unverified. In particular, Git attachment format is an account preference without a documented read field in the schema inspected for this audit; the audit reports the manual check under **Account settings > Code & reviews > Git attachment format**. A workspace GitHub connection alone does not prove this repository is covered.
 

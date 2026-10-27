@@ -33,6 +33,18 @@ Projects on the team (find the repo's project by name; a non-null `archivedAt` m
 query { team(id: "TEAM_ID") { projects(first: 100, includeArchived: true) { nodes { id name url archivedAt } } } }
 ```
 
+Projects named after the repo, across the workspace (setup and migration find the project before the team; the name test is a case-insensitive substring, so confirm the match; reuse only a node whose `archivedAt` is null; `teams` shows where each lives):
+
+```graphql
+query { projects(first: 50, includeArchived: true, filter: { name: { containsIgnoreCase: "repo-name" } }) { nodes { id name url archivedAt teams { nodes { id key name } } } } }
+```
+
+A project's teams (the repo's team is derived from its project; a project may sit on several teams):
+
+```graphql
+query { project(id: "PROJECT_ID") { id name archivedAt teams { nodes { id key name } } } }
+```
+
 Workflow states for a team (find Todo / In Progress / Done / Needs Human IDs; `type` is one of backlog, unstarted, started, completed, canceled):
 
 ```graphql
@@ -192,7 +204,7 @@ mutation {
 }
 ```
 
-Create the repo's project (setup, or migration when the adapter has none). List the team's projects first (Lookups, "Projects on the team") and reuse an existing one named after the repo; create only when nothing matches:
+Create the repo's project (setup, or migration when the adapter has none). Search first (Lookups, "Projects named after the repo") and reuse a live one; create only when nothing matches, on the confirmed team:
 
 ```graphql
 mutation {

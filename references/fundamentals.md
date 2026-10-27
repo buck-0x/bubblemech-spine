@@ -10,7 +10,7 @@ Links from Linear into the repo must outlive the branch they were written on. A 
 
 ## Config-as-flag
 
-A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). The project is required: one repo binds to exactly one project. The file's presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
+A committed per-repo file records the Linear team, project, and workspace settings that cannot be cheaply discovered (for example: whether the Linear GitHub integration is installed). The project is required: one repo binds to exactly one project. The team is derived from the project at setup, migration, and audit time: it is the project's team in Linear, and the file records it so sessions need no lookup. The file's presence activates the integration; agents trust the file instead of probing Linear for these settings. Each framework picks its own file:
 
 - mattpocock-skills: `docs/agents/issue-tracker.md`
 - superpowers and other frameworks: also `docs/agents/issue-tracker.md`; the AGENTS.md pointer routes implementation sessions through the framework-neutral lifecycle skill, which reads the adapter

@@ -10,7 +10,8 @@ Use explicit repository policy first, including existing label/state mappings an
 |---|---|---|
 | Contract / local | Real team ID/key and project ID/name; boolean GitHub integration setting | Missing, `none`, or template placeholders fail; no automatic migration. |
 | Team / workspace | ID resolves to the configured key and an active team in the authenticated workspace | An archived/retired team or key mismatch fails. An inaccessible or unresolved lookup is unverified, not proof of deletion. |
-| Project / team | Configured ID resolves to a non-archived project associated with the configured team | Compare IDs after paging project teams. A renamed project with the same ID warns about the stale name; wrong team or archived project fails. |
+| Project / workspace | Configured ID resolves to a non-archived project | A renamed project with the same ID warns about the stale name; an archived project fails. An inaccessible or unresolved lookup is unverified. Team association is the next row. |
+| Team / project | The contract's team is among the configured project's teams; the team is derived from the project | Compare IDs after paging `project.teams`. Not among them fails: the contract is wrong for Linear (for example after a team move); name the project's teams and the next step, `migrate-linear-tracking`, which proposes the Team line rewrite. A project on several teams that include the contract's passes. An unresolved project leaves this unverified. |
 | Labels / team and workspace | Applicable `agent` and five triage roles from the contract | Default triage names: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Honor overrides and explicit workflow exceptions. Include workspace/inherited labels; only active, applicable non-group labels qualify. Resolve by configured ID when provided; ambiguous names are unverified. Wayfinder labels provisioned on demand are not setup failures merely because absent. |
 | Workflow / team | Every configured role resolves to an active effective state; Needs Human has type `started` | Default Todo: `unstarted`; In Progress and In Review: `started`; Done: `completed`. Honor mapped names. Inherited states count when effective for this team. A missing required role or wrong category fails; don't invent a replacement. |
 | Release tracking / local | `Release tracking` line reads `on` or `off`; with `on`, every mapped stage names a status and a scope label is named | An absent section is `off`. A mapped row reading a name not on the team fails below; `none` rows are unmapped stages, not failures. |
@@ -95,7 +96,7 @@ query AuditProject($projectId: String!, $after: String) {
   project(id: $projectId) {
     id name archivedAt
     teams(first: 100, after: $after) {
-      nodes { id key }
+      nodes { id key name }
       pageInfo { hasNextPage endCursor }
     }
   }

@@ -8,6 +8,8 @@ Issues for this repo live in Linear. This file is the tracker contract that trac
 - Project: `{{PROJECT_NAME}}` (id `{{PROJECT_ID}}`); both values are required. A config reading `none` here predates the project rule: make no Linear write of any kind (no issue, comment, Document, map, or backfill), skip retirement, as when Linear is unreachable, so no spec or plan file is deleted without its Document, and tell your human partner to run `/migrate-linear-tracking` first (that run is the repair and is not bound by this rule)
 - GitHub integration installed: `{{GITHUB_INTEGRATION}}`
 
+The team is derived from the project: it is the project's team in Linear, recorded here so sessions need no lookup. Setup and migration derive it, and `validate-linear-settings` checks it against the project's teams; after a team move, `migrate-linear-tracking` proposes the corrected Team line.
+
 Trust these values; do not probe Linear to rediscover them.
 
 ## How to talk to Linear
