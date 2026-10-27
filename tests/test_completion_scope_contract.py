@@ -51,8 +51,14 @@ class TemplateTest(unittest.TestCase):
 
     def test_placeholders(self):
         found = set(re.findall(r"\{\{([A-Z_]+)\}\}", self.text))
-        self.assertEqual(found, {"TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID",
-                                 "GITHUB_INTEGRATION", "RELEASE_TRACKING"})
+        self.assertLessEqual({"TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID",
+                              "GITHUB_INTEGRATION", "RELEASE_TRACKING"}, found)
+        setup = read("skills/setup-linear-tracking/SKILL.md")
+        step6 = setup[setup.index("### 6. Write the config files"):setup.index("### 7.")]
+        migrate = read("skills/migrate-linear-tracking/SKILL.md")
+        for name, text in [("setup step 6", step6), ("migrate skill", migrate)]:
+            named = set(re.findall(r"\{\{([A-Z_]+)\}\}", text))
+            self.assertEqual(named, found, f"{name} must name every template placeholder")
 
     def test_section_precedes_pr_review(self):
         self.assertLess(self.text.index(SECTION), self.text.index("## PR review"))
