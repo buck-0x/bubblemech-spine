@@ -9,7 +9,7 @@ Track agent work in Linear from Codex or Claude Code, using any skill framework.
 | `references/fundamentals.md` | The framework-agnostic invariants every binding and the lifecycle skill honor, plus activation and escalation guidance |
 | `references/pr-review.md` | Required automated PR review: discover workflows, verify the current revision, address findings and recheck after fixes |
 | `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
-| `references/settings-validation.md` | Read-only GraphQL audit queries, expected settings, and evidence rules |
+| `references/settings-validation.md` | Read-only GraphQL audit queries, the read-only `gh api` repository property reads, expected settings, and evidence rules |
 | `docs/examples/` | Example contract excerpts for a simple repository and Powertrain, plus the Powertrain release-tracking migration plan |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
@@ -50,9 +50,15 @@ Every issue completes at one of two scopes. Implementation scope, the default, c
 
 The `linear-tracking` skill applies the contract at start, when waiting for input, on resume, and at completion. It rereads current state, respects human changes and workflow exceptions, and checks existing comments before completing or retrying an uncertain write. Setup installs a short tracking pointer in `AGENTS.md` even when no spine is wanted; migration proposes it for existing repositories. This is agent guidance, not a runtime hook or guaranteed enforcement.
 
+The project is the repo's home: every issue, retired-spec Document, wayfinder map, and spine back-link the plugin creates goes there. The team is the work scope: a session may work any issue in the configured team, whatever project it sits in, and names that project in its report when it is not the home project; an issue from another team still stops for a question. The contract's optional `Also works issues from` line declares the team's other projects a repo regularly takes work from (setup offers the list; migration proposes it). `orient-spine` adds one line per declared project with its open issues assigned to you or with an active branch here, and `validate-linear-settings` checks each declared project is live on the team. The list is a hint, not a gate; nothing is created in those projects.
+
 For PR-backed work, the lifecycle also follows repository-required automated reviews, including GitHub Actions. It reads results and findings for the current revision, addresses valid feedback, and checks again after fixes. Machine waiting stays in the review flow; unresolved human decisions use Needs Human. Completion evidence is updated in the same summary. This procedure does not install a background watcher or grant merge permission.
 
 Invoke it directly with `$linear-tracking:linear-tracking` in Codex or `/linear-tracking` in Claude Code. Repository settings stay in the tracker contract. A configured repo can use this skill with any planning or implementation framework.
+
+### Team and project
+
+The project is the key. Setup and migration find the repo's project first and derive the team from it (`project.teams`; a project on several teams asks which), and the contract records both so sessions need no lookup. When Linear moves a project to another team, the project id survives but the contract's Team line goes stale: `validate-linear-settings` reports it as `FAIL` under `Team / project`, and `migrate-linear-tracking` proposes the corrected line. Run `$linear-tracking:migrate-linear-tracking` in Codex or `/migrate-linear-tracking` in Claude Code after a team move.
 
 ## Install
 
@@ -96,9 +102,27 @@ Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. 
 
 Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
 
+The optional repository property needs the GitHub CLI (`gh`) signed in. Without it, setup and migration skip the property with a note, and the audit reports that one row unverified.
+
 For Claude Code, verify the tracking pointer is loaded using `/memory`. Native AGENTS.md support requires v2.1.277 or later and can be shadowed by CLAUDE.md files. If it is not loaded, use the Project instructions option to read both files or import `@AGENTS.md` from a root CLAUDE.md, preserving existing instructions. See [Claude Code project memory](https://code.claude.com/docs/en/memory#agentsmd).
 
 The spine uses `AGENTS.md` as the shared session-rules file for both agents. For a repository with an existing spine excerpt in `CLAUDE.md`, run `amend-spine` with trigger `human request` and an `edit W-2` change pointing session rules to `AGENTS.md`; it also regenerates the block there. Review and remove the obsolete excerpt from `CLAUDE.md` in a separate change; the spine skills only write `AGENTS.md`.
+
+### Repository property
+
+An organization can record each repository's Linear team as a GitHub [repository custom property](https://docs.github.com/en/rest/orgs/custom-properties), `linear-team` by default (and optionally the project, as `linear-project`). The contract's `Repository property` line names the properties to read, or `none`. Setup and migration offer the value as the default and tell you when it disagrees with the project's team in Linear, which wins; `validate-linear-settings` reports a disagreement as `WARN`. Only those three skills read it, with read-only `gh api` calls; work sessions never do. No schema, no value, a personal-account or forked repository, no `origin`, or no `gh` all leave setup and migration on their ordinary path: find the project, derive the team, and ask where needed.
+
+The plugin never writes to GitHub. An organization administrator defines the property once; an organization administrator, or a repository administrator when the property's `values_editable_by` allows it, sets each repository's value:
+
+```bash
+gh api --method PUT orgs/<org>/properties/schema/linear-team -f value_type=string -f description='Linear team key for this repository'
+```
+
+```bash
+gh api --method PATCH repos/<org>/<repo>/properties/values --input - <<'EOF'
+{"properties":[{"property_name":"linear-team","value":"INN"}]}
+EOF
+```
 
 ## Migrating existing work
 
@@ -114,11 +138,11 @@ The skill inventories what it finds and writes nothing until you approve the man
 
 Run `$linear-tracking:validate-linear-settings` in Codex or `/validate-linear-settings` in Claude Code to compare a configured repository with live Linear settings. The audit works with fresh and existing tracker contracts; it reads its queries from the plugin and does not require updating the repository's copied GraphQL recipes.
 
-The report checks team/project identity, required labels and mapped states (including the release label and stage states when release tracking is on), repository integration coverage, effective PR automations for the relevant target branches, all three auto-close settings, Git attachment display, and branch naming. Its defaults are disabled inactivity/parent/child auto-close and `Title+Repository` attachments. Branch names must contain the complete issue identifier and satisfy explicit repository structure/prefix rules. Documented repository settings override the audit's recommendations independently; they do not waive required tracking invariants.
+The report checks team/project identity (including whether the contract's team is still one of the project's teams), required labels and mapped states (including the release label and stage states when release tracking is on), repository integration coverage, effective PR automations for the relevant target branches, all three auto-close settings, Git attachment display, and branch naming. Its defaults are disabled inactivity/parent/child auto-close and `Title+Repository` attachments. Branch names must contain the complete issue identifier and satisfy explicit repository structure/prefix rules. Documented repository settings override the audit's recommendations independently; they do not waive required tracking invariants.
 
 Each finding shows expected and actual values, evidence, and a suggested fix. Missing API fields, permissions, or complete results remain unverified. In particular, Git attachment format is an account preference without a documented read field in the schema inspected for this audit; the audit reports the manual check under **Account settings > Code & reviews > Git attachment format**. A workspace GitHub connection alone does not prove this repository is covered.
 
-Validation changes no settings or files and does not run setup or migration. Ordinary work sessions continue trusting the contract. Automatic validation during setup/migration and repairs are outside this skill's scope.
+Validation changes no settings or files, makes only read-only `gh api` calls to GitHub, and does not run setup or migration. Ordinary work sessions continue trusting the contract. Automatic validation during setup/migration and repairs are outside this skill's scope.
 
 ## Acceptance test
 
@@ -167,11 +191,20 @@ Completion scope acceptance:
 
 Settings validation acceptance:
 
-21. Follow `tests/settings-validation-scenarios.md` in scratch repositories and a scratch Linear project. Verify both invocation forms, complete findings including unknown settings, target-branch overrides, all three auto-close expectations, account-scoped attachment display, identifier-preserving branch structure, repository overrides, and no local or remote writes. Repeat against an older tracker contract with stale GraphQL recipes. Record simulated responses separately from live API and cross-agent invocation results.
+21. Follow `tests/settings-validation-scenarios.md` in scratch repositories and a scratch Linear project. Verify both invocation forms, complete findings including unknown settings, the team, repository property, and extra work project rows, target-branch overrides, all three auto-close expectations, account-scoped attachment display, identifier-preserving branch structure, repository overrides, and no local or remote writes. Repeat against an older tracker contract with stale GraphQL recipes. Record simulated responses separately from live API and cross-agent invocation results.
 
 Spec publishing acceptance:
 
 23. In a scratch repo with mattpocock-skills and a spine, run `/to-spec` after a short design conversation that introduces a component. Verify `docs/specs/YYYY-MM-DD-<slug>.md` opens with `# <Feature>` and a `Date:` line; a `chore: amend spine (spec approved: <path>)` PR merged before any spec commit; a `docs: add <feature> spec` commit containing only the spec reached the default branch before the parent issue existed; and the parent issue is titled `<Feature>`, sits in the configured project in Todo, is self-assigned, carries `agent` + `ready-for-agent`, and holds a short summary plus a `Spec:` permalink pinned to the landing commit, with no spec sections pasted and no Document created. Repeat with a spec contradicting a `C` statement and leave the conflict unresolved; verify `Spine conflict: <ID> (unresolved)` in its header block, no landing commit, and no parent issue. Run `/to-tickets` on the parent; verify its tickets are sub-issues and no second spine walk runs. Repeat `/to-tickets` with the spec's `docs/specs/` path, and again in the publishing conversation with no reference; verify both find the same parent, create sub-issues of it, and run no spine walk. Run `/implement-spec` with the path; verify it works that parent's sub-issues. Verify a human-written parent with a `Spec:` line but no `agent` label, and a migrated plan's parent, are never closed by the to-spec rule even when all their sub-issues are closed. Complete them through one `implement-spec` integration PR; verify the draft PR gains each ticket's `Fixes` line only as that ticket merges into the integration branch, lists `Fixes <parent-ID>` once the last one does, and the parent reaches Done. Repeat with per-ticket PRs; verify the last one lists `Fixes <parent-ID>`; with two final PRs open at once, verify the second to merge switches to `Fixes <parent-ID>` after re-reading its siblings just before merging, and that a parent left open anyway is moved to Done by the next session that reads it. Publish a second small spec and run `/implement` on its parent with no sub-issues; verify its PR lists `Fixes <parent-ID>` and retirement uses the parent's own evidence, writing `None recorded; reconciled against the parent issue's evidence at retirement.` when nothing diverged. After Done, verify retirement creates the `Spec: <feature>` Document and ledger row and deletes the spec alone in a `chore: retire <feature> spec` commit with no plan path. Without Linear access, verify the spec still lands and the report carries `SYNC-TODO: publish to-spec parent for <path>`. Finally, add an older-layout superpowers plan under `docs/plans/` and run `/migrate-linear-tracking`; verify a published to-spec spec is listed as `to-spec spec, tracked by <ID>` and is not imported.
+
+Team scope acceptance:
+
+24. Setup with a repository property: in a scratch repository whose `origin` belongs to an organization that defines `linear-team` and sets it on the repository, run `$linear-tracking:setup-linear-tracking` in Codex or `/setup-linear-tracking` in Claude Code. Verify setup reads the property before listing anything (step 1a), proposes the project whose name contains the repo's (or the one you name when the names differ), derives the team from the project, and says nothing extra when they agree; with a property naming another team, verify it tells you before writing any file that the contract records the project's team. Verify the contract's `Repository property` line reads team `linear-team` and project `none` (or `linear-project` when the schema defines it), the `Also works issues from` line carries step 5b's answer, and no `{{...}}` token is left. Repeat with `gh` signed out, a personal-account clone, and a clone with no `origin`; verify a one-line note each time and the ordinary list-and-ask flow.
+25. Audit after a team move: in a scratch Linear workspace, move the scratch project to another team (or render a contract naming a team the project is not on), then run `$linear-tracking:validate-linear-settings` in Codex or `/validate-linear-settings` in Claude Code. Verify `Team / project` is `FAIL` naming the project's team with `migrate-linear-tracking` as the next step, `Team / repository property` is `WARN` when the property names the new team (`N/A` without one), and nothing is written to Linear, GitHub, or the repository. Then run `$linear-tracking:migrate-linear-tracking` in Codex or `/migrate-linear-tracking` in Claude Code; verify the manifest proposes the Team line rewrite with the derived key and id, its candidate sweep matches both team keys, and the gate offers only approving the rewrite or choosing a different project, stopping before any write with neither. With release tracking on and a triage state override recorded, verify the manifest re-checks each mapping on the new team and proposes a remap for any that does not exist there, renaming no status.
+26. Work scope, same team: with a contract whose home project is A, ask a session to work an issue of the same team that sits in project B, first with B declared under `Also works issues from`, then undeclared. Verify it proceeds without a scope question, names B in its report, creates anything new (sub-issues, Documents) in A only, and leaves the issue in B; with B declared, verify `/orient-spine` lists the issue on B's line.
+27. Work scope, other team: hand a session an issue from another team. Verify it asks which issue applies before any tracker write.
+28. Shared team: in a repo whose team also holds another repository's wayfinder map (in that repository's project) and a map with no project that no file or branch here references, run `$linear-tracking:migrate-linear-tracking` in Codex or `/migrate-linear-tracking` in Claude Code. Verify neither map is a backfill candidate, the projectless one is listed as `map with no project, not linked to this repo`, and claiming it at the gate makes it a candidate.
+29. Parents: close the last open sub-issue of a human-written parent and verify the session names the still-open parent and asks, without closing it. Repeat with a parent whose `Spec:` permalink names another repository; verify no `Fixes <parent-ID>`, manual Done, or retirement.
 
 ## Escalation path
 
@@ -179,4 +212,4 @@ If tracking steps are skipped, verify that the lifecycle skill is installed and 
 
 ## Out of scope
 
-Cross-repo product projects, cycles, estimates, bulk import from GitHub/GitLab trackers, two-way sync after migration, deployment tooling, and a Linear Releases integration (a release record may serve as deployment evidence; the plugin does not read or write releases). See `docs/specs/2026-08-24-linear-tracking-plugin-design.md`.
+Cross-repo product projects as a place to create work (a repo may work and declare issues from its team's other projects, but creates only in its home project), cycles, estimates, bulk import from GitHub/GitLab trackers, two-way sync after migration, deployment tooling, and a Linear Releases integration (a release record may serve as deployment evidence; the plugin does not read or write releases). See `docs/specs/2026-08-24-linear-tracking-plugin-design.md`.
