@@ -249,6 +249,34 @@ class ChainReachTests(GitTestCase):
         self.assertFalse(sa.Git(fresh).has_commit(carrier))
         self.assertEqual(self.reach(evidence, STAGING_MAIN, cwd=fresh), sa.Reach(None, None))
 
+    def test_a_path_branch_carrier_missing_after_the_fetch_is_an_error(self):
+        # The hotfix is merged into main after the Action fetched, so its merge commit is absent
+        # locally; that is a stale fetch, not an off-path PR.
+        r = self.repo
+        r.checkout("staging", "main")
+        r.push("main", "staging")
+        fresh = r.clone("fresh")
+        git = sa.Git(fresh)
+        git.fetch(["staging", "main"])
+        r.checkout("hotfix", "main")
+        head = r.commit("hotfix")
+        carrier = r.squash("hotfix", "main")
+        r.push("main")
+        evidence = r.pr(1, "hotfix", "main", carrier, head)
+        self.assertFalse(git.has_commit(carrier))
+        with self.assertRaises(sa.GitHistoryError):
+            sa.chain_reach(evidence, STAGING_MAIN, {}, git)
+
+    def test_a_step_branch_that_was_never_fetched_is_an_error(self):
+        # The carrier is absent too, so no ancestry command would ever name the missing ref.
+        evidence, carrier = self.merged_into_feature_branch()
+        fresh = self.repo.clone("fresh", "--single-branch", "--branch", "main")
+        git = sa.Git(fresh)
+        git.fetch(["main"])
+        self.assertFalse(git.has_commit(carrier))
+        with self.assertRaises(sa.GitHistoryError):
+            sa.chain_reach(evidence, STAGING_MAIN, {}, git)
+
     def test_an_unreached_step_does_not_stop_the_walk(self):
         # staging is unreached (a hotfix on main), yet the three-step walk still reaches main.
         r = self.repo

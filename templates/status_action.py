@@ -473,8 +473,12 @@ class Git:
         self._output("fetch", "origin", f"refs/pull/{number}/head")
 
     def tip(self, branch: str) -> str:
-        """The commit of origin/<branch> as last fetched."""
-        return self._output("rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
+        """The commit of origin/<branch> as last fetched; an error when it was never fetched."""
+        done = self._run("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}^{{commit}}")
+        if done.returncode != 0:
+            raise GitHistoryError(self._scrub(
+                f"origin/{branch} is not available locally ({done.returncode}); fetch it first"))
+        return done.stdout.strip()
 
     def tags_containing(self, sha: str) -> list[str]:
         return self._output("tag", "--contains", sha).splitlines()
@@ -516,16 +520,26 @@ def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequ
     that enters later (a hotfix merged into `main`) still reaches the later step.
 
     `steps` are the branch steps; `merged_by_base` maps a branch to the merged PRs into it.
-    Raises GitHistoryError when history cannot give a reliable answer.
+    Raises GitHistoryError when history cannot give a reliable answer: a shallow checkout, a step
+    branch that was never fetched, a promotion head that cannot be had, or an evidence PR merged
+    into a path branch whose merge commit the checkout lacks (the fetch is stale or the history
+    was rewritten).
     """
     if git.is_shallow():
         raise GitHistoryError("the checkout is shallow; the carrier chain needs full history")
     carrier = _merge_commit(pr)
+    for step in steps:
+        git.tip(step.branch)  # a branch the caller forgot to fetch must fail here, not read as "no"
+    if pr.base_ref in {step.branch for step in steps} and not git.has_commit(carrier):
+        raise GitHistoryError(
+            f"PR #{pr.number} merged into {pr.base_ref}, but its merge commit {carrier} is not in "
+            f"the checkout; fetch {pr.base_ref} again or its history was rewritten")
 
     def contains(descendant: str) -> bool:
-        # A commit absent from the repository cannot be an ancestor of anything in it: a merge
-        # commit on a branch the Action never fetched (merged into a feature branch, then deleted)
-        # is off the path unless a promotion PR's head brings it in.
+        # A merge commit on a branch the Action never fetched (merged into a feature branch, then
+        # deleted) is absent from the repository, so it cannot be an ancestor of anything in it:
+        # off the path unless a promotion PR's head brings it in. That reading holds only for a PR
+        # whose base is not a path branch; the guard above rejects the rest.
         return git.has_commit(carrier) and git.is_ancestor(carrier, descendant)
 
     reach = Reach(None, None)
