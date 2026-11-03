@@ -304,9 +304,34 @@ class DecideTests(unittest.TestCase):
             for found_here in (found, evidence(0)):
                 self.assertEqual(self.decide(found=found_here, **fields), sa.Decision("ENG-1", None), name)
 
+    def test_path_status_with_an_open_follow_up_pr_is_ahead_of_evidence(self):  # spec scenario 8
+        expected = sa.Decision("ENG-1", None, (
+            "path open PR: ENG-1 (PR #12, open 3 days)",
+            "path ahead of evidence: ENG-1",
+        ))
+        waiting = open_pr(12, NOW - timedelta(days=3))
+        self.assertEqual(self.decide("In Staging", sa.aggregate([pr(1)], {1: sa.Reach(0, "c1")}, [waiting])),
+                         expected)
+        self.assertEqual(self.decide("In Staging", sa.aggregate([], {}, [waiting])), expected)  # none merged yet
+
+    def test_path_status_with_off_path_evidence_is_ahead_of_evidence(self):
+        found = sa.aggregate([pr(1), pr(9, base="feature/x")], {1: sa.Reach(1, "c1"), 9: sa.Reach(None, None)}, [])
+        self.assertEqual(self.decide("In Main", found), sa.Decision("ENG-1", None, (
+            "path evidence off-path: ENG-1 (PR #9 into feature/x, merged 10 days ago)",
+            "path ahead of evidence: ENG-1",
+        )))
+
+    def test_path_status_with_no_prs_here_is_left_alone(self):  # spec scenario 33
+        self.assertEqual(self.decide("In Staging", sa.aggregate([], {}, [])), sa.Decision("ENG-1", None))
+
     def test_status_at_the_evidenced_step_changes_nothing(self):
         self.assertEqual(self.decide("In Staging", evidence(0)), sa.Decision("ENG-1", None))
         self.assertEqual(self.decide("In Main", evidence(1)), sa.Decision("ENG-1", None))
+
+    def test_no_hold_report_at_the_evidenced_step(self):
+        history = [change(1, "In Main", "In Progress"), change(2, "In Progress", "Needs Human"),
+                   change(3, "Needs Human", "In Main")]
+        self.assertEqual(self.decide("In Main", evidence(1), history), sa.Decision("ENG-1", None))
 
     def test_no_evidenced_step_changes_nothing(self):
         for name in ("In Review", "Needs Human", "In Main"):

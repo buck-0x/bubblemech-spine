@@ -823,10 +823,13 @@ def decide(issue: Issue, evidence: Evidence, history: Sequence[Change], contract
 
     Guards, in order: an issue on another team, a release-scope issue, and a completed or canceled
     issue are left alone with no report. Otherwise each off-path PR and then each open PR is
-    reported, in PR-number order, whatever follows. Without an evidenced step nothing more happens.
-    A status outside the order is reported as not advanced, a status past the evidence as ahead of
-    it, and a hold as held; a status at the evidenced step stays. Otherwise the target is the
-    evidenced step's status.
+    reported, in PR-number order, whatever follows. Without an evidenced step nothing is written; a
+    path status is reported as ahead of the evidence when this repository has PRs for the issue
+    (an open follow-up PR, spec scenario 8), and left alone when it has none (another repository's
+    issue at a shared path status). With one, a status outside the order is reported as not
+    advanced and a status past the evidence as ahead of it; a status at the evidenced step stays,
+    so no hold is reported for it. Below the evidenced step a hold is reported as held, and
+    otherwise the target is the evidenced step's status.
     """
     identifier = issue.identifier
     if (issue.team_id != contract.team_id or contract.scope_label in issue.labels
@@ -838,6 +841,8 @@ def decide(issue: Issue, evidence: Evidence, history: Sequence[Change], contract
     reports += [f"path open PR: {identifier} (PR #{pr.number}, open {_days_before(pr.created_at, now)} days)"
                 for pr in sorted(evidence.open_prs, key=lambda pr: pr.number)]
     if evidence.index is None:
+        if (evidence.prs or evidence.open_prs) and order.step_index(issue.state) is not None:
+            reports.append(f"path ahead of evidence: {identifier}")
         return Decision(identifier, None, tuple(reports))
 
     current = order.rank(issue.state)
@@ -847,10 +852,11 @@ def decide(issue: Issue, evidence: Evidence, history: Sequence[Change], contract
         reports.append(f"path not advanced: {identifier} (at {issue.state.name})")
     elif current > evidenced:
         reports.append(f"path ahead of evidence: {identifier}")
-    elif hold := find_hold(history, evidence.latest_merge, evidenced, order):
-        reports.append(f"path held: {identifier} (moved back to {hold.to_state.name})")
     elif current < evidenced:
-        target = order.step_state(evidence.index)
+        if hold := find_hold(history, evidence.latest_merge, evidenced, order):
+            reports.append(f"path held: {identifier} (moved back to {hold.to_state.name})")
+        else:
+            target = order.step_state(evidence.index)
     return Decision(identifier, target, tuple(reports))
 
 
