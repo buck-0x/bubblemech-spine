@@ -7,9 +7,15 @@ Standard library only; Python 3.10 or newer.
 Sections, in file order:
   Contract: read the tracker contract (docs/agents/issue-tracker.md).
   Linking: decide which Linear issues a pull request links as evidence.
+  Git: follow a pull request's merge commit across squash and rebase hops to the path steps.
 """
 
+import base64
+import os
+import pathlib
 import re
+import subprocess
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -383,3 +389,154 @@ def evidence_ids(pr: PR, team_key: str) -> set[str]:
     suppressed = (_ids_after(_SUPPRESSING_WORDS, pr.title, team_key)
                   | _ids_after(_SUPPRESSING_WORDS, pr.body, team_key))
     return linked - suppressed
+
+
+# ---------------------------------------------------------------------------
+# Git: follow the carrier commit from an evidence PR to the highest path branch it reaches
+# ---------------------------------------------------------------------------
+
+class GitHistoryError(Exception):
+    """Git history cannot answer the question reliably. The run fails rather than report a false
+    "not reached": an unreadable ancestry result is never treated as "not an ancestor"."""
+
+
+class Git:
+    """The git commands the Action needs, run in `cwd`.
+
+    With a token, every command carries it as an HTTP extra header for github.com, which only
+    network commands use. The token never appears in an error message or in repr.
+    """
+
+    def __init__(self, cwd: pathlib.Path, token: str | None = None):
+        self.cwd = cwd
+        self._token = token
+
+    def __repr__(self) -> str:
+        return f"Git(cwd={str(self.cwd)!r})"
+
+    def _credentials(self) -> str:
+        return base64.b64encode(f"x-access-token:{self._token}".encode()).decode()
+
+    def _scrub(self, text: str) -> str:
+        if self._token:
+            for secret in (self._credentials(), self._token):
+                text = text.replace(secret, "***")
+        return text
+
+    def _run(self, *args: str) -> subprocess.CompletedProcess:
+        command = ["git"]
+        if self._token:
+            command += ["-c", f"http.https://github.com/.extraheader=AUTHORIZATION: basic {self._credentials()}"]
+        try:
+            return subprocess.run(
+                [*command, *args], cwd=self.cwd, capture_output=True, text=True, errors="replace",
+                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        except OSError as error:
+            raise GitHistoryError(self._scrub(f"cannot run git {' '.join(args)}: {error}")) from None
+
+    def _output(self, *args: str) -> str:
+        """Stdout of a command that must succeed."""
+        done = self._run(*args)
+        if done.returncode != 0:
+            raise GitHistoryError(self._scrub(
+                f"git {' '.join(args)} failed ({done.returncode}): {done.stderr.strip()}"))
+        return done.stdout.strip()
+
+    def is_shallow(self) -> bool:
+        return self._output("rev-parse", "--is-shallow-repository") == "true"
+
+    def fetch(self, branches: Sequence[str]) -> None:
+        """Fetch each path branch into refs/remotes/origin/<branch>, plus tags, from origin."""
+        refspecs = [f"+refs/heads/{branch}:refs/remotes/origin/{branch}" for branch in branches]
+        self._output("fetch", "--tags", "origin", *refspecs)
+
+    def is_ancestor(self, ancestor: str, descendant: str) -> bool:
+        """Whether `ancestor` is reachable from `descendant` (a commit is its own ancestor).
+
+        Exit 0 is yes and 1 is no; any other code means git could not tell (a missing commit, an
+        unreadable repository), which is an error and never "no".
+        """
+        done = self._run("merge-base", "--is-ancestor", ancestor, descendant)
+        if done.returncode == 0:
+            return True
+        if done.returncode == 1:
+            return False
+        raise GitHistoryError(self._scrub(
+            f"cannot tell whether {ancestor} is an ancestor of {descendant} "
+            f"({done.returncode}): {done.stderr.strip()}"))
+
+    def has_commit(self, sha: str) -> bool:
+        return self._run("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+
+    def fetch_pr_head(self, number: int) -> None:
+        """Fetch a pull request's head commit, which survives deletion of its branch."""
+        self._output("fetch", "origin", f"refs/pull/{number}/head")
+
+    def tip(self, branch: str) -> str:
+        """The commit of origin/<branch> as last fetched."""
+        return self._output("rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
+
+    def tags_containing(self, sha: str) -> list[str]:
+        return self._output("tag", "--contains", sha).splitlines()
+
+
+@dataclass(frozen=True)
+class Reach:
+    """The highest branch step a PR's change reached (index into the steps), and the carrier
+    commit there. Both are None when no step was reached."""
+
+    index: int | None
+    carrier: str | None
+
+
+def _merge_commit(pr: PR) -> str:
+    if pr.merge_commit_sha is None:
+        raise GitHistoryError(f"PR #{pr.number} is merged but names no merge commit")
+    return pr.merge_commit_sha
+
+
+def _ensure_head(git: Git, pr: PR) -> None:
+    """Make a promotion PR's head commit available, fetching its pull ref once if it is missing."""
+    if git.has_commit(pr.head_sha):
+        return
+    git.fetch_pr_head(pr.number)
+    if not git.has_commit(pr.head_sha):
+        raise GitHistoryError(f"head commit {pr.head_sha} of PR #{pr.number} is not available")
+
+
+def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequence[PR]],
+                git: Git) -> Reach:
+    """Follow a merged evidence PR's carrier commit along the branch steps, in order.
+
+    The carrier starts as the PR's merge commit. A step is reached when the carrier is an ancestor
+    of origin/<branch>, and the carrier stays. Otherwise it is reached when the carrier is an
+    ancestor of the head of a PR merged into that branch (a squash or rebase merge of a promotion,
+    or of a feature branch into the entry branch); the earliest such PR by merge time wins and its
+    merge commit is the carrier from then on. An unreached step does not stop the walk, so a change
+    that enters later (a hotfix merged into `main`) still reaches the later step.
+
+    `steps` are the branch steps; `merged_by_base` maps a branch to the merged PRs into it.
+    Raises GitHistoryError when history cannot give a reliable answer.
+    """
+    if git.is_shallow():
+        raise GitHistoryError("the checkout is shallow; the carrier chain needs full history")
+    carrier = _merge_commit(pr)
+
+    def contains(descendant: str) -> bool:
+        # A commit absent from the repository cannot be an ancestor of anything in it: a merge
+        # commit on a branch the Action never fetched (merged into a feature branch, then deleted)
+        # is off the path unless a promotion PR's head brings it in.
+        return git.has_commit(carrier) and git.is_ancestor(carrier, descendant)
+
+    reach = Reach(None, None)
+    for index, step in enumerate(steps):
+        if contains(f"refs/remotes/origin/{step.branch}"):
+            reach = Reach(index, carrier)
+            continue
+        for promotion in sorted(merged_by_base.get(step.branch, ()), key=lambda c: (c.merged_at, c.number)):
+            _ensure_head(git, promotion)
+            if contains(promotion.head_sha):
+                carrier = _merge_commit(promotion)
+                reach = Reach(index, carrier)
+                break
+    return reach
