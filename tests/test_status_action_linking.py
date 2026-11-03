@@ -3,6 +3,7 @@
 import dataclasses
 import pathlib
 import sys
+import time
 import unittest
 from datetime import datetime, timezone
 
@@ -34,6 +35,13 @@ class ClosingIdsTests(unittest.TestCase):
         self.assertEqual(sa.closing_ids("Implements [ENG-5](https://linear.app/x/issue/ENG-5)", "ENG"),
                          {"ENG-5"})
 
+    def test_spacing_and_colon_forms(self):
+        for text in ("Fixes ENG-1", "Fixes: ENG-1", "Fixes : ENG-1", "Fixes:ENG-1", "Fixes\nENG-1",
+                     "Fixes\n\nENG-1", "Fixes\t ENG-1"):
+            self.assertEqual(sa.closing_ids(text, "ENG"), {"ENG-1"}, repr(text))
+        for text in ("FixesENG-1", "Fixes :: ENG-1", "Fixes - ENG-1"):
+            self.assertEqual(sa.closing_ids(text, "ENG"), set(), repr(text))
+
     def test_list_forms(self):
         self.assertEqual(sa.closing_ids("Resolves ENG-1,ENG-2", "ENG"), {"ENG-1", "ENG-2"})
         self.assertEqual(sa.closing_ids("Completes ENG-1, ENG-2, and ENG-3", "ENG"),
@@ -42,8 +50,27 @@ class ClosingIdsTests(unittest.TestCase):
             sa.closing_ids("Fixes [ENG-1](https://linear.app/x/issue/ENG-1), [ENG-2](https://x/ENG-2)", "ENG"),
             {"ENG-1", "ENG-2"})
 
-    def test_a_markdown_link_names_its_issue_by_its_text(self):
-        self.assertEqual(sa.closing_ids("Fixes [ENG-1](https://linear.app/x/issue/ENG-2)", "ENG"), {"ENG-1"})
+    def test_a_bare_linear_url_names_its_issue_by_its_path(self):
+        self.assertEqual(sa.closing_ids("Fixes https://linear.app/ws/issue/ENG-5/slug", "ENG"), {"ENG-5"})
+        self.assertEqual(sa.closing_ids("Closes: https://linear.app/ws/issue/eng-6", "ENG"), {"ENG-6"})
+        self.assertEqual(sa.closing_ids("Resolves HTTPS://Linear.App/ws/issue/ENG-7/a-b?x=1#y", "ENG"), {"ENG-7"})
+
+    def test_a_bare_linear_url_in_a_list(self):
+        text = ("Fixes https://linear.app/ws/issue/ENG-1/one, https://linear.app/ws/issue/ENG-2/two "
+                "and ENG-3, [ENG-4](https://linear.app/ws/issue/ENG-4)")
+        self.assertEqual(sa.closing_ids(text, "ENG"), {"ENG-1", "ENG-2", "ENG-3", "ENG-4"})
+
+    def test_a_bare_linear_url_must_name_this_teams_issue(self):
+        self.assertEqual(sa.closing_ids("Fixes https://linear.app/ws/issue/OPS-5/eng-7-slug", "ENG"), set())
+        self.assertEqual(sa.closing_ids("Fixes ENG-1, https://linear.app/ws/issue/OPS-2/eng-3-x", "ENG"), {"ENG-1"})
+        self.assertEqual(sa.closing_ids("Fixes https://linear.app/ws/issue/ENGX-5/slug", "ENG"), set())
+
+    def test_only_a_linear_issue_url_counts(self):
+        self.assertEqual(sa.closing_ids("Fixes https://example.com/ws/issue/ENG-5", "ENG"), set())
+        self.assertEqual(sa.closing_ids("Fixes https://linear.app/ws/project/ENG-5", "ENG"), set())
+
+    def test_a_markdown_link_names_its_issue_by_its_text_not_its_url(self):
+        self.assertEqual(sa.closing_ids("Fixes [ENG-1](https://linear.app/ws/issue/ENG-2/x)", "ENG"), {"ENG-1"})
 
     def test_every_closing_word_closes(self):
         for word in sa.CLOSING_WORDS:
@@ -144,8 +171,28 @@ class EvidenceIdsTests(unittest.TestCase):
         self.assertEqual(sa.evidence_ids(pr(body="Skipped. Fixes ENG-1"), "ENG"), {"ENG-1"})
         self.assertEqual(sa.evidence_ids(pr(body="skip the tests. Fixes ENG-1"), "ENG"), {"ENG-1"})
 
+    def test_skip_takes_a_bare_linear_url(self):
+        body = "Fixes ENG-1, ENG-2. Skip https://linear.app/ws/issue/ENG-2/slug"
+        self.assertEqual(sa.evidence_ids(pr(body=body), "ENG"), {"ENG-1"})
+
     def test_a_skip_for_another_team_changes_nothing(self):
         self.assertEqual(sa.evidence_ids(pr(body="skip OPS-1. Fixes ENG-1"), "ENG"), {"ENG-1"})
+
+
+class UntrustedTextTests(unittest.TestCase):
+    """PR descriptions are untrusted: a long run of whitespace must not make matching slow."""
+
+    SPACES = " " * 50_000
+
+    def test_whitespace_after_a_word_or_list_item_is_linear_time(self):
+        for lead in ("Fixes", "Fixes:", "Fixes ENG-1", "Fixes ENG-1,", "Fixes ENG-1 and", "skip", "ignore:",
+                     "Linear", "Fixes [ENG-1](https://x)", "Fixes https://linear.app/ws/issue/ENG-1/x"):
+            for tail in ("x", "", "\n"):
+                body = lead + self.SPACES + tail
+                with self.subTest(lead=lead, tail=tail):
+                    started = time.perf_counter()
+                    sa.evidence_ids(pr(title=body, body=body), "ENG")
+                    self.assertLess(time.perf_counter() - started, 1.0)
 
 
 class ClosingWordListTests(unittest.TestCase):

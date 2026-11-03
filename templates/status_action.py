@@ -329,17 +329,22 @@ def _identifiers(text: str, team_key: str) -> set[str]:
 def _ids_after(words: tuple[str, ...], text: str, team_key: str) -> set[str]:
     """Identifiers of the team that follow one of `words`, including the rest of a list.
 
-    The list may be comma-separated or joined with `and`, an identifier may be a markdown
-    link's text, and the word may take a colon: "Fixes ENG-1, [ENG-2](https://...) and ENG-3".
+    An identifier may be bare, a markdown link's text, or the path of a Linear issue URL; a list
+    is comma-separated or joined with `and`; the word may take a colon:
+    "Fixes ENG-1, [ENG-2](https://...) and https://linear.app/ws/issue/ENG-3/slug".
+
+    The text is untrusted, so adjacent quantifiers that can match the same characters (such as
+    `\\s*:?\\s*`) are avoided: a long run of whitespace must not backtrack quadratically.
     """
     ident = _id_pattern(team_key)
     link = rf"\[\s*({ident})\s*\]\([^)\s]*\)"  # only the link's text names the issue
-    item = rf"(?:{link}|{ident})"
+    url = rf"https?://linear\.app/[^/\s]+/issue/({ident})(?:[/?#][^\s,)>\]]*)?"  # the path names it
+    item = rf"(?:{link}|{url}|({ident}))"
     separator = r"(?:\s*,\s*(?:and\s+)?|\s+and\s+)"
-    run = re.compile(rf"{_words_pattern(words)}\s*:?\s*({item}(?:{separator}{item})*)", re.IGNORECASE)
+    run = re.compile(rf"{_words_pattern(words)}\s*(?::\s*)?({item}(?:{separator}{item})*)", re.IGNORECASE)
     found: set[str] = set()
     for m in run.finditer(text):
-        found |= {(i[1] or i[2]).upper() for i in re.finditer(rf"{link}|({ident})", m[1], re.IGNORECASE)}
+        found |= {i[i.lastindex].upper() for i in re.finditer(item, m[1], re.IGNORECASE)}
     return found
 
 
