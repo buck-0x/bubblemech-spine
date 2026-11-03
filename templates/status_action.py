@@ -1046,17 +1046,13 @@ def _latest_records(others: Sequence[PathRecord], own_repository: str) -> dict[s
     return latest
 
 
-def _latest_merges(linked: Sequence[LinkedPR], own_repository: str) -> dict[str, datetime | None]:
-    """The latest merge time among each other repository's linked PRs; None for a repository whose
-    linked PRs were all closed unmerged."""
-    latest: dict[str, datetime | None] = {}
+def _latest_merges(linked: Sequence[LinkedPR], own_repository: str) -> dict[str, datetime]:
+    """The latest merge time among each other repository's linked PRs, for the repositories that
+    have a merged one. A repository whose linked PRs were all closed unmerged has nothing to record."""
+    latest: dict[str, datetime] = {}
     for pr in linked:
-        if pr.repository == own_repository:
-            continue
-        merged = latest.get(pr.repository)
-        if pr.merged_at is not None and (merged is None or pr.merged_at > merged):
-            merged = pr.merged_at
-        latest[pr.repository] = merged
+        if pr.repository != own_repository and pr.merged_at is not None:
+            latest[pr.repository] = max(pr.merged_at, latest.get(pr.repository, pr.merged_at))
     return latest
 
 
@@ -1066,11 +1062,16 @@ def spanning_target(identifier: str, own: PathRecord, others: Sequence[PathRecor
     "Spanning repositories"): (status, report). A status of None holds the issue; the report, at
     most one, says why. `others` are the other repositories' records and `linked` every linked PR.
 
+    The spec's rule: advance only when every linked PR in every repository has merged or closed,
+    every other repository has a record written after its last linked PR merged, and every other
+    record shows no part, a part at its last step, or this repository's own evidenced status.
+
     In order: any open linked PR holds silently (several-PRs rule; the open-PR report is the
-    rule's). Each other repository with a linked PR needs a record written at or after its latest
-    merge, and the first without one (sorted) is reported. Records that say no part are then set
-    aside. This repository writes nothing when it has no part or reached no step. Another part that
-    is not at its last step and is not at this repository's status holds the issue, reported as
+    rule's). Each other repository with a merged linked PR needs a record written at or after its
+    latest merge, and the first without one (sorted) is reported; a repository whose linked PRs
+    were all closed unmerged is not asked for one. Records that say no part are then set aside.
+    This repository writes nothing when it has no part or reached no step. Another part that is
+    neither at its last step nor at this repository's status holds the issue, reported as
     disagreeing. Otherwise this repository's status is the target; when every part is at its last
     step with differing statuses, only the first repository in sorted order writes.
     """

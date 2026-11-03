@@ -201,12 +201,27 @@ class SpanningTargetTests(unittest.TestCase):
         linked = [pr("org/b", 1), pr("org/b", 2, merged=MERGED + timedelta(hours=2))]
         self.assertEqual(self.target(own, [between], linked), (None, NO_RECORD))
 
-    def test_closed_unmerged_pr_sets_no_cutoff(self):
+    def test_repository_with_only_closed_unmerged_prs_is_ignored(self):
         own = record("org/a", "In Staging")
-        old = record("org/b", "Done", last=True, written=MERGED - timedelta(days=30))
         linked = [pr("org/a"), pr("org/b", 1, "closed")]
-        self.assertEqual(self.target(own, [old], linked), ("In Staging", None))
-        self.assertEqual(self.target(own, [], linked), (None, NO_RECORD))
+        self.assertEqual(self.target(own, [], linked), ("In Staging", None))
+        # Another repository's merged PR still needs its record, and the closed-only one is not named.
+        linked = [pr("org/a"), pr("org/b", 1, "closed"), pr("org/c")]
+        self.assertEqual(self.target(own, [], linked), (None, "spans repositories: ENG-1 (no record from org/c)"))
+
+    def test_record_from_a_closed_only_repository_has_no_cutoff_but_still_counts(self):
+        own = record("org/a", "In Staging")
+        old_finished = record("org/b", "Done", last=True, written=MERGED - timedelta(days=30))
+        old_unfinished = record("org/b", "In Main", written=MERGED - timedelta(days=30))
+        linked = [pr("org/a"), pr("org/b", 1, "closed")]
+        self.assertEqual(self.target(own, [old_finished], linked), ("In Staging", None))
+        self.assertEqual(self.target(own, [old_unfinished], linked), (None, DISAGREE))
+
+    def test_a_merged_pr_alongside_a_closed_one_needs_a_current_record(self):
+        own = record("org/a", "In Staging")
+        old = record("org/b", "Done", last=True, written=MERGED - timedelta(days=1))
+        linked = [pr("org/a"), pr("org/b", 1, "closed"), pr("org/b", 2)]
+        self.assertEqual(self.target(own, [old], linked), (None, NO_RECORD))
 
     def test_names_the_first_repository_without_a_record_in_sorted_order(self):
         own = record("org/a", "In Staging")
