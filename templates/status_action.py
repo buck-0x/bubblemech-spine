@@ -10,6 +10,7 @@ Sections, in file order:
   Git: follow a pull request's merge commit across squash and rebase hops to the path steps.
   Release: decide whether the last branch step's carrier commit reached the release record.
   Rule: order the team's statuses, combine an issue's evidence, find holds, and decide its status.
+  Spanning: share progress on an issue whose PRs span repositories through path records.
 """
 
 import base64
@@ -20,7 +21,7 @@ import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 # ---------------------------------------------------------------------------
@@ -901,3 +902,191 @@ def linear_merge_state(state: State, contract: Contract) -> str:
         return "unknown"
     open_roles = {contract.roles[key] for key in ("in_progress", "in_review", "needs_human")}
     return "open" if state.name in open_roles or state.type in _NOT_STARTED else "unknown"
+
+
+# ---------------------------------------------------------------------------
+# Spanning: path records and issues whose PRs span repositories (spec section 3)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class PathRecord:
+    """One repository's part of a spanning issue, kept on the issue as an attachment (spec section 3).
+
+    status is the repository's evidenced status (None when its part reached no step); at_last_step
+    says whether that part reached its own last step; no_part means its PRs only contribute.
+    written_at is the writer's run time, from the record's metadata; the attachment's own
+    updatedAt is never used.
+    """
+
+    repository: str
+    status: str | None
+    at_last_step: bool
+    no_part: bool
+    written_at: datetime
+
+
+@dataclass(frozen=True)
+class LinkedPR:
+    """A pull request that Linear's attachments show linked to an issue. state is "open" (a draft
+    included), "merged", or "closed" (unmerged); merged_at is set when state is "merged"."""
+
+    repository: str
+    number: int
+    state: str
+    merged_at: datetime | None
+
+
+# The metadata keys of Linear's GitHub PR attachments. UNCONFIRMED: the spec lists them as open before
+# building. Confirm both against a live attachment; nothing else reads those keys.
+PR_ATTACHMENT_FIELDS = {"state": "status", "merged_at": "mergedAt"}
+
+_RECORD_SCHEMA = 1
+_RECORD_URL = re.compile(r"^https://github\.com/([^/\s]+/[^/\s]+)/actions/workflows/status-action\.yml$")
+_PR_URL = re.compile(r"^https://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?$")
+
+
+def record_url(repository: str) -> str:
+    """The URL that keys a repository's path record, so writing it again replaces it."""
+    return f"https://github.com/{repository}/actions/workflows/status-action.yml"
+
+
+def _utc_text(moment: datetime) -> str:
+    if moment.tzinfo is None:
+        raise ValueError("a path record's written_at must carry a time zone")
+    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _read_time(value: object) -> datetime | None:
+    """An ISO 8601 time as an aware UTC datetime; None when it is not one or names no zone.
+    Python 3.10 reads no `Z` suffix, so it becomes an offset first."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    except ValueError:
+        return None
+    return moment.astimezone(timezone.utc) if moment.tzinfo is not None else None
+
+
+def encode_record(record: PathRecord) -> dict:
+    """The attachmentCreate input for a path record (the caller adds the issue id)."""
+    if record.no_part:
+        subtitle = "no part"
+    else:
+        subtitle = record.status or "no step reached"
+    return {
+        "url": record_url(record.repository),
+        "title": f"Promotion path: {record.repository}",
+        "subtitle": subtitle,
+        "metadata": {"schema": _RECORD_SCHEMA, "status": record.status, "atLastStep": record.at_last_step,
+                     "noPart": record.no_part, "writtenAt": _utc_text(record.written_at)},
+    }
+
+
+def decode_records(attachments: Sequence[dict]) -> list[PathRecord]:
+    """The path records among an issue's attachments, in order. A record is recognized by its URL
+    shape and `metadata.schema == 1`; every other attachment is ignored, and so is a record whose
+    metadata is malformed (a missing record holds an issue, which is the safe outcome)."""
+    records = []
+    for attachment in attachments:
+        match = _RECORD_URL.match(attachment.get("url") or "")
+        metadata = attachment.get("metadata")
+        if not match or not isinstance(metadata, Mapping):
+            continue
+        schema = metadata.get("schema")
+        status = metadata.get("status")
+        at_last_step = metadata.get("atLastStep")
+        no_part = metadata.get("noPart")
+        written_at = _read_time(metadata.get("writtenAt"))
+        if (schema != _RECORD_SCHEMA or isinstance(schema, bool) or written_at is None
+                or not isinstance(at_last_step, bool) or not isinstance(no_part, bool)
+                or "status" not in metadata or not (status is None or isinstance(status, str))):
+            continue
+        records.append(PathRecord(match.group(1), status, at_last_step, no_part, written_at))
+    return records
+
+
+def _pr_state(value: object, merged_at: datetime | None) -> str:
+    """Linear's PR state as "open", "merged", or "closed". A draft and any unrecognized value are open,
+    the safe direction because an open PR blocks. A merge needs its time to judge a record, so a
+    merged PR without one is open too, and a closed PR that carries a merge time is merged."""
+    state = value.lower() if isinstance(value, str) else ""
+    if state == "closed":
+        return "merged" if merged_at is not None else "closed"
+    if state == "merged" and merged_at is not None:
+        return "merged"
+    return "open"
+
+
+def linked_prs(attachments: Sequence[dict]) -> list[LinkedPR]:
+    """The GitHub PRs among an issue's attachments, in order: repository and number from the URL,
+    state and merge time from the metadata keys named in PR_ATTACHMENT_FIELDS. Other attachments,
+    path records included, are ignored."""
+    prs = []
+    for attachment in attachments:
+        match = _PR_URL.match(attachment.get("url") or "")
+        if not match:
+            continue
+        metadata = attachment.get("metadata")
+        metadata = metadata if isinstance(metadata, Mapping) else {}
+        merged_at = _read_time(metadata.get(PR_ATTACHMENT_FIELDS["merged_at"]))
+        state = _pr_state(metadata.get(PR_ATTACHMENT_FIELDS["state"]), merged_at)
+        prs.append(LinkedPR(match.group(1), int(match.group(2)), state, merged_at if state == "merged" else None))
+    return prs
+
+
+def _latest_records(others: Sequence[PathRecord], own_repository: str) -> dict[str, PathRecord]:
+    """Each other repository's newest record. This repository's own record, which the caller
+    replaces, is not another part."""
+    latest: dict[str, PathRecord] = {}
+    for record in others:
+        kept = latest.get(record.repository)
+        if record.repository != own_repository and (kept is None or record.written_at > kept.written_at):
+            latest[record.repository] = record
+    return latest
+
+
+def _latest_merges(linked: Sequence[LinkedPR], own_repository: str) -> dict[str, datetime | None]:
+    """The latest merge time among each other repository's linked PRs; None for a repository whose
+    linked PRs were all closed unmerged."""
+    latest: dict[str, datetime | None] = {}
+    for pr in linked:
+        if pr.repository == own_repository:
+            continue
+        merged = latest.get(pr.repository)
+        if pr.merged_at is not None and (merged is None or pr.merged_at > merged):
+            merged = pr.merged_at
+        latest[pr.repository] = merged
+    return latest
+
+
+def spanning_target(identifier: str, own: PathRecord, others: Sequence[PathRecord],
+                    linked: Sequence[LinkedPR]) -> tuple[str | None, str | None]:
+    """The status a spanning issue should be at, as this repository sees it (spec section 3,
+    "Spanning repositories"): (status, report). A status of None holds the issue; the report, at
+    most one, says why. `others` are the other repositories' records and `linked` every linked PR.
+
+    In order: any open linked PR holds silently (several-PRs rule; the open-PR report is the
+    rule's). Each other repository with a linked PR needs a record written at or after its latest
+    merge, and the first without one (sorted) is reported. Records that say no part are then set
+    aside. This repository writes nothing when it has no part or reached no step. Another part that
+    is not at its last step and is not at this repository's status holds the issue, reported as
+    disagreeing. Otherwise this repository's status is the target; when every part is at its last
+    step with differing statuses, only the first repository in sorted order writes.
+    """
+    if any(pr.state == "open" for pr in linked):
+        return None, None
+    records = _latest_records(others, own.repository)
+    for repository, merged_at in sorted(_latest_merges(linked, own.repository).items()):
+        record = records.get(repository)
+        if record is None or (merged_at is not None and record.written_at < merged_at):
+            return None, f"spans repositories: {identifier} (no record from {repository})"
+    if own.no_part or own.status is None:
+        return None, None
+    parts = [record for record in records.values() if not record.no_part]
+    if any(not part.at_last_step and part.status != own.status for part in parts):
+        return None, f"spans repositories: paths disagree: {identifier}"
+    if own.at_last_step and any(part.status != own.status for part in parts):
+        if own.repository != min(part.repository for part in [own, *parts]):
+            return None, None
+    return own.status, None
