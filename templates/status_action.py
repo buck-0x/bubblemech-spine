@@ -8,9 +8,11 @@ Sections, in file order:
   Contract: read the tracker contract (docs/agents/issue-tracker.md).
   Linking: decide which Linear issues a pull request links as evidence.
   Git: follow a pull request's merge commit across squash and rebase hops to the path steps.
+  Release: decide whether the last branch step's carrier commit reached the release record.
 """
 
 import base64
+import fnmatch
 import os
 import pathlib
 import re
@@ -554,3 +556,75 @@ def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequ
                 reach = Reach(index, carrier)
                 break
     return reach
+
+
+# ---------------------------------------------------------------------------
+# Release: has the carrier at the last branch step reached the release record
+# ---------------------------------------------------------------------------
+
+# The run a deployment status came from, named by its log URL: .../actions/runs/<id>[/job/<n>]. The
+# id is bounded so an absurd number in a status written by anyone with deploy rights is no run id.
+_RUN_URL = re.compile(r"/actions/runs/(\d{1,18})(?!\d)")
+
+
+def tag_matches(tag: str, record: ReleaseRecord) -> bool:
+    """Whether a tag name satisfies a `tags` record: the whole name matches the glob, and the
+    `except` glob, when there is one, does not. Matching is case-sensitive."""
+    if not fnmatch.fnmatchcase(tag, record.pattern):
+        return False
+    return record.exclude is None or not fnmatch.fnmatchcase(tag, record.exclude)
+
+
+def _deployed(carrier: str, record: ReleaseRecord, git: Git, github) -> bool:
+    """Whether a deployment to the record's environment holds the carrier and succeeded in a run of
+    the named workflow.
+
+    A deployment whose commit is not in the checkout is skipped: an unknown commit cannot be shown
+    to contain the carrier, and holding the release step back only delays it. GitHub's deployment
+    names no workflow, so the run comes from a success status's log URL; when no success status
+    has one, the workflow's successful runs for the deployment's commit stand in.
+    """
+    for deployment in github.deployments(record.environment):
+        sha = deployment["sha"]
+        if not git.has_commit(sha) or not git.is_ancestor(carrier, sha):
+            continue
+        successes = [s for s in github.deployment_statuses(deployment["id"]) if s.get("state") == "success"]
+        run_ids = dict.fromkeys(int(m[1]) for s in successes if (m := _RUN_URL.search(s.get("log_url") or "")))
+        if run_ids:
+            if any(github.run(run_id)["name"] == record.workflow for run_id in run_ids):
+                return True
+        elif successes and any(r.get("conclusion") == "success"
+                               for r in github.workflow_runs(record.workflow, sha)):
+            return True
+    return False
+
+
+def release_reached(carrier: str | None, record: ReleaseRecord, git: Git, github) -> bool:
+    """Whether the release record contains the carrier, the commit at the last branch step.
+
+    - tags: a tag that contains the carrier matches the record's glob.
+    - github-releases: a published release (neither draft nor prerelease) whose tag contains it.
+    - deploy: see `_deployed`.
+
+    `via <workflow>` on a tags or GitHub Releases record only adds a trigger to the status workflow,
+    so `record.workflow` matters here for `deploy` alone. No carrier (the PR reached no branch step)
+    reaches nothing. A GitHistoryError from Git, and any exception from `github`, propagate.
+
+    `github` supplies the dict fields named: releases() -> tag_name, draft, prerelease;
+    deployments(environment) -> id, sha; deployment_statuses(id) -> state, log_url;
+    run(run_id) -> name; workflow_runs(name, head_sha) -> conclusion.
+    """
+    if carrier is None:
+        return False
+    if record.kind == "deploy":
+        return _deployed(carrier, record, git, github)
+    if record.kind not in ("tags", "github-releases"):
+        raise ValueError(f"unknown release record kind {record.kind!r}")
+    tags = git.tags_containing(carrier)
+    if not tags:  # no tag contains the carrier, so neither record kind can hold it: skip the GitHub call
+        return False
+    if record.kind == "tags":
+        return any(tag_matches(tag, record) for tag in tags)
+    containing = set(tags)
+    return any(not rel["draft"] and not rel["prerelease"] and rel["tag_name"] in containing
+               for rel in github.releases())
