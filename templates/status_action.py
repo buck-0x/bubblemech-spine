@@ -9,6 +9,7 @@ Sections, in file order:
   Linking: decide which Linear issues a pull request links as evidence.
   Git: follow a pull request's merge commit across squash and rebase hops to the path steps.
   Release: decide whether the last branch step's carrier commit reached the release record.
+  Rule: order the team's statuses, combine an issue's evidence, find holds, and decide its status.
 """
 
 import base64
@@ -628,3 +629,269 @@ def release_reached(carrier: str | None, record: ReleaseRecord, git: Git, github
     containing = set(tags)
     return any(not rel["draft"] and not rel["prerelease"] and rel["tag_name"] in containing
                for rel in github.releases())
+
+
+# ---------------------------------------------------------------------------
+# Rule: the order of statuses, an issue's evidence and holds, and the status to set (spec section 4)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class State:
+    """A Linear workflow state. type is Linear's category: backlog, triage, unstarted, started,
+    completed, or canceled."""
+
+    id: str
+    name: str
+    type: str
+
+
+@dataclass(frozen=True)
+class Issue:
+    """A Linear issue as the rule reads it; children and blockers are issue identifiers."""
+
+    id: str
+    identifier: str
+    team_id: str
+    state: State
+    labels: frozenset[str]
+    description: str
+    children: tuple[str, ...] = ()
+    blockers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Change:
+    """One status change from an issue's history; from_state is None when the history names none."""
+
+    at: datetime
+    from_state: State | None
+    to_state: State
+
+
+_NOT_STARTED = ("backlog", "triage", "unstarted")
+_ROLE_LABELS = {key: label for label, key in _ROLE_KEYS.items()}
+_FIRST_PATH_RANK = 3  # after the not-started states (0), In Progress (1), and In Review (2)
+
+
+def _check_distinct(contract: Contract) -> None:
+    """Spec section 1: branch rows name distinct branches, and each path status differs from the
+    other rows' statuses, from every role status, and from every mapped release stage."""
+    branches = [step.branch for step in contract.branch_steps]
+    statuses = [step.status for step in contract.steps]
+    for branch in branches:
+        if branches.count(branch) > 1:
+            raise ContractError(f"Promotion path names branch '{branch}' in more than one row")
+    for status in statuses:
+        if statuses.count(status) > 1:
+            raise ContractError(f"Promotion path names status '{status}' in more than one row")
+        for key, role_status in contract.roles.items():
+            if status == role_status:
+                raise ContractError(f"Promotion path status '{status}' is also the {_ROLE_LABELS[key]} role's "
+                                    "status; a path status must differ from every role status")
+        for stage, stage_status in contract.stages.items():
+            if status == stage_status:
+                raise ContractError(f"Promotion path status '{status}' is also the {stage} stage's status; "
+                                    "a path status must differ from every mapped release stage")
+
+
+class Order:
+    """The rule's order of a team's statuses, checked against the contract.
+
+    Ranks: backlog, triage, and unstarted states 0; In Progress 1; In Review 2; the path's statuses
+    3 and up, in path order. Outside the order (rank None): Needs Human, the mapped release stages,
+    the statuses merged in another repository, any other started state, and any completed or
+    canceled state off the path. Role statuses are matched by the contract's names.
+
+    Raises ContractError when the contract breaks a path rule: a branch or status named twice, a
+    path status shared with a role or a stage, a path status or the In Progress or In Review status
+    missing on the team, or a path status of the wrong type (the last completed, the rest started).
+    """
+
+    def __init__(self, contract: Contract, states: Sequence[State]):
+        _check_distinct(contract)
+        by_name = {s.name: s for s in states}
+        for step in contract.steps:
+            if step.status not in by_name:
+                raise ContractError(
+                    f"the team has no status named '{step.status}', which the Promotion path names")
+        for key in ("in_progress", "in_review"):
+            if contract.roles[key] not in by_name:
+                raise ContractError(
+                    f"the team has no status named '{contract.roles[key]}' for the {_ROLE_LABELS[key]} role; "
+                    "the contract's `Role statuses` line may need updating")
+        self._steps = tuple(by_name[step.status] for step in contract.steps)
+        for earlier in self._steps[:-1]:
+            if earlier.type != "started":
+                raise ContractError(
+                    f"Promotion path status '{earlier.name}' must be a started state, not {earlier.type}")
+        if self._steps[-1].type != "completed":
+            raise ContractError(f"Promotion path's last status '{self._steps[-1].name}' must be a completed "
+                                f"state, not {self._steps[-1].type}")
+        self._path_index = {s.name: i for i, s in enumerate(self._steps)}
+        self._role_ranks = {contract.roles["in_progress"]: 1, contract.roles["in_review"]: 2}
+        self._unranked = {contract.roles["needs_human"], *contract.stage_statuses, *contract.also_merged}
+
+    def rank(self, state: State) -> int | None:
+        if state.name in self._path_index:
+            return _FIRST_PATH_RANK + self._path_index[state.name]
+        if state.name in self._role_ranks:
+            return self._role_ranks[state.name]
+        if state.name in self._unranked or state.type not in _NOT_STARTED:
+            return None
+        return 0
+
+    def step_state(self, index: int) -> State:
+        return self._steps[index]
+
+    def step_index(self, state: State) -> int | None:
+        """A path status's step; any completed state counts as the last step."""
+        if state.name in self._path_index:
+            return self._path_index[state.name]
+        return len(self._steps) - 1 if state.type == "completed" else None
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """An issue's evidence in this repository (spec section 3).
+
+    index is the evidenced step: the lowest step every evidence PR reached. It is None when an
+    evidence PR reached no step (off_path), a closing-linked PR is open (open_prs), or there is no
+    evidence PR. latest_merge is the last evidence merge, from which status changes can hold.
+    """
+
+    index: int | None
+    latest_merge: datetime | None
+    open_prs: tuple[PR, ...]
+    off_path: tuple[PR, ...]
+    prs: tuple[PR, ...]
+
+
+def aggregate(evidence_prs: Sequence[PR], reaches: Mapping[int, Reach],
+              open_closing_prs: Sequence[PR]) -> Evidence:
+    """Combine an issue's evidence PRs (with their reaches, keyed by PR number) and its open
+    closing-linked PRs. The caller has already raised a release-record reach to the release row."""
+    prs = tuple(evidence_prs)
+    off_path = tuple(pr for pr in prs if reaches[pr.number].index is None)
+    open_prs = tuple(open_closing_prs)
+    index = None
+    if prs and not off_path and not open_prs:
+        index = min(reaches[pr.number].index for pr in prs)
+    latest_merge = max((pr.merged_at for pr in prs if pr.merged_at is not None), default=None)
+    return Evidence(index, latest_merge, open_prs, off_path, prs)
+
+
+def find_hold(history: Sequence[Change], since: datetime, evidenced_rank: int, order: Order) -> Change | None:
+    """The status change that holds an issue back, or None (spec section 4, "Holds").
+
+    Only changes after `since`, the latest evidence merge, count, taken in time order, and
+    direction alone decides. A change is backward when it lands in the order below the evidenced
+    rank, coming from a higher rank or from outside the order (Needs Human, completed, canceled).
+    A forward change, from a lower rank to a higher one, ends any hold before it. The latest
+    backward change that no later forward change ended is the hold.
+    """
+    hold = None
+    for change in sorted((c for c in history if c.at > since), key=lambda c: c.at):
+        source = None if change.from_state is None else order.rank(change.from_state)
+        target = order.rank(change.to_state)
+        if target is None:
+            continue
+        if (source is None or source > target) and target < evidenced_rank:
+            hold = change
+        elif source is not None and source < target:
+            hold = None
+    return hold
+
+
+@dataclass(frozen=True)
+class Decision:
+    """The rule's outcome for one issue: the status to set (None leaves it) and the reports.
+    `run` fills cause."""
+
+    identifier: str
+    target: State | None
+    reports: tuple[str, ...] = ()
+    cause: str | None = None
+
+
+def _days_before(moment: datetime, now: datetime) -> int:
+    return (now - moment).days  # whole days, rounded down
+
+
+def decide(issue: Issue, evidence: Evidence, history: Sequence[Change], contract: Contract,
+           order: Order, now: datetime) -> Decision:
+    """Apply the reconciliation rule to one issue (spec section 4).
+
+    Guards, in order: an issue on another team, a release-scope issue, and a completed or canceled
+    issue are left alone with no report. Otherwise each off-path PR and then each open PR is
+    reported, in PR-number order, whatever follows. Without an evidenced step nothing more happens.
+    A status outside the order is reported as not advanced, a status past the evidence as ahead of
+    it, and a hold as held; a status at the evidenced step stays. Otherwise the target is the
+    evidenced step's status.
+    """
+    identifier = issue.identifier
+    if (issue.team_id != contract.team_id or contract.scope_label in issue.labels
+            or issue.state.type in ("completed", "canceled")):
+        return Decision(identifier, None)
+    reports = [f"path evidence off-path: {identifier} (PR #{pr.number} into {pr.base_ref}, "
+               f"merged {_days_before(pr.merged_at, now)} days ago)"
+               for pr in sorted(evidence.off_path, key=lambda pr: pr.number)]
+    reports += [f"path open PR: {identifier} (PR #{pr.number}, open {_days_before(pr.created_at, now)} days)"
+                for pr in sorted(evidence.open_prs, key=lambda pr: pr.number)]
+    if evidence.index is None:
+        return Decision(identifier, None, tuple(reports))
+
+    current = order.rank(issue.state)
+    evidenced = order.rank(order.step_state(evidence.index))
+    target = None
+    if current is None:
+        reports.append(f"path not advanced: {identifier} (at {issue.state.name})")
+    elif current > evidenced:
+        reports.append(f"path ahead of evidence: {identifier}")
+    elif hold := find_hold(history, evidence.latest_merge, evidenced, order):
+        reports.append(f"path held: {identifier} (moved back to {hold.to_state.name})")
+    elif current < evidenced:
+        target = order.step_state(evidence.index)
+    return Decision(identifier, target, tuple(reports))
+
+
+_SPEC_PERMALINK_LINE = re.compile(
+    r"^Spec: https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{7,40}/docs/specs/\S", re.M)
+_PROVENANCE_LINE = re.compile(r"^\s*Migrated from ", re.M)
+
+
+def is_to_spec_parent(issue: Issue) -> bool:
+    """The contract's to-spec parent ("Publishing specs (to-spec)"): the `agent` label, a description
+    line starting `Spec: ` with a commit-pinned permalink to a file under docs/specs/, and no
+    `Migrated from` provenance line. The caller keeps to the configured project's issues."""
+    return ("agent" in issue.labels and bool(_SPEC_PERMALINK_LINE.search(issue.description))
+            and not _PROVENANCE_LINE.search(issue.description))
+
+
+def parent_cap(child_indexes: Mapping[str, int | None], canceled: set[str]) -> int | None:
+    """The highest step a to-spec parent may reach (spec section 9): the lowest step reached by a
+    sub-issue that is not canceled. None when one of them reached no step, or when none remains
+    (every sub-issue canceled, which the caller reports)."""
+    indexes = [index for child, index in child_indexes.items() if child not in canceled]
+    if not indexes or None in indexes:
+        return None
+    return min(indexes)
+
+
+def linear_merge_state(state: State, contract: Contract) -> str:
+    """Whether Linear's status says an issue has merged, for rules that read merged from Linear rather
+    than from Git (spec section 1, "Merged and closed"): "merged", "canceled", "open", or "unknown".
+
+    A completed state, a non-final path status, and a status merged in another repository are merged.
+    Backlog, triage, and unstarted states, In Progress, In Review, and Needs Human are open. Any other
+    state, a mapped release stage included, is unknown.
+    """
+    if state.type == "completed":
+        return "merged"
+    if state.type == "canceled":
+        return "canceled"
+    if state.name in {step.status for step in contract.steps[:-1]} | contract.also_merged:
+        return "merged"
+    if state.name in contract.stage_statuses:
+        return "unknown"
+    open_roles = {contract.roles[key] for key in ("in_progress", "in_review", "needs_human")}
+    return "open" if state.name in open_roles or state.type in _NOT_STARTED else "unknown"
