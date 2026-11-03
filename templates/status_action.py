@@ -6,10 +6,12 @@ Standard library only; Python 3.10 or newer.
 
 Sections, in file order:
   Contract: read the tracker contract (docs/agents/issue-tracker.md).
+  Linking: decide which Linear issues a pull request links as evidence.
 """
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
 
 
 # ---------------------------------------------------------------------------
@@ -266,3 +268,113 @@ def parse_contract(text: str, default_branch: str) -> Contract:
         scope_label=label[1],
         secret_store=secret_store,
     )
+
+
+# ---------------------------------------------------------------------------
+# Linking: which Linear identifiers a pull request links as evidence
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class PR:
+    """A pull request as the Action reads it from GitHub. state is "open", "closed", or "merged"."""
+
+    number: int
+    title: str
+    body: str
+    head_ref: str
+    base_ref: str
+    state: str
+    created_at: datetime
+    merged_at: datetime | None
+    merge_commit_sha: str | None
+    head_sha: str
+
+
+# Linear's closing magic words, copied from https://linear.app/docs/github on 2026-11-02. A merged PR
+# with one of them before an identifier applies the team's "On PR or commit merge" status. The page's
+# non-closing words (ref, refs, references, part of, contributes to, toward, towards) and relation
+# words (relates to, related to) link a PR without closing, so they stay out. The list grew twice in
+# 2026 (the complete* and implement* forms, then `linear issue`); recheck it whenever the script changes.
+CLOSING_WORDS: tuple[str, ...] = (
+    "close", "closes", "closed", "closing",
+    "fix", "fixes", "fixed", "fixing",
+    "resolve", "resolves", "resolved", "resolving",
+    "complete", "completes", "completed", "completing",
+    "implement", "implements", "implemented", "implementing",
+    "linear issue",
+)
+
+# An identifier after one of these words in a PR title or description is never linked, even when the
+# branch name carries it.
+_SUPPRESSING_WORDS = ("skip", "ignore")
+
+
+def _id_pattern(team_key: str) -> str:
+    """One identifier of this team, as a whole segment: ENG-142 but not ENGX-1 or PREENG-2."""
+    return rf"(?<![A-Za-z0-9]){re.escape(team_key)}-\d+(?![0-9])"
+
+
+def _words_pattern(words: tuple[str, ...]) -> str:
+    """The words as a whole-word alternation; a space inside a word matches any run of whitespace."""
+    longest_first = sorted(words, key=len, reverse=True)
+    alternatives = "|".join(r"\s+".join(map(re.escape, w.split())) for w in longest_first)
+    return rf"(?<![A-Za-z0-9])(?:{alternatives})(?![A-Za-z0-9])"
+
+
+def _identifiers(text: str, team_key: str) -> set[str]:
+    """Every identifier of the team in `text`, upper-cased."""
+    return {m[0].upper() for m in re.finditer(_id_pattern(team_key), text, re.IGNORECASE)}
+
+
+def _ids_after(words: tuple[str, ...], text: str, team_key: str) -> set[str]:
+    """Identifiers of the team that follow one of `words`, including the rest of a list.
+
+    The list may be comma-separated or joined with `and`, an identifier may be a markdown
+    link's text, and the word may take a colon: "Fixes ENG-1, [ENG-2](https://...) and ENG-3".
+    """
+    ident = _id_pattern(team_key)
+    link = rf"\[\s*({ident})\s*\]\([^)\s]*\)"  # only the link's text names the issue
+    item = rf"(?:{link}|{ident})"
+    separator = r"(?:\s*,\s*(?:and\s+)?|\s+and\s+)"
+    run = re.compile(rf"{_words_pattern(words)}\s*:?\s*({item}(?:{separator}{item})*)", re.IGNORECASE)
+    found: set[str] = set()
+    for m in run.finditer(text):
+        found |= {(i[1] or i[2]).upper() for i in re.finditer(rf"{link}|({ident})", m[1], re.IGNORECASE)}
+    return found
+
+
+def closing_ids(text: str, team_key: str) -> set[str]:
+    """Identifiers that a closing word applies to in `text` (a PR title or description)."""
+    return _ids_after(CLOSING_WORDS, text, team_key)
+
+
+def branch_ids(head_ref: str, team_key: str) -> set[str]:
+    """Identifiers of the team named as a whole segment of a branch name, for example eng-142."""
+    return _identifiers(head_ref, team_key)
+
+
+def mentioned_ids(pr: PR, team_key: str) -> set[str]:
+    """Every identifier of the team in the title, description, or branch, whatever word precedes it."""
+    return (_identifiers(pr.title, team_key) | _identifiers(pr.body, team_key)
+            | branch_ids(pr.head_ref, team_key))
+
+
+_REVERT_BRANCH = re.compile(r"revert-\d+-")
+
+
+def is_revert(pr: PR) -> bool:
+    """A revert PR: GitHub's `revert-<number>-<branch>` head branch or a `Revert "` title."""
+    return bool(_REVERT_BRANCH.match(pr.head_ref)) or pr.title.startswith('Revert "')
+
+
+def evidence_ids(pr: PR, team_key: str) -> set[str]:
+    """Identifiers this PR links with full automation: a closing word in the title or description, or
+    the identifier as a segment of the head branch. `skip` or `ignore` before an identifier removes
+    it for the whole PR, branch link included. A revert PR is evidence for nothing."""
+    if is_revert(pr):
+        return set()
+    linked = (closing_ids(pr.title, team_key) | closing_ids(pr.body, team_key)
+              | branch_ids(pr.head_ref, team_key))
+    suppressed = (_ids_after(_SUPPRESSING_WORDS, pr.title, team_key)
+                  | _ids_after(_SUPPRESSING_WORDS, pr.body, team_key))
+    return linked - suppressed
