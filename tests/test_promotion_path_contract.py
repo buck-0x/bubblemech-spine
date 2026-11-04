@@ -576,6 +576,18 @@ class ValidationTest(unittest.TestCase):
         self.assertIn("migrate-linear-tracking", row)
         self.assertIn("UNVERIFIED", row)
 
+    def test_status_action_row_reads_each_file_on_the_branch_that_runs_it(self):
+        row = table_row(self.ref, "Status Action / repository")
+        self.assertNotIn("are installed on the default branch", row)
+        self.assertIn("`.github/workflows/status-action.yml` is installed on the default branch", row)
+        self.assertIn("and on the entry branch", row)
+        self.assertIn("`.github/scripts/status_action.py` on the entry branch", row)
+        self.assertIn("not required, and not checked, on the default branch", row)
+        checks = section(self.ref, "### Path checks")
+        self.assertIn('git show "$remote/$entry:.github/scripts/status_action.py"', checks)
+        self.assertIn('for branch in "$default" "$entry"', checks)
+        self.assertNotIn("Compare against the default branch's copy of each file", checks)
+
     def test_loops_row_is_informational_and_never_fails(self):
         row = table_row(self.ref, "Loops / team and workspace")
         self.assertIn("Informational", row)
@@ -802,6 +814,8 @@ class MigrationTest(unittest.TestCase):
         self.assertIn("templates/status_action.py", body)
         self.assertIn("a replacement for each file that differs", body)
         self.assertIn("never edits the workflow by hand", body)
+        self.assertIn("the workflow as installed on the default branch and on the entry branch", body)
+        self.assertIn("the script as installed on the entry branch", body)
 
     def test_wayfinding_closedness_flag(self):
         body = self.item("- Wayfinding closed-ness:")
