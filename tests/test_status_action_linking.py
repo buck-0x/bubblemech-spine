@@ -36,11 +36,38 @@ class ClosingIdsTests(unittest.TestCase):
                          {"ENG-5"})
 
     def test_spacing_and_colon_forms(self):
-        for text in ("Fixes ENG-1", "Fixes: ENG-1", "Fixes : ENG-1", "Fixes:ENG-1", "Fixes\nENG-1",
-                     "Fixes\n\nENG-1", "Fixes\t ENG-1"):
+        for text in ("Fixes ENG-1", "Fixes: ENG-1", "Fixes : ENG-1", "Fixes:ENG-1", "Fixes\t ENG-1",
+                     "Fixes:\tENG-1", "Done.\nFixes ENG-1\n"):
             self.assertEqual(sa.closing_ids(text, "ENG"), {"ENG-1"}, repr(text))
         for text in ("FixesENG-1", "Fixes :: ENG-1", "Fixes - ENG-1"):
             self.assertEqual(sa.closing_ids(text, "ENG"), set(), repr(text))
+
+    def test_a_closing_word_does_not_reach_across_a_line_break(self):
+        # Over-linking would move an issue past its real evidence, so a line break ends the run.
+        for text in ("this fixes\n\nENG-12 remains open", "Fixes\nENG-12", "Fixes:\nENG-12",
+                     "Fixes \r\nENG-12", "Fixes ENG-1,\n\nENG-12 is next", "Fixes ENG-1 and\nENG-12 is next"):
+            self.assertEqual(sa.closing_ids(text, "ENG") - {"ENG-1"}, set(), repr(text))
+
+    def test_a_url_stops_before_trailing_punctuation(self):
+        for mark in (".", ";", ":", "!", "?", "..."):
+            text = f"Fixes https://linear.app/x/issue/ENG-5/slug{mark} And ENG-6 is next"
+            self.assertEqual(sa.closing_ids(text, "ENG"), {"ENG-5"}, text)
+        self.assertEqual(sa.closing_ids("Fixes https://linear.app/x/issue/ENG-5. And ENG-6", "ENG"), {"ENG-5"})
+        self.assertEqual(sa.closing_ids("Fixes https://linear.app/x/issue/ENG-5/; and ENG-6", "ENG"), {"ENG-5"})
+
+    def test_single_line_forms_still_link(self):
+        cases = {
+            "Fixes https://linear.app/x/issue/ENG-5/slug.": {"ENG-5"},
+            "Fixes https://linear.app/x/issue/ENG-5/slug and ENG-6": {"ENG-5", "ENG-6"},
+            "Fixes https://linear.app/x/issue/ENG-5/a.b-c?x=1#y, ENG-6": {"ENG-5", "ENG-6"},
+            "Fixes https://linear.app/x/issue/ENG-5/, and ENG-6.": {"ENG-5", "ENG-6"},
+            "Closes: ENG-1, ENG-2, and ENG-3.": {"ENG-1", "ENG-2", "ENG-3"},
+            "Fixes [ENG-1](https://linear.app/x/issue/ENG-1) and ENG-2;": {"ENG-1", "ENG-2"},
+            "Line one.\nResolves ENG-7\nLine three mentions ENG-8.": {"ENG-7"},
+        }
+        for text, expected in cases.items():
+            self.assertEqual(sa.closing_ids(text, "ENG"), expected, repr(text))
+
 
     def test_list_forms(self):
         self.assertEqual(sa.closing_ids("Resolves ENG-1,ENG-2", "ENG"), {"ENG-1", "ENG-2"})
@@ -175,6 +202,10 @@ class EvidenceIdsTests(unittest.TestCase):
         body = "Fixes ENG-1, ENG-2. Skip https://linear.app/ws/issue/ENG-2/slug"
         self.assertEqual(sa.evidence_ids(pr(body=body), "ENG"), {"ENG-1"})
 
+    def test_skip_still_reaches_across_a_line_break(self):
+        # Suppressing more is the safe direction, so skip keeps its reach over line breaks.
+        self.assertEqual(sa.evidence_ids(pr(body="skip\n\nENG-7", head="eng-7-x"), "ENG"), set())
+
     def test_a_skip_for_another_team_changes_nothing(self):
         self.assertEqual(sa.evidence_ids(pr(body="skip OPS-1. Fixes ENG-1"), "ENG"), {"ENG-1"})
 
@@ -193,6 +224,14 @@ class UntrustedTextTests(unittest.TestCase):
                     started = time.perf_counter()
                     sa.evidence_ids(pr(title=body, body=body), "ENG")
                     self.assertLess(time.perf_counter() - started, 1.0)
+
+    def test_a_long_punctuation_tail_on_a_url_is_linear_time(self):
+        for tail in ("." * 50_000, ".;" * 25_000, "a." * 25_000):
+            body = "Fixes https://linear.app/ws/issue/ENG-1/" + tail + " and ENG-2"
+            with self.subTest(tail=tail[:4]):
+                started = time.perf_counter()
+                sa.evidence_ids(pr(title=body, body=body), "ENG")
+                self.assertLess(time.perf_counter() - started, 1.0)
 
 
 class ClosingWordListTests(unittest.TestCase):

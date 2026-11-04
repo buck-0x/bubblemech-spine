@@ -350,22 +350,30 @@ def _identifiers(text: str, team_key: str) -> set[str]:
     return {m[0].upper() for m in re.finditer(_id_pattern(team_key), text, re.IGNORECASE)}
 
 
-def _ids_after(words: tuple[str, ...], text: str, team_key: str) -> set[str]:
+def _ids_after(words: tuple[str, ...], text: str, team_key: str, *, across_lines: bool = False) -> set[str]:
     """Identifiers of the team that follow one of `words`, including the rest of a list.
 
     An identifier may be bare, a markdown link's text, or the path of a Linear issue URL; a list
     is comma-separated or joined with `and`; the word may take a colon:
     "Fixes ENG-1, [ENG-2](https://...) and https://linear.app/ws/issue/ENG-3/slug".
 
+    Linking too much is the unsafe direction (a false evidence PR moves an issue past its real
+    evidence), so by default the gaps after the word and between list items are horizontal
+    whitespace only, and a URL stops before trailing punctuation: "Fixes <url>/slug. And ENG-6"
+    links only the URL's issue. `across_lines` lets the gaps span line breaks, for the suppressing
+    words, where reaching further is the safe direction.
+
     The text is untrusted, so adjacent quantifiers that can match the same characters (such as
     `\\s*:?\\s*`) are avoided: a long run of whitespace must not backtrack quadratically.
     """
+    gap = r"\s" if across_lines else r"[ \t]"
     ident = _id_pattern(team_key)
     link = rf"\[\s*({ident})\s*\]\([^)\s]*\)"  # only the link's text names the issue
-    url = rf"https?://linear\.app/[^/\s]+/issue/({ident})(?:[/?#][^\s,)>\]]*)?"  # the path names it
+    # The path names the issue; the tail never ends in sentence punctuation.
+    url = rf"https?://linear\.app/[^/\s]+/issue/({ident})(?:[/?#](?:[^\s,)>\]]*[^\s,)>\].;:!?])?)?"
     item = rf"(?:{link}|{url}|({ident}))"
-    separator = r"(?:\s*,\s*(?:and\s+)?|\s+and\s+)"
-    run = re.compile(rf"{_words_pattern(words)}\s*(?::\s*)?({item}(?:{separator}{item})*)", re.IGNORECASE)
+    separator = rf"(?:{gap}*,{gap}*(?:and{gap}+)?|{gap}+and{gap}+)"
+    run = re.compile(rf"{_words_pattern(words)}{gap}*(?::{gap}*)?({item}(?:{separator}{item})*)", re.IGNORECASE)
     found: set[str] = set()
     for m in run.finditer(text):
         found |= {i[i.lastindex].upper() for i in re.finditer(item, m[1], re.IGNORECASE)}
@@ -404,8 +412,8 @@ def evidence_ids(pr: PR, team_key: str) -> set[str]:
         return set()
     linked = (closing_ids(pr.title, team_key) | closing_ids(pr.body, team_key)
               | branch_ids(pr.head_ref, team_key))
-    suppressed = (_ids_after(_SUPPRESSING_WORDS, pr.title, team_key)
-                  | _ids_after(_SUPPRESSING_WORDS, pr.body, team_key))
+    suppressed = (_ids_after(_SUPPRESSING_WORDS, pr.title, team_key, across_lines=True)
+                  | _ids_after(_SUPPRESSING_WORDS, pr.body, team_key, across_lines=True))
     return linked - suppressed
 
 
