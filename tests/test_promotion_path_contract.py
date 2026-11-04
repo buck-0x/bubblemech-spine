@@ -69,7 +69,7 @@ class TemplateTest(unittest.TestCase):
                      "In Review `In Review`, Needs Human `Needs Human`",
                      "- Secret store: `repository`"]:
             self.assertIn(line + "\n", self.path)
-        self.assertNotIn("Release record", "\n".join(l for l in unfenced.splitlines() if l.startswith("- Release")))
+        self.assertNotIn("\n- Release record:", unfenced)
 
     def test_release_row_is_bare_wherever_shown(self):
         self.assertIn("| release |", self.text)
@@ -85,6 +85,10 @@ class TemplateTest(unittest.TestCase):
         flow = bullet(self.text, "**Status flow:**")
         self.assertIn("never set a status ahead of its evidence", flow)
         self.assertIn("set the entry step's status", flow)
+        self.assertIn("The rule for every route: never set a status ahead of its evidence.", flow)
+        self.assertIn("`Status repaired to <status>: <cause>`", flow)
+        self.assertNotIn("do not set those two by hand", flow)
+        self.assertNotIn("happen automatically via PR magic words", flow)
 
     def test_closing_the_parent(self):
         body = bullet(self.text, "**Closing the parent:**")
@@ -97,7 +101,11 @@ class TemplateTest(unittest.TestCase):
 
     def test_retirement_trigger(self):
         body = section(self.text, "## Retiring specs and plans")
-        self.assertIn("has merged", body)
+        self.assertIn("a to-spec parent has merged (reached the entry step) and each implementation-scope child "
+                      "has merged or been canceled, retire its documents", body)
+        self.assertIn("the trigger is merged, not Done", body)
+        self.assertIn("for a release-scope parent the trigger stays Done", body)
+        self.assertNotIn("reaching Done", body)
 
     def test_branches_bullet_counts_as_merged(self):
         self.assertIn("counts as merged", bullet(self.text, "**Branches carry the identifier:**"))
@@ -115,6 +123,51 @@ class TemplateTest(unittest.TestCase):
     def test_default_merge_to_done_rule_is_conditional(self):
         scope = section(self.text, SCOPE_HEADING)
         self.assertRegex(scope, r"one-row path, the default merge-to-Done rule stays")
+
+    def test_explanations_never_shadow_a_parsed_line(self):
+        labels = ["Status driver", "Also merged on this team", "Role statuses", "Secret store", "Release record"]
+        unfenced = re.sub(r"```.*?```", "", self.path, flags=re.S)
+        for label in labels:
+            self.assertEqual(len(re.findall(r"(?m)^\s*[-*]\s+%s\s*:" % label, unfenced)),
+                             0 if label == "Release record" else 1, label)
+
+    def test_each_optional_line_can_be_omitted(self):
+        text = rendered(self.text)
+        defaults = {"Status driver": ("driver", "linear"), "Secret store": ("secret_store", "repository"),
+                    "Also merged on this team": ("also_merged", frozenset()),
+                    "Role statuses": ("roles", sa.parse_contract(text, "main").roles)}
+        for label, (attr, expected) in defaults.items():
+            line = re.search(r"(?m)^- %s:.*\n" % label, text)[0]
+            c = sa.parse_contract(text.replace(line, "", 1), "main")
+            self.assertEqual(getattr(c, attr), expected, label)
+            self.assertEqual(c.steps, (sa.Step("main", "Done"),), label)
+
+    def test_multi_row_example_parses_when_copied(self):
+        fenced = re.search(r"```markdown\n(.*?)```", self.path, re.S)[1]
+        text = rendered(self.text)
+        a = text.index(PATH_HEADING)
+        b = text.index(SCOPE_HEADING)
+        c = sa.parse_contract(text[:a] + PATH_HEADING + "\n\n" + fenced + "\n" + text[b:], "main")
+        self.assertEqual([s.status for s in c.steps], ["In Staging", "In Main", "Done"])
+        self.assertEqual((c.entry_branch, c.driver, c.secret_store), ("staging", "action", "repository"))
+        self.assertIsNotNone(c.release)
+        self.assertEqual(c.also_merged, frozenset())
+
+    def test_multi_row_default_merge_rule_and_path_facts(self):
+        self.assertIn("effective merge rule for targets outside the path must be \"no action\"", self.path)
+        self.assertIn("Release-scope issues stay off the path", self.path)
+        self.assertIn("long-lived and never rewritten", self.path)
+
+    def test_completion_trigger_by_scope(self):
+        done = bullet(self.text, "- **Completion:**")
+        self.assertIn("for an implementation-scope issue, when it has merged", done)
+        self.assertIn("for a release-scope issue, at completion as before", done)
+
+    def test_ready_for_dev_action_scope_and_canceled(self):
+        scope = section(self.text, SCOPE_HEADING)
+        self.assertIn("has not merged and was not canceled", scope)
+        self.assertIn("satisfies the line and is named as dropped", scope)
+        self.assertIn("Ready for Dev only, and only when a `## Release evidence` block exists", scope)
 
     def test_no_em_dash_outside_the_existing_literal(self):
         base = re.sub(r"UNVERIFIED — manual verification required", "", self.text)
