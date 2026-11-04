@@ -174,5 +174,98 @@ class TemplateTest(unittest.TestCase):
         self.assertNotIn("—", base)
 
 
+FUNDAMENTALS = ROOT / "references/fundamentals.md"
+LIFECYCLE = ROOT / "skills/linear-tracking/SKILL.md"
+PR_REVIEW = ROOT / "references/pr-review.md"
+
+
+def table_row(text, label):
+    """The one table row of `text` whose first cell is `label`."""
+    rows = [line for line in text.splitlines() if line.startswith("| %s |" % label)]
+    assert len(rows) == 1, (label, len(rows))
+    return rows[0]
+
+
+class LifecycleTest(unittest.TestCase):
+    def setUp(self):
+        self.fund = FUNDAMENTALS.read_text()
+        self.skill = LIFECYCLE.read_text()
+        self.review = PR_REVIEW.read_text()
+
+    def test_fundamentals_integration_rule_is_the_repair_rule(self):
+        rule = section(self.fund, "## GitHub integration rule")
+        self.assertIn("never set a status ahead of its evidence", rule)
+        self.assertIn("status Action", rule)
+        self.assertIn("`Status repaired to <status>: <cause>`", rule)
+        self.assertNotIn("never set them manually", rule)
+
+    def test_fundamentals_defines_merged_and_closed(self):
+        scope = section(self.fund, "## Completion scope")
+        self.assertIn("**Merged**", scope)
+        self.assertIn("**Closed**", scope)
+
+    def test_fundamentals_release_scope_sentence(self):
+        scope = section(self.fund, "## Completion scope")
+        self.assertIn("never by Linear's Git automation", scope)
+        self.assertNotIn("is set manually after the evidence is recorded", scope)
+
+    def test_fundamentals_escalation_names_the_action(self):
+        self.assertIn("status Action", section(self.fund, "## Escalation criteria"))
+
+    def test_fundamentals_section_count_unchanged(self):
+        self.assertEqual(len(re.findall(r"(?m)^## ", self.fund)), 11)
+
+    def test_start_row_reads_blockers_as_merged_or_canceled(self):
+        row = table_row(self.skill, "Start work")
+        self.assertNotIn("closed when completed or canceled", row)
+        self.assertIn("merged (reached the entry step) or was canceled", row)
+
+    def test_resume_row_rechecks_blockers_as_merged(self):
+        self.assertIn("merged", table_row(self.skill, "Resume or recover context"))
+
+    def test_finish_repair_line_and_integration_off_route(self):
+        self.assertIn("`Status repaired to <status>: <cause>`", section(self.skill, "## Finish once"))
+        row = table_row(self.skill, "Finish implementation")
+        self.assertIn("only the entry status", row)
+        self.assertNotIn("manual transitions without it", row)
+        self.assertIn("last unmerged implementation dependency", row)
+
+    def test_finish_repair_never_fights_the_action(self):
+        finish = section(self.skill, "## Finish once")
+        self.assertIn("never fight", finish)
+        self.assertIn("A stacked PR merged into a feature branch sets nothing", finish)
+
+    def test_release_row_has_no_closed_dependencies(self):
+        row = table_row(self.skill, "Advance a release stage")
+        self.assertNotIn("closed implementation dependencies", row)
+        self.assertIn("merged implementation dependencies", row)
+
+    def test_to_spec_paragraph_keys_to_merged(self):
+        finish = section(self.skill, "## Finish once")
+        self.assertIn("last unmerged sub-issue", finish)
+        self.assertNotIn("last open sub-issue", finish)
+        self.assertNotIn("closed and no PR remains", finish)
+
+    def test_implement_spec_row_counts_as_merged(self):
+        row = table_row(self.skill, "mattpocock `implement-spec` integration branch")
+        self.assertIn("counts as merged", row)
+        self.assertNotIn("counts as closed", row)
+
+    def test_pending_review_is_qualified_by_the_entry_step(self):
+        finish = section(self.skill, "## Finish once")
+        self.assertRegex(finish, r"Report pending review as pending, not as having reached the entry step")
+        self.assertNotIn("pending, not Done", finish)
+
+    def test_pr_review_integration_off_line_names_the_action(self):
+        outcome = section(self.review, "## Tracking outcome")
+        self.assertIn("Without it use the configured review state", outcome)
+        self.assertIn("status Action", outcome)
+        self.assertIn("only the entry step's status", outcome)
+
+    def test_no_em_dash_in_edited_files(self):
+        for text in (self.fund, self.skill, self.review):
+            self.assertNotIn("\u2014", text)
+
+
 if __name__ == "__main__":
     unittest.main()
