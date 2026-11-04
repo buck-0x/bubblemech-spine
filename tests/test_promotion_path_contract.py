@@ -620,5 +620,104 @@ class ValidationTest(unittest.TestCase):
             self.assertNotIn("\u2014", cleaned)
 
 
+SETUP = ROOT / "skills/setup-linear-tracking/SKILL.md"
+
+
+class SetupTest(unittest.TestCase):
+    """Phrase-level checks that setup configures the path and installs the Action as built."""
+
+    def setUp(self):
+        self.skill = SETUP.read_text()
+        self.readme = README.read_text()
+        self.template = TEMPLATE.read_text()
+
+    def step(self, heading):
+        return subsection(self.skill, heading)
+
+    def test_lists_seven_placeholders_and_default_branch_resolution(self):
+        body = self.step("### 6. Write the config files")
+        self.assertIn("all seven placeholders", body)
+        for key in ("TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID", "GITHUB_INTEGRATION",
+                    "RELEASE_TRACKING", "DEFAULT_BRANCH"):
+            self.assertIn("{{%s}}" % key, body)
+            self.assertIn("{{%s}}" % key, self.template)
+        self.assertIn("git ls-remote --symref <remote> HEAD", body)
+        self.assertIn("never assumed to be `main`", body)
+
+    def test_asks_the_more_than_one_branch_question(self):
+        body = self.step("### 5b. Configure the promotion path")
+        self.assertIn("more than one branch", body)
+        self.assertIn("count as done only when released", body)
+        self.assertIn("one-row", body)
+        self.assertIn("renamed Done", body)
+        self.assertIn("Also merged on this team", body)
+        self.assertIn("without changing", body)
+        self.assertIn("neither", body)
+
+    def test_role_status_overrides_go_to_both_places(self):
+        body = self.step("### 6. Write the config files")
+        self.assertIn('"Triage labels"', body)
+        self.assertIn("`Role statuses` line", body)
+        self.assertIn("both", body)
+
+    def test_landing_order(self):
+        body = self.step("### 6. Write the config files")
+        self.assertIn("entry branch first", body)
+        self.assertIn("contract-only PR", body)
+        self.assertIn("before the first promotion", body)
+        self.assertIn("default branch", body)
+
+    def test_walks_through_oauth_app_and_never_creates_it(self):
+        body = self.step("### 5c. Walk through the Action's access")
+        for phrase in ("client credentials", "read,issues:create", "grant the configured team",
+                       "public or private"):
+            self.assertIn(phrase, body)
+        self.assertIn("never creates the OAuth app", body)
+        self.assertIn("never stores the secret", body)
+        self.assertIn("never changes team or repository settings", body)
+
+    def test_secret_store_ladder_and_token_cap(self):
+        body = self.step("### 5c. Walk through the Action's access")
+        env = body.index("environment")
+        org = body.index("organization", env)
+        repo = body.index("repository secret", org)
+        self.assertLess(env, org)
+        self.assertLess(org, repo)
+        self.assertIn("1,000", body)
+        self.assertIn("share", body)
+        self.assertIn("another app", body)
+
+    def test_reports_conflicting_team_settings_with_effect(self):
+        body = self.step("### 5c. Walk through the Action's access")
+        self.assertIn("other repositories on the team", body)
+        self.assertIn("no action", body)
+
+    def test_installs_with_render_workflow(self):
+        body = self.step("### 6. Write the config files")
+        self.assertIn("--render-workflow", body)
+        self.assertIn(".github/scripts/status_action.py", body)
+        self.assertIn(".github/workflows/status-action.yml", body)
+        self.assertIn("default branch", body[body.index("--render-workflow"):])
+        self.assertIn("together with the path", body)
+
+    def test_notes_codeowners(self):
+        body = self.step("### 5c. Walk through the Action's access")
+        self.assertIn("CODEOWNERS", body)
+        self.assertIn(".github/workflows/status-action.yml", body)
+        self.assertIn(".github/scripts/status_action.py", body)
+
+    def test_readme_sections(self):
+        self.assertRegex(self.readme, r"(?m)^## Status Action$")
+        self.assertRegex(self.readme, r"(?m)^### Linear OAuth app$")
+        self.assertRegex(self.readme, r"(?m)^### Secret$")
+        oauth = subsection(self.readme, "### Linear OAuth app")
+        self.assertIn("read,issues:create", oauth)
+        self.assertIn("client credentials", oauth)
+
+    def test_no_em_dash(self):
+        for text in (self.skill, self.readme):
+            self.assertNotIn("\u2014", text.replace("UNVERIFIED \u2014 manual verification required", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

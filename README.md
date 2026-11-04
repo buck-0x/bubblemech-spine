@@ -16,6 +16,7 @@ Track agent work in Linear from Codex or Claude Code, using any skill framework.
 | `templates/spine.md`, `templates/spine-log.md`, `templates/spine-block.agents.md` | The project spine shapes: ID-stable statements, the append-only amendment log, and the generated AGENTS.md excerpt |
 | `templates/spine-section.linear.md` | The "Spine" section of the tracker contract: read-only rule, amendment triggers, branch-as-claim convention, staleness window; instantiated at the `SPINE-SECTION` marker by `setup-spine` |
 | `templates/validate-spine.py`, `templates/spine-merge-queue.yml` | Installed in consuming repositories as the required spine PR/merge-queue check |
+| `templates/status_action.py`, `templates/status-action.yml` | Installed in consuming repositories as `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`: the status Action that keeps issue statuses true to Git along the promotion path |
 | `skills/linear-tracking/` | Tracks start, wait for input, resume, and completion using the repository's tracker contract |
 | `templates/tracking-block.agents.md`, `references/install-tracking-pointer.md` | The AGENTS.md tracking pointer and rules for installing it while preserving existing instructions and spine blocks |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
@@ -120,6 +121,30 @@ Each finding shows expected and actual values, evidence, and a suggested fix. Mi
 
 Validation changes no settings or files and does not run setup or migration. Ordinary work sessions continue trusting the contract. Automatic validation during setup/migration and repairs are outside this skill's scope.
 
+## Status Action
+
+The status Action is a GitHub workflow plus one standard-library Python script that sets issue statuses from Git: merges into the entry branch, promotions along the contract's "Promotion path", and releases. Setup proposes it for every repository, defaulting to yes, and requires it for a multi-row path, which it installs together with the path or not at all. It runs on pushes to path branches, on the release trigger the contract names, every 6 hours, and on demand (a dry-run input lists changes and writes nothing, and a lookback input widens the first run). Every run is a full sweep that reads the script and contract from the entry branch's tip, and the workflow file must also be on the default branch, because GitHub runs schedules only from there. It writes statuses, path records, and the Ready for Dev line, nothing else, and its job summary names issues by identifier and status only.
+
+Setup copies `templates/status_action.py` to `.github/scripts/status_action.py` and writes `status_action.py --render-workflow templates/status-action.yml` to `.github/workflows/status-action.yml`, rendering the branch and tag filters from the contract. It creates nothing in Linear and changes no team or repository setting: the OAuth app, its team access, the secret, and any conflicting team rule are steps a person takes, which setup walks through and reports. Add CODEOWNERS entries for the workflow and the script, since the workflow can read the secret. Migration compares installed copies with the templates and proposes replacements.
+
+### Linear OAuth app
+
+The Action authenticates as a Linear OAuth app through the client credentials grant, so its writes appear as the app.
+
+1. In Linear workspace settings, API, OAuth applications, create an app with client credentials enabled and the scope set exactly `read,issues:create`. Use the app for nothing else: a token request with different scopes revokes every token the app holds.
+2. A workspace admin grants the configured team to the app, public or private; the app has no access to a team that was not granted. Each run confirms the token can read that team before evaluating any issue.
+3. Count the repositories that share the app. An app holds at most 1,000 active tokens, each valid for 30 days, and the Action revokes its token at the end of a run only if Linear allows it. When it does not, each repository adds about 120 scheduled runs plus its event runs per month to the count, so one app serves a handful of repositories; use another app before the estimate passes the cap.
+
+### Secret
+
+Store the app's client ID and secret as `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` in the most restricted store the repository's plan offers, and record the choice on the contract's `Secret store` line:
+
+1. an environment secret (`environment <name>`) whose deployment policy allows only the path branches, the default branch, and release tags;
+2. otherwise an organization secret (`organization`) shared to selected repositories;
+3. otherwise a repository secret (`repository`).
+
+Anyone with write access to the repository can read the secret through a workflow, so its reach is the team access granted to the app.
+
 ## Acceptance test
 
 Packaging checks: add this checkout as a Codex marketplace, install `linear-tracking@linear-tracking`, and verify that a new task offers all seven skills. Confirm setup, migration, and settings validation require explicit invocation, the lifecycle skill permits implicit invocation, basic setup writes its tracking pointer to `AGENTS.md`, and spine setup preserves that pointer when adding its own excerpt. Repeat the spine checks below in both agents. Historical specs and plans under `docs/` describe earlier releases; the current skills and templates use `AGENTS.md`.
@@ -172,6 +197,10 @@ Settings validation acceptance:
 Spec publishing acceptance:
 
 23. In a scratch repo with mattpocock-skills and a spine, run `/to-spec` after a short design conversation that introduces a component. Verify `docs/specs/YYYY-MM-DD-<slug>.md` opens with `# <Feature>` and a `Date:` line; a `chore: amend spine (spec approved: <path>)` PR merged before any spec commit; a `docs: add <feature> spec` commit containing only the spec reached the default branch before the parent issue existed; and the parent issue is titled `<Feature>`, sits in the configured project in Todo, is self-assigned, carries `agent` + `ready-for-agent`, and holds a short summary plus a `Spec:` permalink pinned to the landing commit, with no spec sections pasted and no Document created. Repeat with a spec contradicting a `C` statement and leave the conflict unresolved; verify `Spine conflict: <ID> (unresolved)` in its header block, no landing commit, and no parent issue. Run `/to-tickets` on the parent; verify its tickets are sub-issues and no second spine walk runs. Repeat `/to-tickets` with the spec's `docs/specs/` path, and again in the publishing conversation with no reference; verify both find the same parent, create sub-issues of it, and run no spine walk. Run `/implement-spec` with the path; verify it works that parent's sub-issues. Verify a human-written parent with a `Spec:` line but no `agent` label, and a migrated plan's parent, are never closed by the to-spec rule even when all their sub-issues are closed. Complete them through one `implement-spec` integration PR; verify the draft PR gains each ticket's `Fixes` line only as that ticket merges into the integration branch, lists `Fixes <parent-ID>` once the last one does, and the parent reaches Done. Repeat with per-ticket PRs; verify the last one lists `Fixes <parent-ID>`; with two final PRs open at once, verify the second to merge switches to `Fixes <parent-ID>` after re-reading its siblings just before merging, and that a parent left open anyway is moved to Done by the next session that reads it. Publish a second small spec and run `/implement` on its parent with no sub-issues; verify its PR lists `Fixes <parent-ID>` and retirement uses the parent's own evidence, writing `None recorded; reconciled against the parent issue's evidence at retirement.` when nothing diverged. After Done, verify retirement creates the `Spec: <feature>` Document and ledger row and deletes the spec alone in a `chore: retire <feature> spec` commit with no plan path. Without Linear access, verify the spec still lands and the report carries `SYNC-TODO: publish to-spec parent for <path>`. Finally, add an older-layout superpowers plan under `docs/plans/` and run `/migrate-linear-tracking`; verify a published to-spec spec is listed as `to-spec spec, tracked by <ID>` and is not imported.
+
+Promotion path acceptance:
+
+24. Setup, promotion path: in a scratch GitHub repository whose remote default branch is not `main`, run `/setup-linear-tracking` and answer no to the more-than-one-branch question; verify the one-row section names the remote default (resolved with `git ls-remote --symref <remote> HEAD`) with the `linear` driver, and with a team that renamed Done verify the status cell uses that name. Rerun in another scratch repository answering yes: verify the path rows, the driver `action`, the Release record and Also merged lines, a `Role statuses` line matching the "Triage labels" overrides, and that declining the Action writes neither the path nor the Action files. Accept the Action; verify `.github/scripts/status_action.py` is the template and `.github/workflows/status-action.yml` equals the `--render-workflow` output, the contract landed on the entry branch before a contract-only PR to the default branch, and the walkthrough covered the OAuth app, the secret store ladder, the shared-app token count, CODEOWNERS, and every conflicting team setting with its effect on other repositories, while setup created no app, stored no secret, and changed no setting. Mark live Linear and GitHub checks separately from the static ones.
 
 ## Escalation path
 

@@ -5,7 +5,7 @@ description: "Configure a repo using any skill framework to track work in Linear
 
 # Setup Linear Tracking
 
-Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
+Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted. When the status Action is accepted, also install `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
 
 **Announce at start:** "Using the setup-linear-tracking skill to configure Linear tracking for this repo."
 
@@ -45,20 +45,53 @@ Ask your human partner whether this repo should distinguish accepted release fro
 3. Read, without changing, the team's pull request automations and auto-close settings (`references/settings-validation.md`, "Auto-close" and "PR automations"; MCP tools may not expose them, in which case ask your human partner to read them). Report as a concrete settings list anything that conflicts: parent, sub-issue, or inactivity auto-close on; any automation event landing in a mapped stage status. The human changes team settings; this skill never does.
 4. Ask for the release owner and production authorization values, or record `none`.
 
+### 5b. Configure the promotion path
+
+Read `references/fundamentals.md`, "Completion scope", and the template's "Promotion path" section first. Resolve the repository's default branch from the remote with `git ls-remote --symref <remote> HEAD`; it is never assumed to be `main`.
+
+Ask your human partner whether merged changes pass through more than one branch, or count as done only when released.
+
+- **No:** write the one-row section for the default branch with the `linear` driver. Its status cell is the team's completed state: `Done`, or the name the team renamed Done to (the override recorded in step 3 or read from the team's states), never a guess. Propose installing the status Action (step 5c and step 6), defaulting to yes.
+- **Yes:** read the team's workflow states and branch rules without changing them. Propose a path from branch-specific merge rules that land in non-completed states. Map each step to a status: reuse an existing `started` state with confirmation, or create a missing one in `started` only with approval; the last row's status is a completed state, and every earlier row's status is distinct from the others, from Todo, In Progress, In Review, Needs Human, and from every mapped release stage. Ask for the release record source (tags, GitHub Releases, or a deploy workflow) and, for tags or releases, the workflow that creates them by its display `name:`, because a tag created with another workflow's `GITHUB_TOKEN` starts no run and the Action follows that workflow instead. Default the driver to `action`. List the team's other `started` states and ask which mean merged in another repository; record them on the "Also merged on this team" line, or `none`. A multi-row path requires the Action, so setup installs it together with the path or writes neither: if your human partner declines the Action, stop this branch, write no path section, and say that a one-row path is the alternative.
+
+Record the Role statuses the contract will carry: the canonical Todo, In Progress, In Review, and Needs Human names, with any override chosen in step 3 or found in the team's states.
+
+### 5c. Walk through the Action's access
+
+This skill never creates the OAuth app, never stores the secret, and never changes team or repository settings. It walks your human partner through each and reports what is missing, because installing the Action creates nothing in Linear. Skip the parts that already exist.
+
+1. **OAuth app.** Linear workspace settings, API, OAuth applications: a new app with client credentials enabled and the scope set exactly `read,issues:create`. The app serves nothing else, because a request with different scopes revokes every token the app holds. A workspace admin must grant the configured team to the app explicitly, public or private. Each run confirms the token can read that team and fails otherwise.
+2. **Secret store.** The client ID and secret go in `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`, in the most restricted store the repository's plan offers: an environment secret whose deployment policy allows only the path branches, the default branch, and release tags; otherwise an organization secret shared to selected repositories; otherwise a repository secret. Record the choice as the contract's `Secret store` line (`environment <name>`, `organization`, or `repository`). Anyone with write access to the repository can read the secret through a workflow, so its reach is the team access granted to the app.
+3. **Shared apps and the token cap.** An app holds at most 1,000 active tokens, each valid for 30 days, and Linear may not honor the Action's revoke at the end of a run. Ask how many repositories already share this app, count this one, and estimate about 120 scheduled runs plus event runs per repository each month against the cap; propose another app before the estimate passes it.
+4. **CODEOWNERS.** Note that `.github/workflows/status-action.yml` and `.github/scripts/status_action.py` should have CODEOWNERS entries, since the workflow can read the secret. Propose the lines in the files shown for review; do not change branch protection or required reviewers.
+5. **Conflicting team settings.** Read, without changing, the team's pull request automations. Under the `action` driver the effective merge rule for every path branch, and on a multi-row path the default rule for targets outside the path, must be no action. Under `linear`, each path branch's merge rule must land in its status. Report any conflict as a concrete settings list for a human to change, naming its effect on the other repositories on the team: under `action` their merges into a path branch stop moving issues, and under `linear` they land in this path's statuses. Separate Linear teams per repository avoid the question.
+
 ### 6. Write the config files
 
-1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all six placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`, `{{RELEASE_TRACKING}}` (`on` or `off`). When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the Triage labels section. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
+1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting all seven placeholders: `{{TEAM_KEY}}`, `{{TEAM_ID}}`, `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`, `{{GITHUB_INTEGRATION}}`, `{{RELEASE_TRACKING}}` (`on` or `off`), and `{{DEFAULT_BRANCH}}`, the remote default resolved with `git ls-remote --symref <remote> HEAD` and never assumed to be `main`. Then complete the "Promotion path" section from step 5b: for a one-row path, the status cell is the completed state the team uses (the override when the team renamed Done), and the optional lines take step 5b's answers; for a multi-row path, replace the default table with the approved rows, a Release record line when there is a release row, the driver, the "Also merged on this team" line, and the Secret store line from step 5c. When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the "Triage labels" section and write the same names to the `Role statuses` line, so the Action and the list agree; both change together, or neither. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
 3. Propose and apply the tracking block using `references/install-tracking-pointer.md` at the plugin root. Preserve unrelated instructions and the spine excerpt.
-4. Show your human partner all changed files, let them edit, then commit only this run's changes:
+4. Install the status Action when your human partner accepted it (a multi-row path installs it together with the path, or neither is written). Write the contract first, then copy and render from this plugin's `templates/`:
+
+```bash
+mkdir -p .github/scripts .github/workflows
+cp <plugin>/templates/status_action.py .github/scripts/status_action.py
+python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/status-action.yml --contract docs/agents/issue-tracker.md --default-branch <default branch> > .github/workflows/status-action.yml
+```
+
+   The rendered workflow carries the branch and tag filters from the contract; if rendering prints an error instead, fix the contract and render again rather than editing the workflow by hand. The workflow must also reach the default branch, because GitHub runs schedules and `workflow_run` only from there. Add the CODEOWNERS lines from step 5c to the changes shown for review. Installing creates nothing in Linear; report the OAuth app, team grant, and secret steps from step 5c that remain, and suggest a first manual run with the dry-run input and a wider lookback.
+5. Show your human partner all changed files, let them edit, then commit only this run's changes:
 
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
+git add .github/scripts/status_action.py .github/workflows/status-action.yml # only when the Action was accepted
 git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
 git commit -m "chore: configure Linear as the issue tracker"
 ```
 
 If the pointer was declined, omit its staging command and report the pending pointer per the reference.
+
+6. Land the commit on the entry branch first, the first row of the "Promotion path" section, through that branch's normal route. On a multi-row path whose entry branch is not the default branch, then land the contract on the default branch through a contract-only PR (the contract and the workflow file, nothing else) before the first promotion. Until the default branch's contract carries the section, a promotion into it is validated as an entry PR by the spine gate, which fails closed; the reverse order would let PRs into the entry branch skip the gate until it carried the section. On a one-row path the entry branch is the default branch and one landing covers both.
 
 ### 7. Offer the project spine
 
@@ -84,3 +117,7 @@ Either order works:
 | Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
 | Mapping a release stage to a completed-category state | Only non-completed categories; Done is the ladder's end |
 | Changing team automation or auto-close from this skill | Report the exact settings for a human to change |
+| Assuming the default branch is `main` | Resolve it with `git ls-remote --symref <remote> HEAD` |
+| Installing a multi-row path without the Action, or the Action without its path | Install both together or write neither |
+| Creating the OAuth app, storing the secret, or changing team settings from this skill | Walk a human through each and report the conflicts with their effect on other repositories |
+| Landing the contract on the default branch before the entry branch | Entry branch first, then a contract-only PR to the default branch before the first promotion |
