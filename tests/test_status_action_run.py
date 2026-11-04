@@ -446,6 +446,22 @@ class PathTests(RunTestCase):
         self.assertEqual(release.changes, [applied("ENG-1", "In Main", "Done", 1)])
 
 
+    def test_a_malformed_release_reply_is_a_failure_line(self):
+        r = self.repo
+        feature = r.feature(1, "Fixes ENG-1", NOW - timedelta(days=3))
+        promotion = r.promote(2, NOW - timedelta(days=2))
+        r.tag("v1.4.0")
+        other = r.feature(3, "Fixes ENG-3", NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-1", "In Main"), issue("ENG-3", "In Review"))
+        github = FakeGitHub([feature, promotion, other])
+        github.releases = lambda: [{"tag_name": "v1.4.0"}]  # no draft or prerelease field
+        releases = contract(THREE_ROWS.steps, release=sa.ReleaseRecord("github-releases"))
+        result = self.sweep(linear, github, releases)
+        self.assertEqual(result, sa.RunResult([applied("ENG-3", "In Review", "In Staging", 3)], [],
+                                              ["path evidence unavailable: ENG-1 (GitHub unavailable)"]))
+        self.assertEqual(linear.writes, [("status", "ENG-3", "In Staging")])
+
+
 class WriteTests(RunTestCase):
     def test_team_unreadable_fails_before_any_write(self):
         merged = merged_pr(1, "Fixes ENG-1", "feature/1", "staging", UNKNOWN, UNKNOWN, NOW - timedelta(hours=1))

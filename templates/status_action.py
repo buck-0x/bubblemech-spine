@@ -599,6 +599,23 @@ def tag_matches(tag: str, record: ReleaseRecord) -> bool:
     return record.exclude is None or not fnmatch.fnmatchcase(tag, record.exclude)
 
 
+def _reply_object(item: object) -> Mapping:
+    """One object of a GitHub release-surface reply; GitHubUnavailable when it is not an object, so a
+    malformed reply is a failure line, not a traceback."""
+    if not isinstance(item, Mapping):
+        raise GitHubUnavailable("GitHub's reply had an unexpected shape")
+    return item
+
+
+def _reply_field(item: object, key: str, kind: type) -> object:
+    """A required field of a GitHub release-surface reply object, of type `kind`; GitHubUnavailable
+    when the object, the field, or its type is wrong (a boolean is never an int here)."""
+    value = _reply_object(item).get(key)
+    if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
+        raise GitHubUnavailable("GitHub's reply had an unexpected shape")
+    return value
+
+
 def _deployed(carrier: str, record: ReleaseRecord, git: Git, github) -> bool:
     """Whether a deployment to the record's environment holds the carrier and succeeded in a run of
     the named workflow.
@@ -609,15 +626,17 @@ def _deployed(carrier: str, record: ReleaseRecord, git: Git, github) -> bool:
     has one, the workflow's successful runs for the deployment's commit stand in.
     """
     for deployment in github.deployments(record.environment):
-        sha = deployment["sha"]
+        sha = _reply_field(deployment, "sha", str)
+        deployment_id = _reply_field(deployment, "id", int)
         if not git.has_commit(sha) or not git.is_ancestor(carrier, sha):
             continue
-        successes = [s for s in github.deployment_statuses(deployment["id"]) if s.get("state") == "success"]
+        statuses = [_reply_object(s) for s in github.deployment_statuses(deployment_id)]
+        successes = [s for s in statuses if s.get("state") == "success"]
         run_ids = dict.fromkeys(int(m[1]) for s in successes if (m := _RUN_URL.search(s.get("log_url") or "")))
         if run_ids:
-            if any(github.run(run_id)["name"] == record.workflow for run_id in run_ids):
+            if any(_reply_field(github.run(run_id), "name", str) == record.workflow for run_id in run_ids):
                 return True
-        elif successes and any(r.get("conclusion") == "success"
+        elif successes and any(_reply_object(r).get("conclusion") == "success"
                                for r in github.workflow_runs(record.workflow, sha)):
             return True
     return False
@@ -632,7 +651,8 @@ def release_reached(carrier: str | None, record: ReleaseRecord, git: Git, github
 
     `via <workflow>` on a tags or GitHub Releases record only adds a trigger to the status workflow,
     so `record.workflow` matters here for `deploy` alone. No carrier (the PR reached no branch step)
-    reaches nothing. A GitHistoryError from Git, and any exception from `github`, propagate.
+    reaches nothing. A GitHistoryError from Git, and any exception from `github`, propagate; a reply
+    missing a field named below, or holding it with the wrong type, raises GitHubUnavailable.
 
     `github` supplies the dict fields named: releases() -> tag_name, draft, prerelease;
     deployments(environment) -> id, sha; deployment_statuses(id) -> state, log_url;
@@ -650,7 +670,8 @@ def release_reached(carrier: str | None, record: ReleaseRecord, git: Git, github
     if record.kind == "tags":
         return any(tag_matches(tag, record) for tag in tags)
     containing = set(tags)
-    return any(not rel["draft"] and not rel["prerelease"] and rel["tag_name"] in containing
+    return any(not _reply_field(rel, "draft", bool) and not _reply_field(rel, "prerelease", bool)
+               and _reply_field(rel, "tag_name", str) in containing
                for rel in github.releases())
 
 
@@ -1718,7 +1739,7 @@ class GitHubClient:
     def workflow_runs(self, name: str, head_sha: str) -> list[dict]:
         """Runs for `head_sha` of the workflow whose display name is `name`."""
         runs = self._list("/actions/runs", key="workflow_runs", head_sha=head_sha)
-        return [run for run in runs if run.get("name") == name]
+        return [run for run in runs if _reply_object(run).get("name") == name]
 
 
 # ---------------------------------------------------------------------------

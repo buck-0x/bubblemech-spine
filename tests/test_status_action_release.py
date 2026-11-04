@@ -374,6 +374,34 @@ class ReleaseReachedTests(RepoTestCase):
                 with self.assertRaises(sa.GitHistoryError):
                     sa.release_reached(UNKNOWN, record, r.git, github)
 
+    def test_a_malformed_github_reply_is_github_unavailable(self):
+        r = self.repo
+        r.tag("v1.0.0", r.later)
+        sha = r.later
+        releases, deploy = self.RECORDS[1], self.RECORDS[2]
+        cases = {
+            "release missing draft": (releases, FakeGitHub(releases=[{"tag_name": "v1.0.0", "prerelease": False}])),
+            "release missing tag_name": (releases, FakeGitHub(releases=[{"draft": False, "prerelease": False}])),
+            "release not an object": (releases, FakeGitHub(releases=["v1.0.0"])),
+            "release tag_name not a string": (releases, FakeGitHub(releases=[release(None)])),
+            "release draft not a boolean": (releases, FakeGitHub(releases=[release("v1.0.0", draft=None)])),
+            "deployment missing sha": (deploy, FakeGitHub(deployments={"production": [{"id": 1}]})),
+            "deployment sha not a string": (deploy, FakeGitHub(deployments={"production": [deployment(1, None)]})),
+            "deployment missing id": (deploy, FakeGitHub(deployments={"production": [{"sha": sha}]})),
+            "deployment not an object": (deploy, FakeGitHub(deployments={"production": [sha]})),
+            "status not an object": (deploy, FakeGitHub(deployments={"production": [deployment(1, sha)]},
+                                                        statuses={1: ["success"]})),
+            "run missing name": (deploy, FakeGitHub(deployments={"production": [deployment(1, sha)]},
+                                                    statuses={1: [status("success", 77)]}, runs={77: {"id": 77}})),
+            "workflow run not an object": (deploy, FakeGitHub(deployments={"production": [deployment(1, sha)]},
+                                                              statuses={1: [status("success")]},
+                                                              workflow_runs={("Deploy", sha): ["success"]})),
+        }
+        for name, (record, github) in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(sa.GitHubUnavailable):
+                    sa.release_reached(r.carrier, record, r.git, github)
+
     def test_an_unknown_kind_is_an_error(self):
         with self.assertRaises(ValueError):
             sa.release_reached(self.repo.carrier, sa.ReleaseRecord("rollout"), self.repo.git, None)
