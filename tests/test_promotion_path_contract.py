@@ -806,13 +806,53 @@ class MigrationTest(unittest.TestCase):
         self.assertIn("flagged", body)
         self.assertIn("never rewritten", body)
 
-    def test_spine_gate_on_entry_branch_is_a_manifest_item(self):
-        self.assertIn("entry branch", self.skill)
+    def test_spine_gate_uses_the_proposed_entry_branch(self):
         gate = self.skill[self.skill.index("**Spine merge gate, when a spine exists.**"):]
         gate = gate[:gate.index("Independently inspect the installed `## Spine`")]
-        self.assertIn("required check", gate)
-        self.assertIn("on the entry branch", gate)
-        self.assertIn("compare", gate.lower())
+        self.assertIn("first row of the proposed Promotion path when the manifest includes a path section", gate)
+        self.assertIn("a path proposed in this run moves the gate onto its first row", gate)
+        inv = self.skill[self.skill.index("**Promotion path and status Action, every lane.**"):]
+        self.assertIn("the proposed first row when this manifest includes a path section", inv)
+
+    def test_secret_store_edit_without_a_rename(self):
+        body = self.item("- Status Action:")
+        self.assertIn("a store other than `repository`", body)
+        self.assertIn("even with no rename", body)
+        self.assertIn("reads as `repository`", body)
+        self.assertIn("lists all four roles", body)
+        self.assertIn("inert one-row section stays", body)
+
+    def test_landing_order_covers_any_change(self):
+        body = self.item("- Landing order:")
+        self.assertIn("any added or changed multi-row section", body)
+        self.assertIn("any change of its first row", body)
+        self.assertIn("replacement of an installed Action file", body)
+
+    def test_replacement_renders_with_the_plugin_script(self):
+        execute = self.skill[self.skill.index("## 4. Execute"):self.skill.index("## 5. Report")]
+        self.assertIn("python3 <plugin>/templates/status_action.py --render-workflow", execute)
+        self.assertNotIn("python3 .github/scripts/status_action.py --render-workflow", execute)
+
+    def test_codeowners_shown_at_the_gate(self):
+        inv = self.skill[self.skill.index("**Promotion path and status Action, every lane.**"):]
+        self.assertIn("CODEOWNERS lines for the workflow and the script, shown as exact text", inv)
+        confirm = self.skill[self.skill.index("## 3. Confirm"):self.skill.index("## 4. Execute")]
+        self.assertIn("CODEOWNERS lines (shown as exact text)", confirm)
+
+    def test_wayfinding_flag_listed_and_not_a_write(self):
+        flagged = self.skill[self.skill.index("**Flagged items, each its own gate line**"):]
+        flagged = flagged[:flagged.index("Group large manifests")]
+        self.assertIn("reads closed-ness from the state type", flagged)
+        self.assertIn("never a write", flagged)
+        self.assertIn("reported for a person and never approved as a write", self.retro)
+
+    def test_declines_have_distinct_sync_todos(self):
+        confirm = self.skill[self.skill.index("## 3. Confirm"):self.skill.index("## 4. Execute")]
+        for line in ("SYNC-TODO: status Action not installed",
+                     "SYNC-TODO: promotion path not configured",
+                     "SYNC-TODO: status Action files not refreshed",
+                     "SYNC-TODO: status flow repair sentence not installed"):
+            self.assertEqual(confirm.count(line), 1, line)
 
     def test_skill_inventories_the_promotion_items_and_stays_read_only(self):
         body = self.skill[self.skill.index("**Promotion path and status Action, every lane.**"):]
