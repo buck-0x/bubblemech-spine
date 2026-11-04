@@ -523,6 +523,9 @@ class EntryBranchTest(unittest.TestCase):
 
 
 class ValidationTest(unittest.TestCase):
+    LITERALS = ("UNVERIFIED \u2014 manual verification required",
+                "UNVERIFIED \u2014 confirm this repository in Linear's GitHub integration settings",
+                "N/A \u2014 Linear tracking not configured")
     ROWS = ("Promotion path / local", "Path states / team", "Status driver / local",
             "Status Action / repository", "Path automation / team and path branches",
             "Default merge rule / team", "Commit-message linking / team and repository",
@@ -579,13 +582,19 @@ class ValidationTest(unittest.TestCase):
 
     def test_action_report_strings_listed(self):
         body = section(self.ref, "## Status Action reports")
+        failures, informational = body.split("Informational reports")
         for text in ("path evidence unavailable: <ID>", "Linear unavailable: <ID>",
-                     "path history unreadable: <ID>", "path held: <ID>",
-                     "spans repositories: paths disagree: <ID>",
+                     "path history unreadable: <ID>", "run stopped: <reason>",
+                     "Ready for Dev not recorded: <ID> (the team has no status <name>)"):
+            self.assertIn(text, failures)
+            self.assertNotIn(text, informational)
+        for text in ("path held: <ID>", "spans repositories: paths disagree: <ID>",
                      "Ready for Dev not recorded: <ID> (description changed during write)",
-                     "Ready for Dev not recorded: <ID> (the team has no status <name>)",
-                     "status changed during write: <ID>"):
-            self.assertIn(text, body)
+                     "status changed during write: <ID>",
+                     "<ID>: <from> -> <to> (PR #<n>, cause: <cause>)"):
+            self.assertIn(text, informational)
+            self.assertNotIn(text, failures)
+        self.assertIn("not an Action report", informational)
 
     def test_skill_lists_new_rows_and_stays_read_only(self):
         self.assertIn("promotion path", self.skill)
@@ -595,13 +604,19 @@ class ValidationTest(unittest.TestCase):
         self.assertIn("Read-only boundary", self.skill)
 
     def test_scenarios_cover_each_row(self):
-        for label in self.ROWS:
-            self.assertIn(label, self.scenarios)
-        self.assertIn("Release automations / team", self.scenarios)
+        for label in (*self.ROWS, "Release automations / team"):
+            rows = [line for line in self.scenarios.splitlines()
+                    if line.startswith("| ") and label in line.split("|")[1]]
+            self.assertEqual(len(rows), 1, label)
+            cells = [cell.strip() for cell in rows[0].strip("|").split("|")]
+            self.assertEqual(len(cells), 3, label)
+            self.assertTrue(re.search(r"PASS|WARN|FAIL|UNVERIFIED|N/A|informational", cells[2]), label)
 
     def test_no_em_dash_beyond_literal(self):
         for text in (self.ref, self.skill, self.scenarios):
-            cleaned = re.sub("(UNVERIFIED|N/A) \u2014 ", "", text)
+            cleaned = text
+            for literal in self.LITERALS:
+                cleaned = cleaned.replace(literal, "")
             self.assertNotIn("\u2014", cleaned)
 
 
