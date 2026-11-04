@@ -290,5 +290,107 @@ class LifecycleTest(unittest.TestCase):
             self.assertNotIn("\u2014", text)
 
 
+GRAPHQL = ROOT / "references/graphql.md"
+WAYFINDING = ROOT / "templates/wayfinding-section.linear.md"
+ORIENT = ROOT / "skills/orient-spine/SKILL.md"
+
+
+def subsection(text, heading):
+    """Body of a level-3 section of a reference, ignoring headings inside fenced code."""
+    start = text.index("\n" + heading + "\n") + len(heading) + 1
+    out, fenced = [], False
+    for line in text[start:].splitlines(keepends=True):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and line.startswith(("## ", "### ")):
+            break
+        out.append(line)
+    return "".join(out)
+
+
+class MergedReadTest(unittest.TestCase):
+    def setUp(self):
+        self.graphql = GRAPHQL.read_text()
+        self.wayfinding = WAYFINDING.read_text()
+        self.orient = ORIENT.read_text()
+
+    def test_wayfinding_blocker_rule_reads_merged(self):
+        rule = bullet(self.wayfinding, "A ticket is unblocked when")
+        self.assertIn("merged or canceled", rule)
+        self.assertIn("Promotion path", rule)
+        self.assertIn("Also merged on this team", rule)
+        self.assertIn("counts as not merged and is reported", rule)
+        self.assertNotIn("every issue blocking it is closed", rule)
+
+    def test_frontier_recipe_reads_merged(self):
+        frontier = section(self.graphql, "## Wayfinding")
+        self.assertIn("inverseRelations(first: 50)", frontier)
+        self.assertIn("issue { identifier state { name type } }", frontier)
+        self.assertIn("Also merged on this team", frontier)
+        self.assertIn("non-final", frontier)
+        self.assertIn("not merged and is reported", frontier)
+
+    def test_open_blocker_recipe_reads_merged(self):
+        recipe = section(self.graphql, "## Lifecycle reads")
+        self.assertIn("Also merged on this team", recipe)
+        self.assertIn("non-final", recipe)
+        self.assertIn("not merged and is reported", recipe)
+        self.assertNotIn("closed", bullet(recipe, "Incoming dependencies"))
+
+    def test_orient_spine_open_blockers_read_merged(self):
+        line = bullet(self.orient, "**Release obligations:**")
+        self.assertIn("its open blockers (open sub-issues and `blocks` sources that have not merged", line)
+        self.assertIn("Also merged on this team", line)
+        self.assertIn("reported", line)
+        self.assertNotIn("open `blocks` sources", line)
+
+    def test_status_action_headings(self):
+        for heading in ("### Issue history", "### PR attachments", "### Client-credentials token",
+                        "### Path record", "### Status Action writes", "### Loops"):
+            self.assertEqual(self.graphql.count("\n" + heading + "\n"), 1, heading)
+
+    def test_path_record_names_attachments_for_url(self):
+        body = subsection(self.graphql, "### Path record")
+        self.assertIn("attachmentsForURL", body)
+        self.assertIn(sa.record_url("OWNER/REPO"), body.replace("<owner>/<repo>", "OWNER/REPO"))
+
+    def test_recipes_copy_the_client_queries(self):
+        history = subsection(self.graphql, "### Issue history")
+        self.assertIn("history(first: 50, after: $after)", history)
+        self.assertIn("pageInfo { hasNextPage endCursor }", history)
+        attachments = subsection(self.graphql, "### PR attachments")
+        self.assertIn("attachments(first: 50, after: $after)", attachments)
+        self.assertIn("nodes { url title subtitle metadata }", attachments)
+        for key in sa.PR_ATTACHMENT_FIELDS.values():
+            self.assertIn(key, attachments)
+        self.assertIn("unconfirmed", attachments.lower())
+
+    def test_token_recipe(self):
+        body = subsection(self.graphql, "### Client-credentials token")
+        self.assertIn(sa.LinearClient.TOKEN_URL, body)
+        self.assertIn("grant_type=client_credentials", body)
+        self.assertIn("scope=read,issues:create", body)
+        self.assertIn("30 days", body)
+        self.assertIn("no refresh token", body)
+        self.assertIn(sa.LinearClient.REVOKE_URL, body)
+        self.assertIn("unconfirmed", body.lower())
+
+    def test_write_recipes(self):
+        body = subsection(self.graphql, "### Status Action writes")
+        for fragment in ("issueUpdate", "stateId", "description", "attachmentCreate", "issueId"):
+            self.assertIn(fragment, body)
+        self.assertIn("unconfirmed", body.lower())
+
+    def test_loops_recipe(self):
+        body = subsection(self.graphql, "### Loops")
+        self.assertIn("Team.loops", body)
+        self.assertIn("Organization.loops", body)
+        self.assertIn("loops", body)
+
+    def test_no_em_dash(self):
+        for text in (self.graphql, self.wayfinding, self.orient):
+            self.assertNotIn("\u2014", text)
+
+
 if __name__ == "__main__":
     unittest.main()
