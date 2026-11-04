@@ -26,8 +26,8 @@ UNKNOWN = "f" * 40  # a well-formed commit id that no test repository holds
 TYPES = {
     "Backlog": "backlog", "Todo": "unstarted", "Ready for Dev": "unstarted", "In Progress": "started",
     "In Review": "started", "Needs Human": "started", "In Staging": "started", "In Main": "started",
-    "Done": "completed", "Canceled": "canceled",
-}
+    "In QA": "started", "Done": "completed", "Canceled": "canceled",
+}  # In QA is another repository's path status on the team
 S = {name: sa.State(f"state-{name}", name, kind) for name, kind in TYPES.items()}
 ROLES = {"todo": "Todo", "in_progress": "In Progress", "in_review": "In Review", "needs_human": "Needs Human"}
 SPEC = "Spec: https://github.com/org/a/blob/0123456789abcdef0123456789abcdef01234567/docs/specs/2026-10-01-x.md\n"
@@ -40,11 +40,11 @@ BLOCK = """Release notes.
 """
 
 
-def contract(steps, driver="action", release=None):
+def contract(steps, driver="action", release=None, also_merged=()):
     return sa.Contract(
         team_key="ENG", team_id="team-1", project_id="proj-1", integration=True, steps=steps, release=release,
-        driver=driver, also_merged=frozenset(), roles=dict(ROLES), stages={"Ready for Dev": "Ready for Dev"},
-        scope_label="scope:release", secret_store="repository")
+        driver=driver, also_merged=frozenset(also_merged), roles=dict(ROLES),
+        stages={"Ready for Dev": "Ready for Dev"}, scope_label="scope:release", secret_store="repository")
 
 
 THREE_ROWS = contract((sa.Step("staging", "In Staging"), sa.Step("main", "In Main"), sa.Step(None, "Done")),
@@ -85,6 +85,11 @@ def pr_attachment(number, repository=REPO, status="merged", merged_at=None):
         metadata["mergedAt"] = merged_at.isoformat()
     return {"url": f"https://github.com/{repository}/pull/{number}", "title": f"PR #{number}", "subtitle": "",
             "metadata": metadata}
+
+
+def record(repository, status, written, last=False, no_part=False):
+    """A path record attachment as a repository's Action writes it."""
+    return sa.encode_record(sa.PathRecord(repository, status, last, no_part, written))
 
 
 def change(at, before, after):
@@ -380,7 +385,7 @@ class PathTests(RunTestCase):
         linear = FakeLinear(issue("ENG-1", "In Review"))
         result = self.sweep(linear, FakeGitHub([merged], [second]))
         self.assertEqual(result.changes, [])
-        self.assertIn("path open PR: ENG-1 (PR #12, open 3 days)", result.reports)
+        self.assertEqual(result.reports, ["path open PR: ENG-1 (PR #12, open 3 days)"])
         self.assertEqual(linear.writes, [])
 
     def test_person_moved_back_is_held_own_repair_is_not(self):
@@ -490,7 +495,7 @@ class WriteTests(RunTestCase):
         linear.readback["ENG-1"] = S["In Progress"]
         result = self.sweep(linear, FakeGitHub([merged]))
         self.assertEqual(result.changes, [applied("ENG-1", "In Review", "In Staging", 1)])
-        self.assertIn("status changed during write: ENG-1 (now In Progress)", result.reports)
+        self.assertEqual(result.reports, ["status changed during write: ENG-1 (now In Progress)"])
 
     def test_fresh_status_is_decided_again(self):
         r = self.repo
@@ -568,7 +573,7 @@ class ParentTests(RunTestCase):
         first = self.sweep(linear, github)
         self.assertEqual(first.changes, [applied("ENG-11", "In Review", "In Staging", 11),
                                          applied("ENG-12", "In Review", "In Staging", 12)])
-        self.assertIn("parent ahead of sub-issues: ENG-10", first.reports)
+        self.assertEqual(first.reports, ["parent ahead of sub-issues: ENG-10"])
 
         github.opened = []
         github.merged.append(r.feature(13, "Fixes ENG-13", NOW + timedelta(hours=1)))
@@ -601,6 +606,41 @@ class ParentTests(RunTestCase):
         self.assertEqual(result, sa.RunResult([], ["parent sub-issues all canceled: ENG-1"], []))
         self.assertEqual(linear.writes, [])
 
+    def test_sub_issue_merged_in_another_repository_counts(self):
+        sibling = self.repo.feature(22, "Fixes ENG-22", NOW - timedelta(hours=1))
+        # ENG-21 has no PR here; it sits at In QA, another repository's path status on the team.
+        linear = FakeLinear(parent("ENG-20", "In Progress", ("ENG-21", "ENG-22")), issue("ENG-21", "In QA"),
+                            issue("ENG-22", "In Review"), project=["ENG-20"])
+        shared = contract(THREE_ROWS.steps, release=THREE_ROWS.release, also_merged={"In QA"})
+        result = self.sweep(linear, FakeGitHub([sibling]), shared)
+        self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Staging", 22),
+                                               applied("ENG-22", "In Review", "In Staging", 22)], [], []))
+
+    def test_parent_cap_never_lifts_a_spanning_hold(self):
+        child = self.repo.feature(11, "Fixes ENG-11", NOW - timedelta(hours=1), body="Part of ENG-10")
+        linear = FakeLinear(parent("ENG-10", "In Progress", ("ENG-11",)), issue("ENG-11", "In Review"),
+                            project=["ENG-10"])
+        # The PR that closes the parent is open in org/b.
+        linear.attached["ENG-10"] = [pr_attachment(11, merged_at=child.merged_at),
+                                     pr_attachment(5, "org/b", status="open")]
+        result = self.sweep(linear, FakeGitHub([child]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-11", "In Review", "In Staging", 11)], [], []))
+        self.assertEqual(linear.writes, [("record", "ENG-10", record("org/a", None, NOW, no_part=True)),
+                                         ("status", "ENG-11", "In Staging")])
+
+    def test_parent_cap_moves_a_spanning_parent_no_repository_closes(self):
+        child = self.repo.feature(21, "Fixes ENG-21", NOW - timedelta(hours=1), body="Part of ENG-20")
+        b_merged = NOW - timedelta(hours=2)
+        linear = FakeLinear(parent("ENG-20", "In Progress", ("ENG-21",)), issue("ENG-21", "In Review"),
+                            project=["ENG-20"])
+        # org/b's PR only contributes to the parent, and its record says so.
+        linear.attached["ENG-20"] = [pr_attachment(21, merged_at=child.merged_at),
+                                     pr_attachment(6, "org/b", merged_at=b_merged),
+                                     record("org/b", None, b_merged + timedelta(minutes=5), no_part=True)]
+        result = self.sweep(linear, FakeGitHub([child]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Staging", 21),
+                                               applied("ENG-21", "In Review", "In Staging", 21)], [], []))
+
 
 class SpanningTests(RunTestCase):
     def test_spanning_issue_writes_record_and_waits(self):
@@ -628,6 +668,66 @@ class SpanningTests(RunTestCase):
             ("record", "ENG-1", sa.encode_record(sa.PathRecord("org/a", "In Staging", False, False, later))),
             ("status", "ENG-1", "In Staging"),
         ])
+        self.assertEqual((first.reports, second.reports), ([], []))
+
+    def test_open_closing_pr_is_a_part_not_no_part(self):
+        # Linear lists only org/b's PR: the integration does not cover this repository, whose Fixes PR is open.
+        opened = open_pr(2, "Fixes ENG-1", NOW - timedelta(days=3, hours=1))
+        b_merged = NOW - timedelta(days=1)
+        linear = FakeLinear(issue("ENG-1", "In Staging"))
+        linear.attached["ENG-1"] = [pr_attachment(5, "org/b", merged_at=b_merged),
+                                    record("org/b", "In Staging", b_merged + timedelta(minutes=5))]
+        result = self.sweep(linear, FakeGitHub(opened=[opened]))
+        self.assertEqual(linear.writes, [("record", "ENG-1", record("org/a", None, NOW))])  # no step reached, a part
+        self.assertEqual(result, sa.RunResult([], ["path open PR: ENG-1 (PR #2, open 3 days)",
+                                                   "path ahead of evidence: ENG-1"], []))
+
+    def test_spanning_holds_report_only_their_reason(self):
+        r = self.repo
+        behind = r.feature(1, "Fixes ENG-1", NOW - timedelta(days=2))
+        promotion = r.promote(9, NOW - timedelta(days=1))
+        staged = [r.feature(n, f"Fixes ENG-{n}", NOW - timedelta(hours=5 - n)) for n in (2, 3, 4)]
+        b_merged = NOW - timedelta(hours=6)
+        linear = FakeLinear(issue("ENG-1", "In Staging"), issue("ENG-2", "In Main"), issue("ENG-3", "In Staging"),
+                            issue("ENG-4", "In Staging"))
+        linear.attached = {
+            "ENG-1": [pr_attachment(5, "org/b", status="open")],  # behind this repository's In Main evidence
+            "ENG-2": [pr_attachment(6, "org/b", status="open")],  # past this repository's In Staging evidence
+            "ENG-3": [pr_attachment(7, "org/b", merged_at=b_merged),
+                      record("org/b", "In Main", b_merged + timedelta(minutes=5))],  # a part at another status
+            "ENG-4": [pr_attachment(8, "org/b", merged_at=b_merged)],  # org/b has written no record
+        }
+        result = self.sweep(linear, FakeGitHub([behind, promotion, *staged]))
+        self.assertEqual(result.reports, ["path ahead of evidence: ENG-2", "spans repositories: paths disagree: ENG-3",
+                                          "spans repositories: ENG-4 (no record from org/b)"])
+        self.assertEqual((result.changes, result.failures), ([], []))
+        self.assertEqual([write[:2] for write in linear.writes],
+                         [("record", "ENG-1"), ("record", "ENG-2"), ("record", "ENG-3"), ("record", "ENG-4")])
+
+    def test_another_repositorys_later_merge_ends_a_hold(self):
+        mine = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(days=3))
+        b_merged = NOW - timedelta(days=1)
+        linear = FakeLinear(issue("ENG-1", "In Progress"))
+        linear.history_of["ENG-1"] = [
+            change(mine.merged_at + timedelta(hours=1), "In Review", "In Staging"),
+            change(NOW - timedelta(days=2), "In Staging", "In Progress"),  # org/b's follow-up PR opened
+        ]
+        linear.attached["ENG-1"] = [pr_attachment(1, merged_at=mine.merged_at),
+                                    pr_attachment(5, "org/b", merged_at=b_merged),
+                                    record("org/b", "Done", b_merged + timedelta(minutes=5), last=True)]
+        result = self.sweep(linear, FakeGitHub([mine]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Progress", "In Staging", 1)], [], []))
+
+    def test_part_record_kept_when_evidence_leaves_the_listing(self):
+        # This repository's PR merged 41 days ago, and Linear does not attach it, so this run finds no PR.
+        old = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(days=41))
+        written = NOW - timedelta(days=40)
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        linear.attached["ENG-1"] = [record("org/a", "In Staging", written),
+                                    pr_attachment(5, "org/b", merged_at=written - timedelta(hours=1)),
+                                    record("org/b", "In Main", written + timedelta(hours=1))]
+        result = self.sweep(linear, FakeGitHub([old]))
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
 
 
 class ReadyForDevTests(RunTestCase):

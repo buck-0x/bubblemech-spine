@@ -157,6 +157,32 @@ class FailureTests(unittest.TestCase):
         with self.assertRaises(sa.LinearUnavailable):
             linear.team_states("t")
 
+    def test_reply_missing_an_expected_key_raises_unavailable(self):
+        def without(key, node=None):
+            return {k: v for k, v in (node or issue_node()).items() if k != key}
+
+        cases = {
+            "team without states": ("team_states", ("t",), data({"team": {"id": "t"}})),
+            "connection without pageInfo": ("team_states", ("t",), data({"team": {"states": {"nodes": []}}})),
+            "connection without nodes": ("issues_in_states", ("t", ["s1"]),
+                                         data({"issues": {"pageInfo": {"hasNextPage": False}}})),
+            "issue without team": ("issue", ("ENG-1",), data({"issue": without("team")})),
+            "issue without state": ("issue", ("ENG-1",), data({"issue": without("state")})),
+            "label without name": ("issue", ("ENG-1",), data({"issue": issue_node(labels=page([{}]))})),
+            "null nested connection": ("project_issues", ("p",),
+                                       data({"project": {"issues": page([issue_node(children=None)])}})),
+            "history state without name": ("history", ("id-1",), data({"issue": {"history": page([
+                {"createdAt": "2026-11-01T10:00:00Z", "fromState": None,
+                 "toState": {"id": "s", "type": "started"}}])}})),
+            "read-back without state": ("set_state", ("id-1", "s2"), data({"issueUpdate": {"success": True}}),
+                                        data({"issue": {}})),
+        }
+        for name, (method, args, *replies) in cases.items():
+            with self.subTest(name):
+                linear, _ = client(*replies)
+                with self.assertRaises(sa.LinearUnavailable):
+                    getattr(linear, method)(*args)
+
     def test_errors_never_contain_secret_or_token(self):
         leaky = {"errors": [{"message": f"bad {SECRET} and {TOKEN}"}]}
         for failure in (leaky, urllib.error.URLError(f"{SECRET} {TOKEN}"), http_error(500, f"{SECRET}".encode())):

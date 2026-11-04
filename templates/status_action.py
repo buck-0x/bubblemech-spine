@@ -20,6 +20,7 @@ Sections, in file order:
 import base64
 import dataclasses
 import fnmatch
+import functools
 import http.client
 import json
 import os
@@ -1214,6 +1215,19 @@ class _Rejected(LinearUnavailable):
         self.kind = kind
 
 
+def _reply_shape(method):
+    """Make a LinearClient method raise LinearUnavailable for a reply of an unexpected shape: a missing
+    key (team, nodes, pageInfo, state, a field), or a null or wrong type where an object or a list
+    belongs. Without it, KeyError or TypeError would end the run instead of one failure line."""
+    @functools.wraps(method)
+    def checked(*args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        except (KeyError, TypeError, AttributeError):
+            raise LinearUnavailable("Linear sent a reply with an unexpected shape") from None
+    return checked
+
+
 _STATE_FIELDS = "id name type"
 _PAGE_INFO = "pageInfo { hasNextPage endCursor }"
 # Moderate page sizes keep a query inside Linear's complexity limit.
@@ -1404,6 +1418,7 @@ class LinearClient:
 
     # -- reads --------------------------------------------------------------
 
+    @_reply_shape
     def can_read_team(self, team_id: str) -> bool:
         try:
             return self.graphql("query($id: String!) { team(id: $id) { id } }", {"id": team_id}).get("team") is not None
@@ -1412,12 +1427,14 @@ class LinearClient:
                 return False
             raise
 
+    @_reply_shape
     def team_states(self, team_id: str) -> list[State]:
         query = (f"query($id: String!, $after: String) {{ team(id: $id) {{ states(first: 100, after: $after) "
                  f"{{ nodes {{ {_STATE_FIELDS} }} {_PAGE_INFO} }} }} }}")
         nodes = self._pages(query, {"id": team_id}, lambda d: d["team"]["states"] if d.get("team") else None)
         return [_state(node) for node in nodes]
 
+    @_reply_shape
     def issue(self, identifier: str) -> Issue | None:
         query = f"query($id: String!) {{ issue(id: $id) {{ ...IssueFields }} }}\n{_ISSUE_FIELDS}"
         try:
@@ -1428,6 +1445,7 @@ class LinearClient:
             raise
         return None if node is None else self._issues([node])[0]
 
+    @_reply_shape
     def issues_in_states(self, team_id: str, state_ids: Sequence[str]) -> list[Issue]:
         if not state_ids:
             return []
@@ -1437,6 +1455,7 @@ class LinearClient:
         nodes = self._pages(query, {"team": team_id, "states": list(state_ids)}, lambda d: d["issues"])
         return self._issues(nodes)
 
+    @_reply_shape
     def issues_with_attachment(self, url: str) -> list[Issue]:
         query = ("query($url: String!, $after: String) { attachmentsForURL(url: $url, first: %d, after: $after) "
                  "{ nodes { issue { ...IssueFields } } %s } }\n%s" % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
@@ -1447,12 +1466,14 @@ class LinearClient:
                 unique.setdefault(node["issue"]["id"], node["issue"])
         return self._issues(list(unique.values()))
 
+    @_reply_shape
     def project_issues(self, project_id: str) -> list[Issue]:
         query = ("query($id: String!, $after: String) { project(id: $id) { issues(first: %d, after: $after) "
                  "{ nodes { ...IssueFields } %s } } }\n%s" % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
         nodes = self._pages(query, {"id": project_id}, lambda d: d["project"]["issues"] if d.get("project") else None)
         return self._issues(nodes)
 
+    @_reply_shape
     def history(self, issue_id: str) -> list[Change]:
         """The issue's status changes, oldest first; history entries that changed no status are dropped."""
         query = (f"query($id: String!, $after: String) {{ issue(id: $id) {{ history(first: {_FINISH_PAGE}, "
@@ -1470,6 +1491,7 @@ class LinearClient:
                                   _state(node["toState"])))
         return sorted(changes, key=lambda change: change.at)
 
+    @_reply_shape
     def attachments(self, issue_id: str) -> list[dict]:
         query = (f"query($id: String!, $after: String) {{ issue(id: $id) {{ attachments(first: {_FINISH_PAGE}, "
                  f"after: $after) {{ nodes {{ url title subtitle metadata }} {_PAGE_INFO} }} }} }}")
@@ -1482,6 +1504,7 @@ class LinearClient:
         if not isinstance(result, dict) or result.get("success") is not True:
             raise LinearUnavailable(f"Linear did not apply {field}")
 
+    @_reply_shape
     def set_state(self, issue_id: str, state_id: str) -> State:
         """Set the status, then return the status Linear reports back."""
         self._write("mutation($id: String!, $state: String!) { issueUpdate(id: $id, input: { stateId: $state }) "
@@ -1492,6 +1515,7 @@ class LinearClient:
             raise LinearUnavailable("Linear returned no such issue to read back")
         return _state(issue["state"])
 
+    @_reply_shape
     def set_description(self, issue_id: str, text: str) -> str:
         """Set the description, then return the description Linear reports back."""
         self._write("mutation($id: String!, $description: String!) { issueUpdate(id: $id, "
@@ -1502,6 +1526,7 @@ class LinearClient:
             raise LinearUnavailable("Linear returned no such issue to read back")
         return issue.get("description") or ""
 
+    @_reply_shape
     def upsert_attachment(self, issue_id: str, payload: dict) -> None:
         """Create the attachment; Linear updates the one with the same URL on the issue."""
         self._write("mutation($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }",
@@ -1922,14 +1947,15 @@ class _Sweep:
             own = self._evidence(identifier, self._attached_prs(identifier, linked))
             records = decode_records(attachments)
             attached = frozenset(pr.number for pr in linked if pr.repository == self.repository)
-            evidence, notes, record = own, (), None
+            evidence, notes, record, held = own, (), None, False
             if self._spans(linked, records) and self._involved(identifier, attached, records):
                 mine = self._own_record(own)
-                record = encode_record(mine)
+                record = None if self._keeps_part(mine, records) else encode_record(mine)
                 status, note = spanning_target(identifier, mine, records, linked)
-                evidence = self._spanning_evidence(evidence, status, records)
+                held = self._held(mine, status, note, linked, records)
+                evidence = self._spanning_evidence(issue, evidence, status, linked)
                 notes = (note,) if note else ()
-            evidence, pr, parent_notes = self._capped(issue, evidence, own)
+            evidence, pr, parent_notes = self._capped(issue, evidence, own, held)
             decision = self._decide(issue, evidence, history, own.prs, attached)
             return _Plan(issue, evidence, own.prs, attached, pr, record, (*notes, *parent_notes), decision)
         except _HistoryUnreadable:
@@ -1987,30 +2013,65 @@ class _Sweep:
                 or any(record.repository == self.repository for record in records))
 
     def _own_record(self, own: Evidence) -> PathRecord:
-        """This repository's part: no part without an evidence PR here; otherwise its evidenced status,
-        None when its evidence PRs reached no step."""
+        """This repository's part: no part when it has no PR that closes the issue, merged or open;
+        otherwise its evidenced status, None when its PRs reached no step or one is still open."""
         status = None if own.index is None else self.order.step_state(own.index).name
-        return PathRecord(self.repository, status, own.index == len(self.contract.steps) - 1, not own.prs, self.now)
+        no_part = not (own.prs or own.open_prs)
+        return PathRecord(self.repository, status, own.index == len(self.contract.steps) - 1, no_part, self.now)
 
-    def _spanning_evidence(self, evidence: Evidence, status: str | None,
-                           records: Sequence[PathRecord]) -> Evidence:
-        """The evidence with spanning_target's status as its step (None holds the issue). The hold
-        cutoff stays this repository's latest merge, or the latest other record without one."""
-        index = None if status is None else [step.status for step in self.contract.steps].index(status)
-        latest = evidence.latest_merge
-        if index is not None and latest is None:
-            latest = max((r.written_at for r in records if r.repository != self.repository), default=_EARLIEST)
-        return dataclasses.replace(evidence, index=index, latest_merge=latest)
+    def _keeps_part(self, mine: PathRecord, records: Sequence[PathRecord]) -> bool:
+        """This run found no PR here that closes the issue, but this repository's record on it shows a
+        part: leave that record as it is rather than rewrite it as no part. The evidence may only have
+        left the listing, and a `no part` record would let another repository advance past it."""
+        own_records = [record for record in records if record.repository == self.repository]
+        return mine.no_part and bool(own_records) and not max(own_records, key=lambda r: r.written_at).no_part
 
-    def _capped(self, issue: Issue, evidence: Evidence, own: Evidence) -> tuple[Evidence, int | None, tuple[str, ...]]:
+    def _held(self, mine: PathRecord, status: str | None, note: str | None, linked: Sequence[LinkedPR],
+              records: Sequence[PathRecord]) -> bool:
+        """Whether the spanning rule holds the issue, which a to-spec parent's cap must not lift. It sets
+        no status while this repository has a part, a linked PR is open, it reported (a missing or stale
+        record, parts that disagree), or another repository has a part, whose Action moves the issue.
+        Only a repository with no part, among repositories none of which has one, is not held: no PR is
+        left to move the issue, so its sub-issues may (spec section 9)."""
+        if status is not None:
+            return False
+        return (not mine.no_part or note is not None or any(pr.state == "open" for pr in linked)
+                or any(record.repository != self.repository and not record.no_part for record in records))
+
+    def _spanning_evidence(self, issue: Issue, evidence: Evidence, status: str | None,
+                           linked: Sequence[LinkedPR]) -> Evidence:
+        """The evidence under the spanning rule (spec section 3).
+
+        With a status from spanning_target, that status's step. Held (None), the issue stays where it
+        is, so nothing is written: at its current path step when this repository's evidence reaches
+        it, which `decide` leaves silent; at this repository's own step when the issue is past it, so
+        `path ahead of evidence` still says so; otherwise at no step.
+
+        The hold cutoff is the latest merge among this repository's evidence PRs and every linked PR in
+        any repository, so another repository's later closing merge ends a hold (spec section 4).
+        """
+        current = self.order.step_index(issue.state)
+        if status is not None:
+            index = [step.status for step in self.contract.steps].index(status)
+        elif evidence.index is None or current is None:
+            index = None
+        else:
+            index = min(current, evidence.index)
+        merges = [moment for moment in (evidence.latest_merge, *(pr.merged_at for pr in linked)) if moment]
+        return dataclasses.replace(evidence, index=index, latest_merge=max(merges, default=None))
+
+    def _capped(self, issue: Issue, evidence: Evidence, own: Evidence,
+                held: bool) -> tuple[Evidence, int | None, tuple[str, ...]]:
         """A to-spec parent's evidence capped by its sub-issues (spec section 9), the PR to cite, and
         the reports. Not applied to a parent with no sub-issues.
 
-        A sub-issue counts at its evidenced step here, or, with no evidence PR in the listing, at its
-        Linear status's step (a completed one at the last step). A parent with PRs of its own keeps its
-        evidence up to the lowest step a sub-issue that is not canceled reached, reported when that holds
-        it back; a parent without takes that step and cites its sub-issues' latest merge. A parent whose
-        sub-issues were all canceled is reported and not moved.
+        A sub-issue counts at its evidenced step here or, with no evidence PR in the listing, at its
+        Linear status's step: a completed one at the last step, and one merged in another repository
+        on the team ("Also merged on this team") at the entry step. A parent with PRs of its own, or
+        held by the spanning rule, keeps its evidence up to the lowest step a sub-issue that is not
+        canceled reached: the cap only lowers, and is reported when it holds the parent back. A parent
+        with neither takes that step and cites its sub-issues' latest merge. A parent whose sub-issues
+        were all canceled is reported and not moved.
         """
         pr = _latest_pr(own.prs)
         if not (issue.children and issue.identifier in self._project and is_to_spec_parent(issue)):
@@ -2027,21 +2088,29 @@ class _Sweep:
                 indexes[child_id] = None
                 continue
             child_evidence = self._evidence(child_id)
-            has_pr = child_evidence.prs or child_evidence.open_prs
-            indexes[child_id] = child_evidence.index if has_pr else self.order.step_index(child.state)
             child_prs += child_evidence.prs
+            if child_evidence.prs or child_evidence.open_prs:
+                indexes[child_id] = child_evidence.index
+                continue
+            step = self.order.step_index(child.state)
+            if step is None and linear_merge_state(child.state, self.contract) == "merged":
+                step = 0  # merged in another repository on the team
+            indexes[child_id] = step
         if not indexes:  # every sub-issue is gone from Linear
             return evidence, pr, ()
         identifier = issue.identifier
         if set(indexes) <= canceled:
             return dataclasses.replace(evidence, index=None), pr, (f"parent sub-issues all canceled: {identifier}",)
         cap = parent_cap(indexes, canceled)
-        if own.prs or own.open_prs:
+        if own.prs or own.open_prs or held:
             if evidence.index is None or (cap is not None and cap >= evidence.index):
                 return evidence, pr, ()
             return dataclasses.replace(evidence, index=cap), pr, (f"parent ahead of sub-issues: {identifier}",)
-        latest = max((child.merged_at for child in child_prs), default=_EARLIEST)
-        return dataclasses.replace(evidence, index=cap, latest_merge=latest), _latest_pr(child_prs), ()
+        merges = [child_pr.merged_at for child_pr in child_prs]
+        if evidence.latest_merge is not None:  # a spanning parent's linked merges count too
+            merges.append(evidence.latest_merge)
+        capped = dataclasses.replace(evidence, index=cap, latest_merge=max(merges, default=_EARLIEST))
+        return capped, _latest_pr(child_prs), ()
 
     def _decide(self, issue: Issue, evidence: Evidence, history: Sequence[Change], own_prs: Sequence[PR],
                 attached: frozenset[int]) -> Decision:
