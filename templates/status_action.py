@@ -15,8 +15,10 @@ Sections, in file order:
   Linear: the GraphQL client, with a per-run client-credentials token.
   GitHub: the read-only REST client.
   Run: one full sweep over the issues in scope, then the writes.
+  Summary and command line: the job summary and `main`.
 """
 
+import argparse
 import base64
 import dataclasses
 import fnmatch
@@ -27,6 +29,7 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2269,3 +2272,87 @@ def run(contract: Contract, linear: LinearClient, github: GitHubClient, git: Git
     except (LinearAuthError, LinearUnavailable, GitHubUnavailable, GitHistoryError) as error:
         sweep.stop(error)
     return sweep.result()
+
+
+# ---------------------------------------------------------------------------
+# Summary and command line: the job summary and `main`
+# ---------------------------------------------------------------------------
+
+DRY_RUN_LINE = "Dry run: nothing was written."
+
+
+def _change_line(change: Applied) -> str:
+    line = f"{change.identifier}: {change.from_status} -> {change.to_status}"
+    if change.pr is None:
+        return line
+    cause = f", cause: {change.cause}" if change.cause else ""
+    return f"{line} (PR #{change.pr}{cause})"
+
+
+def render_summary(result: RunResult) -> str:
+    """The job summary: identifiers and statuses only, never a title or a person. Empty sections are omitted."""
+    sections = []
+    for heading, lines in (("Changes", [_change_line(change) for change in result.changes]),
+                           ("Reports", result.reports), ("Failures", result.failures)):
+        if lines:
+            sections.append(f"### {heading}\n\n" + "\n".join(f"- {line}" for line in lines) + "\n")
+    return "\n".join(sections)
+
+
+_REQUIRED_ENVIRONMENT = ("LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET", "GITHUB_TOKEN", "GITHUB_REPOSITORY")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="status_action.py", description=__doc__.splitlines()[0])
+    parser.add_argument("--contract", default="docs/agents/issue-tracker.md")
+    parser.add_argument("--default-branch", default="")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--lookback-days", type=int, default=30)
+    return parser
+
+
+def _emit(text: str, summary_path: str | None) -> None:
+    print(text)
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+
+
+def main(argv: Sequence[str]) -> int:
+    """Run one sweep of the repository in the current directory. Returns 1 on any failure."""
+    args = _parser().parse_args(argv)
+    for name in _REQUIRED_ENVIRONMENT:
+        if not os.environ.get(name):
+            print(f"{name} is not set")
+            return 1
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    repository = os.environ["GITHUB_REPOSITORY"]
+    github = GitHubClient(repository, os.environ["GITHUB_TOKEN"])
+    linear = LinearClient(os.environ["LINEAR_CLIENT_ID"], os.environ["LINEAR_CLIENT_SECRET"])
+    try:
+        try:
+            text = pathlib.Path(args.contract).read_text(encoding="utf-8")
+        except OSError as error:
+            print(f"tracker contract unreadable: {args.contract} ({error.strerror or type(error).__name__})")
+            return 1
+        try:
+            default_branch = args.default_branch or github.default_branch()
+            contract = parse_contract(text, default_branch)
+            git = Git(pathlib.Path.cwd(), os.environ["GITHUB_TOKEN"])
+            result = run(contract, linear, github, git, repository, datetime.now(timezone.utc),
+                         lookback_days=args.lookback_days, dry_run=args.dry_run)
+        except ContractError as error:
+            print(str(error))
+            return 1
+        except GitHubUnavailable:
+            print("GitHub unavailable: the default branch could not be read")
+            return 1
+        parts = ([DRY_RUN_LINE + "\n"] if args.dry_run else []) + [render_summary(result)]
+        _emit("\n".join(parts), summary_path)
+        return 1 if result.failures else 0
+    finally:
+        linear.revoke()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
