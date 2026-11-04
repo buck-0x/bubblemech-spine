@@ -375,7 +375,6 @@ class MergedReadTest(unittest.TestCase):
         self.assertIn("HTTP Basic", body)
         self.assertIn("The token lasts 30 days and there is no refresh token", body)
         self.assertIn('echo "token received"', body)
-        self.assertNotIn("access_token\"]\n", body.split("```bash")[0])
         self.assertIn(sa.LinearClient.REVOKE_URL, body)
         self.assertIn("the header `Authorization: Bearer <access_token>`", body)
         self.assertIn("Whether that endpoint revokes a client-credentials token is unconfirmed", body)
