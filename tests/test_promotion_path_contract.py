@@ -522,5 +522,88 @@ class EntryBranchTest(unittest.TestCase):
             self.assertNotIn("\u2014", text)
 
 
+class ValidationTest(unittest.TestCase):
+    ROWS = ("Promotion path / local", "Path states / team", "Status driver / local",
+            "Status Action / repository", "Path automation / team and path branches",
+            "Default merge rule / team", "Commit-message linking / team and repository",
+            "Path branches / repository", "Spine gate / entry branch", "Shared team / team",
+            "Loops / team and workspace")
+
+    def setUp(self):
+        self.ref = (ROOT / "references/settings-validation.md").read_text()
+        self.skill = (ROOT / "skills/validate-linear-settings/SKILL.md").read_text()
+        self.scenarios = (ROOT / "tests/settings-validation-scenarios.md").read_text()
+
+    def test_rows_exist(self):
+        for label in self.ROWS:
+            table_row(self.ref, label)
+
+    def test_release_automations_row_names_path_status(self):
+        row = table_row(self.ref, "Release automations / team")
+        self.assertIn("path status", row)
+        self.assertIn("UNVERIFIED \u2014 manual verification required", row)
+
+    def test_path_states_compares_role_statuses(self):
+        row = table_row(self.ref, "Path states / team")
+        self.assertIn("Role statuses", row)
+        self.assertIn("Triage labels", row)
+        self.assertIn("WARN", row)
+        self.assertIn("disagree", row)
+
+    def test_one_row_linear_case(self):
+        row = table_row(self.ref, "PR automations / team and target branch")
+        self.assertIn("one-row `linear` case", row)
+        self.assertIn("Path automation / team and path branches", row)
+
+    def test_default_merge_rule_fails_other_than_no_action(self):
+        row = table_row(self.ref, "Default merge rule / team")
+        self.assertIn("no action", row)
+        self.assertIn("FAIL", row)
+        self.assertIn("multi-row", row)
+
+    def test_status_action_row_compares_rendered_workflow(self):
+        row = table_row(self.ref, "Status Action / repository")
+        self.assertIn("--render-workflow <plugin>/templates/status-action.yml", row)
+        self.assertIn(".github/workflows/status-action.yml", row)
+        self.assertIn(".github/scripts/status_action.py", row)
+        self.assertIn("names the file", row)
+        self.assertIn("migrate-linear-tracking", row)
+        self.assertIn("UNVERIFIED", row)
+
+    def test_loops_row_is_informational_and_never_fails(self):
+        row = table_row(self.ref, "Loops / team and workspace")
+        self.assertIn("Informational", row)
+        self.assertIn("### Loops", row)
+        self.assertIn("UNVERIFIED", row)
+        self.assertIn("never FAIL", row)
+
+    def test_action_report_strings_listed(self):
+        body = section(self.ref, "## Status Action reports")
+        for text in ("path evidence unavailable: <ID>", "Linear unavailable: <ID>",
+                     "path history unreadable: <ID>", "path held: <ID>",
+                     "spans repositories: paths disagree: <ID>",
+                     "Ready for Dev not recorded: <ID> (description changed during write)",
+                     "Ready for Dev not recorded: <ID> (the team has no status <name>)",
+                     "status changed during write: <ID>"):
+            self.assertIn(text, body)
+
+    def test_skill_lists_new_rows_and_stays_read_only(self):
+        self.assertIn("promotion path", self.skill)
+        self.assertIn("Status Action", self.skill)
+        self.assertIn("Loops", self.skill)
+        self.assertIn("--render-workflow", self.skill)
+        self.assertIn("Read-only boundary", self.skill)
+
+    def test_scenarios_cover_each_row(self):
+        for label in self.ROWS:
+            self.assertIn(label, self.scenarios)
+        self.assertIn("Release automations / team", self.scenarios)
+
+    def test_no_em_dash_beyond_literal(self):
+        for text in (self.ref, self.skill, self.scenarios):
+            cleaned = re.sub("(UNVERIFIED|N/A) \u2014 ", "", text)
+            self.assertNotIn("\u2014", cleaned)
+
+
 if __name__ == "__main__":
     unittest.main()
