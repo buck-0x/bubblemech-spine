@@ -22,10 +22,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-        run: python3 .github/scripts/validate-spine.py "$BASE_SHA" "$HEAD_SHA" --queue
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 .github/scripts/validate-spine.py "$BASE_SHA" "$HEAD_SHA" --queue --base-ref "${BASE_REF#refs/heads/}" --default-branch "$DEFAULT_BRANCH"
       - name: Validate pull request
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
-        run: python3 .github/scripts/validate-spine.py "$BASE_SHA" "$HEAD_SHA" --pull-request
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 .github/scripts/validate-spine.py "$BASE_SHA" "$HEAD_SHA" --pull-request --base-ref "${BASE_REF#refs/heads/}" --default-branch "$DEFAULT_BRANCH"

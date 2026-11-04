@@ -54,10 +54,11 @@ class SpineValidationTest(unittest.TestCase):
         self.write("AGENTS.md", self.block(version))
         self.commit()
 
-    def validate(self, mode=None):
+    def validate(self, mode=None, *extra):
         command = ["python3", str(VALIDATOR), self.base, "HEAD"]
         if mode:
             command.append(mode)
+        command.extend(extra)
         return subprocess.run(command, cwd=self.repo,
                               text=True, capture_output=True)
 
@@ -156,6 +157,86 @@ class SpineValidationTest(unittest.TestCase):
         self.write("AGENTS.md", self.block("1.0.1"))
         self.commit()
         self.assertEqual(self.validate().returncode, 0, self.validate().stderr)
+
+    def contract(self, *steps):
+        rows = "".join(f"| `{step}` | the change has reached `{step}` | `In {step}` |\n" for step in steps)
+        return ("# Tracker\n\n## Promotion path\n\n| Step | Reached when | This team's status |\n|---|---|---|\n"
+                f"{rows}| release | a release record contains the change | `Done` |\n\n- Status driver: `action`\n")
+
+    def set_base_contract(self, content):
+        self.write("docs/agents/issue-tracker.md", content)
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+
+    def promotion(self):
+        self.amend()
+        self.write("other.txt", "unrelated")
+        self.commit()
+
+    def test_promotion_into_non_entry_base_skips(self):
+        self.set_base_contract(self.contract("staging", "main"))
+        self.promotion()
+        self.assertNotEqual(self.validate("--pull-request").returncode, 0)
+        result = self.validate("--pull-request", "--base-ref", "main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "skipped: base main is not the entry branch staging")
+
+    def test_entry_base_still_validated(self):
+        self.set_base_contract(self.contract("staging", "main"))
+        self.promotion()
+        result = self.validate("--pull-request", "--base-ref", "staging")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("skipped", result.stdout)
+
+    def test_head_cannot_redefine_entry_branch(self):
+        self.set_base_contract("# Tracker\n\nNo path section.\n")
+        self.promotion()
+        self.write("docs/agents/issue-tracker.md", self.contract("staging", "main"))
+        self.commit()
+        result = self.validate("--pull-request", "--base-ref", "main", "--default-branch", "main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("skipped", result.stdout)
+
+    def test_no_section_uses_default_branch(self):
+        self.promotion()
+        self.assertNotEqual(self.validate("--pull-request", "--base-ref", "main", "--default-branch", "main").returncode, 0)
+        result = self.validate("--pull-request", "--base-ref", "other", "--default-branch", "main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "skipped: base other is not the entry branch main")
+
+    def test_no_section_and_no_default_branch_fails_closed(self):
+        self.promotion()
+        result = self.validate("--pull-request", "--base-ref", "main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("skipped", result.stdout)
+
+    def test_first_row_that_is_not_a_branch_fails_closed(self):
+        self.set_base_contract("# Tracker\n\n## Promotion path\n\n| Step | Reached when | This team's status |\n|---|---|---|\n"
+                               "| release | a release record contains the change | `Done` |\n")
+        self.promotion()
+        result = self.validate("--pull-request", "--base-ref", "main", "--default-branch", "main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("skipped", result.stdout)
+
+    def test_queue_mode_skips_non_entry_base(self):
+        self.set_base_contract(self.contract("staging", "main"))
+        self.amend(version="1.0.0")
+        self.assertNotEqual(self.validate("--queue").returncode, 0)
+        result = self.validate("--queue", "--base-ref", "main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("skipped", result.stdout)
+        self.assertNotEqual(self.validate("--queue", "--base-ref", "staging").returncode, 0)
+
+    def test_workflow_passes_base_ref(self):
+        text = (VALIDATOR.parent / "spine-merge-queue.yml").read_text()
+        self.assertIn("BASE_REF: ${{ github.base_ref }}", text)
+        self.assertIn("BASE_REF: ${{ github.event.merge_group.base_ref }}", text)
+        self.assertIn('"${BASE_REF#refs/heads/}"', text)
+        self.assertIn("DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}", text)
+        self.assertEqual(text.count('--default-branch "$DEFAULT_BRANCH"'), 2)
+        for line in text.splitlines():
+            if line.strip().startswith("run:"):
+                self.assertNotIn("${{", line)
 
 
 if __name__ == "__main__":
