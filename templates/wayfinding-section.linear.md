@@ -26,7 +26,7 @@ How `/wayfinder`'s map, tickets, blocking edges, and frontier queries are expres
 
 - **Claim:** assign the ticket to the authenticated Linear user before any work. An open, unassigned ticket is unclaimed; unassign to release a claim you will not finish.
 - **Resolve:** post the answer as a comment on the ticket, set its state to Done, then append the context-pointer line to the map's Decisions so far. Assets (research notes, prototypes) are linked from the ticket, not pasted in.
-- **Out of scope:** when a ticket is ruled past the destination, set it to Canceled (not Done) and add the one-line gist to the map's Out of scope section, linking the ticket. Both state types count as closed for unblocking.
+- **Out of scope:** when a ticket is ruled past the destination, set it to Canceled (not Done) and add the one-line gist to the map's Out of scope section, linking the ticket. Both state types clear a blocker for the tickets it blocks (a canceled blocker counts as canceled; a completed one counts as merged).
 - **Research branches:** a research ticket's findings go on a throwaway branch named `research/<ID>-<slug>`, carrying the ticket's identifier per the branch convention. Push it, open no PR, and never merge it; link the branch from the ticket as its asset, then resolve the ticket as above.
 - Set these states manually even when the GitHub integration is installed: decision tickets resolve by comment and close, not by PR magic words.
 - The Needs Human convention above applies unchanged: a claimed HITL ticket waiting on the human goes to Needs Human with a comment stating the exact question, and stays assigned (the claim holds).

@@ -99,7 +99,7 @@ query($after: String) {
 }
 ```
 
-A blocker is not open when it has merged or been canceled. Read merged from the contract's "Promotion path", not from `state.type` alone: the blocker's `state.type` is `completed` (merged, and closed too), `canceled`, or the `state.name` is a non-final status on the path (every row's status except the last) or is listed under "Also merged on this team". Any other status, a mapped release stage included, counts as not merged and is reported with the status named; it is never silently treated as open or merged.
+A blocker is not open when it has merged or been canceled. Read merged from the contract's "Promotion path", not from `state.type` alone: the blocker's `state.type` is `completed` (a completed state counts as merged), `canceled`, or the `state.name` is a non-final status on the path (every row's status except the last) or is listed under "Also merged on this team". Any other status, a mapped release stage included, counts as not merged and is reported with the status named; it is never silently treated as open or merged.
 
 Comments for question/completion deduplication and unknown-outcome recovery:
 
@@ -339,7 +339,7 @@ query($id: String!) { team(id: $id) { id } }
 
 ### Issue history
 
-The issue's status changes. Entries with a null `toState` changed something else and are dropped; sort the rest oldest first by `createdAt`:
+The issue's status changes. That `createdAt`, `fromState`, and `toState` on `IssueHistory` give each status change is documented in the schema but unconfirmed: no status change has been read through them on a live team. Entries with a null `toState` changed something else and are dropped; sort the rest oldest first by `createdAt`:
 
 ```graphql
 query($id: String!, $after: String) { issue(id: $id) { history(first: 50, after: $after) { nodes { createdAt fromState { id name type } toState { id name type } } pageInfo { hasNextPage endCursor } } } }
@@ -360,21 +360,24 @@ A PR attachment's `url` is the pull request URL (`https://github.com/<owner>/<re
 The Action requests its token at the start of each run, and once more after a 401:
 
 ```bash
-curl -s https://api.linear.app/oauth/token \
+LINEAR_TOKEN=$(curl -s https://api.linear.app/oauth/token \
   -d grant_type=client_credentials \
   -d scope=read,issues:create \
   -d client_id="$LINEAR_CLIENT_ID" \
-  -d client_secret="$LINEAR_CLIENT_SECRET"
+  -d client_secret="$LINEAR_CLIENT_SECRET" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+[ -n "$LINEAR_TOKEN" ] && echo "token received"
 ```
 
-- POST `https://api.linear.app/oauth/token` as `application/x-www-form-urlencoded`, with `grant_type=client_credentials` and the scope exactly `read,issues:create`. The credentials go either as the form parameters `client_id` and `client_secret` (the Action's choice) or as HTTP Basic (`-u "$LINEAR_CLIENT_ID:$LINEAR_CLIENT_SECRET"`). The values come from the environment or the secret store; never write a real or example secret into a file, a command line shared with others, or job output.
+The token stays in the shell variable; never echo it or run this where output is logged.
+
+- POST `https://api.linear.app/oauth/token` as `application/x-www-form-urlencoded`, with `grant_type=client_credentials` and the scope exactly `read,issues:create`. The credentials go either as the form parameters `client_id` and `client_secret` (the client sends form parameters) or as HTTP Basic (`-u "$LINEAR_CLIENT_ID:$LINEAR_CLIENT_SECRET"`, which Linear's OAuth documentation allows). The values come from the environment or the secret store; never write a real or example secret into a file, a command line shared with others, or job output.
 - The reply carries `access_token`. The token lasts 30 days and there is no refresh token: request a new one rather than refreshing.
 - The configured team must be granted to the app explicitly, public or private; a token without that grant sees no such team.
-- Revoking at the end of a run uses `https://api.linear.app/oauth/revoke` with `token=<access_token>`. Whether that endpoint revokes a client-credentials token is unconfirmed; the Action treats a refusal as nothing to do.
+- Revoking at the end of a run uses `https://api.linear.app/oauth/revoke` with the form parameter `token=<access_token>` and the header `Authorization: Bearer <access_token>`, as the client sends it. Whether that endpoint revokes a client-credentials token is unconfirmed; the Action treats a refusal as nothing to do.
 
 ### Path record
 
-A repository's part of an issue that spans repositories is kept on the issue as an attachment whose `url` is `https://github.com/<owner>/<repo>/actions/workflows/status-action.yml`. Writing the same URL on the same issue again replaces the record. To find every issue that carries a record from one repository, query by that URL, 25 per page:
+A repository's part of an issue that spans repositories is kept on the issue as an attachment whose `url` is `https://github.com/<owner>/<repo>/actions/workflows/status-action.yml`. The client relies on writing the same URL on the same issue again replacing the record; that is unconfirmed against a live workspace, as is whether the `issues:create` scope covers attachment create and update. To find every issue that carries a record from one repository, query by that URL, 25 per page:
 
 ```graphql
 query($url: String!, $after: String) { attachmentsForURL(url: $url, first: 25, after: $after) { nodes { issue { ...IssueFields } } pageInfo { hasNextPage endCursor } } }
@@ -384,7 +387,7 @@ Deduplicate by issue `id`; an attachment with no issue is skipped. To read the r
 
 ### Status Action writes
 
-The Action writes only statuses, path records, and the Ready for Dev line. Each write is followed by a read-back; a mutation's `success` and the read-back are both checked, and a read-back that differs from the target is reported as `status changed during write`.
+The Action writes only statuses, path records, and the Ready for Dev line. Every mutation's `success` is checked. A status write is read back, and a status that differs from the target is reported as `status changed during write: <ID> (now <status>)`. A description write is read back, and a description that does not carry the Ready for Dev tick is reported as `Ready for Dev not recorded: <ID> (description changed during write)`. A path record write is checked for `success` only; it is not read back.
 
 Set a status, then read it back:
 
@@ -406,7 +409,7 @@ mutation($id: String!, $description: String!) { issueUpdate(id: $id, input: { de
 query($id: String!) { issue(id: $id) { description } }
 ```
 
-Write a path record. `input` is `{ "issueId": "<issue id>", "url": ..., "title": ..., "subtitle": ..., "metadata": ... }` as described under "Path record"; Linear updates the attachment that already has the same `url` on the issue. Read it back with the issue-attachments query:
+Write a path record. `input` is `{ "issueId": "<issue id>", "url": ..., "title": ..., "subtitle": ..., "metadata": ... }` as described under "Path record". The client relies on Linear replacing the attachment that already has the same `url` on the issue; that replacement is unconfirmed (see "Path record"). So is whether the `issues:create` scope allows creating and updating an attachment; if it does not, the app needs `write`, which widens what a leaked secret allows. The client checks `success` and reads nothing back:
 
 ```graphql
 mutation($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }
@@ -419,14 +422,14 @@ A GraphQL error comes back with a 4xx status and an `errors` array. The client r
 Linear Loops can write issue statuses with no person starting them. Validation lists the loops that might write path statuses, so a human can check them against the promotion path. Read them from the team and from the organization (`Team.loops` and `Organization.loops` return loop `WorkflowDefinition`s, per the 2026-10-30 research note in `docs/research/`):
 
 ```graphql
-query($id: String!) { team(id: $id) { loops { nodes { id name } } } }
+query($id: String!) { team(id: $id) { loops { nodes { id name enabled triggerType team { id key } } } } }
 ```
 
 ```graphql
-query { organization { loops { nodes { id name } } } }
+query { organization { loops { nodes { id name enabled triggerType team { id key } } } } }
 ```
 
-The field names `loops` on `Team` and `Organization` come from the schema; the connection arguments, the page shape, and which `WorkflowDefinition` fields describe a loop's triggers and instructions are unconfirmed. Check them against the schema before relying on this query, and treat a failed read as "loops unknown", not as "no loops".
+The field names `loops` on `Team` and `Organization` come from the schema (`WorkflowTriggerType` lists `chat, cycle, document, initiative, issue, project, pullRequest, release, schedule, team, webhook`). The selection above, `enabled`, `triggerType`, and `team { id key }` beyond `id name`, is unconfirmed: validation needs each loop's triggers, team, and instructions to judge whether it could write path statuses, so check the field names against the schema and add the ones that carry the instructions before relying on this query. The connection arguments and page shape are unconfirmed too. Treat a failed read as "loops unknown", not as "no loops".
 
 ## Notes
 

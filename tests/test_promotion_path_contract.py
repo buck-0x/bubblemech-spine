@@ -358,34 +358,56 @@ class MergedReadTest(unittest.TestCase):
         history = subsection(self.graphql, "### Issue history")
         self.assertIn("history(first: 50, after: $after)", history)
         self.assertIn("pageInfo { hasNextPage endCursor }", history)
+        self.assertIn("on `IssueHistory` give each status change is documented in the schema but unconfirmed", history)
         attachments = subsection(self.graphql, "### PR attachments")
         self.assertIn("attachments(first: 50, after: $after)", attachments)
         self.assertIn("nodes { url title subtitle metadata }", attachments)
         for key in sa.PR_ATTACHMENT_FIELDS.values():
             self.assertIn(key, attachments)
-        self.assertIn("unconfirmed", attachments.lower())
+        self.assertIn("Both keys are unconfirmed", attachments)
 
     def test_token_recipe(self):
         body = subsection(self.graphql, "### Client-credentials token")
         self.assertIn(sa.LinearClient.TOKEN_URL, body)
         self.assertIn("grant_type=client_credentials", body)
         self.assertIn("scope=read,issues:create", body)
-        self.assertIn("30 days", body)
-        self.assertIn("no refresh token", body)
+        self.assertIn("(the client sends form parameters)", body)
+        self.assertIn("HTTP Basic", body)
+        self.assertIn("The token lasts 30 days and there is no refresh token", body)
+        self.assertIn('echo "token received"', body)
+        self.assertNotIn("access_token\"]\n", body.split("```bash")[0])
         self.assertIn(sa.LinearClient.REVOKE_URL, body)
-        self.assertIn("unconfirmed", body.lower())
+        self.assertIn("the header `Authorization: Bearer <access_token>`", body)
+        self.assertIn("Whether that endpoint revokes a client-credentials token is unconfirmed", body)
 
-    def test_write_recipes(self):
+    def test_path_record_marks_replacement_unconfirmed(self):
+        body = subsection(self.graphql, "### Path record")
+        self.assertIn("replacing the record; that is unconfirmed against a live workspace", body)
+        self.assertIn("whether the `issues:create` scope covers attachment create and update", body)
+
+    def test_write_recipes_describe_the_read_backs_exactly(self):
         body = subsection(self.graphql, "### Status Action writes")
-        for fragment in ("issueUpdate", "stateId", "description", "attachmentCreate", "issueId"):
+        self.assertIn("A status write is read back, and a status that differs from the target is reported as "
+                      "`status changed during write: <ID> (now <status>)`.", body)
+        self.assertIn("`Ready for Dev not recorded: <ID> (description changed during write)`", body)
+        self.assertIn("A path record write is checked for `success` only; it is not read back.", body)
+        self.assertIn("that replacement is unconfirmed", body)
+        self.assertIn("The client checks `success` and reads nothing back", body)
+        self.assertIn("These error shapes are unconfirmed against a live workspace.", body)
+        for fragment in ("stateId: $state", "description: $description", "attachmentCreate(input: $input)", "issueId"):
             self.assertIn(fragment, body)
-        self.assertIn("unconfirmed", body.lower())
 
     def test_loops_recipe(self):
         body = subsection(self.graphql, "### Loops")
-        self.assertIn("Team.loops", body)
-        self.assertIn("Organization.loops", body)
-        self.assertIn("loops", body)
+        self.assertIn("`Team.loops` and `Organization.loops`", body)
+        self.assertIn("triggerType", body)
+        self.assertIn("team { id key }", body)
+        self.assertIn("is unconfirmed", body)
+
+    def test_completed_blocker_is_not_called_closed(self):
+        self.assertIn("(a completed state counts as merged)", self.graphql)
+        self.assertNotIn("closed too", self.graphql)
+        self.assertNotIn("closed for unblocking", self.wayfinding)
 
     def test_no_em_dash(self):
         for text in (self.graphql, self.wayfinding, self.orient):
