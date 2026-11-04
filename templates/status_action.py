@@ -11,6 +11,7 @@ Sections, in file order:
   Release: decide whether the last branch step's carrier commit reached the release record.
   Rule: order the team's statuses, combine an issue's evidence, find holds, and decide its status.
   Spanning: share progress on an issue whose PRs span repositories through path records.
+  Ready for Dev: tick a release-scope issue's Ready for Dev line once its dependencies have merged.
 """
 
 import base64
@@ -1091,3 +1092,94 @@ def spanning_target(identifier: str, own: PathRecord, others: Sequence[PathRecor
         if own.repository != min(part.repository for part in [own, *parts]):
             return None, None
     return own.status, None
+
+
+# ---------------------------------------------------------------------------
+# Ready for Dev: record a release-scope issue's first stage from its merged dependencies (spec section 5)
+# ---------------------------------------------------------------------------
+
+_RELEASE_HEADING = re.compile(r"##[ \t]+Release evidence[ \t]*$")
+_ANY_HEADING = re.compile(r"#{1,6}[ \t]")
+_READY_LINE = re.compile(r"(- \[)([ xX])(\] Ready for Dev:)[^\r\n]*")
+
+
+def _ready_line(lines: Sequence[str]) -> tuple[int, re.Match] | None:
+    """The index and match of the Ready for Dev line inside the `## Release evidence` block, if any."""
+    inside = False
+    for index, line in enumerate(lines):
+        text = line.rstrip("\r\n")
+        if _RELEASE_HEADING.fullmatch(text):
+            inside = True
+        elif inside and _ANY_HEADING.match(text):
+            return None
+        elif inside and (found := _READY_LINE.match(text)):
+            return index, found
+    return None
+
+
+def tick_ready_for_dev(description: str, refs: Sequence[str]) -> str | None:
+    """Tick the Ready for Dev line of the description's release evidence block, citing refs.
+
+    Only that line changes; every other line stays byte for byte. None when the line is already
+    ticked or the block has no such line.
+    """
+    lines = description.splitlines(keepends=True)
+    located = _ready_line(lines)
+    if located is None or located[1].group(2) != " ":
+        return None
+    index, found = located
+    ending = lines[index][len(lines[index].rstrip("\r\n")):]
+    lines[index] = f"{found.group(1)}x{found.group(3)} {', '.join(refs)}{ending}"
+    return "".join(lines)
+
+
+def _identifier_order(identifier: str) -> tuple[str, int, str]:
+    """Numeric within the team key, so ENG-15 sorts before ENG-142."""
+    key, _, number = identifier.rpartition("-")
+    return (key, int(number), identifier) if number.isdigit() else (identifier, 0, identifier)
+
+
+def _dependency_ref(dependency: Issue, prs: Sequence[PR], contract: Contract) -> str:
+    if linear_merge_state(dependency.state, contract) == "canceled":
+        return f"{dependency.identifier} (canceled)"
+    merged = [pr for pr in prs if pr.merged_at is not None]
+    if not merged:
+        return f"{dependency.identifier} (merged)"
+    latest = max(merged, key=lambda pr: pr.merged_at)
+    day = latest.merged_at.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    return f"{dependency.identifier} (PR #{latest.number}, merged {day})"
+
+
+def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]]],
+                  contract: Contract) -> tuple[str | None, str | None, tuple[str, ...]]:
+    """Decide the Ready for Dev write: (new description, status to set, reports).
+
+    The caller passes each dependency with its evidence PRs in this repository. Checks stop at the
+    first that fails: no Ready for Dev line in a release evidence block; Ready for Dev unmapped; the
+    issue already at a mapped stage; then the dependencies. A dependency at a status the contract does
+    not recognize is reported (one report each, in identifier order) and nothing is written; an open
+    one, or none at all, holds silently. With every dependency merged or canceled the line is ticked
+    and the status set; a line a failed earlier run already ticked yields the status alone, finishing
+    the two-step write.
+    """
+    def not_recorded(reason: str) -> tuple[None, None, tuple[str, ...]]:
+        return None, None, (f"Ready for Dev not recorded: {issue.identifier} ({reason})",)
+
+    located = _ready_line(issue.description.splitlines(keepends=True))
+    if located is None:
+        return not_recorded("no release evidence block")
+    if "Ready for Dev" not in contract.stages:
+        return not_recorded("Ready for Dev unmapped")
+    if issue.state.name in contract.stage_statuses:
+        return not_recorded("stage already set")
+    ordered = sorted(dependencies, key=lambda pair: _identifier_order(pair[0].identifier))
+    states = [linear_merge_state(dependency.state, contract) for dependency, _ in ordered]
+    if "unknown" in states:
+        return None, None, tuple(
+            f"Ready for Dev not recorded: {issue.identifier} ({dependency.identifier} at {dependency.state.name})"
+            for (dependency, _), state in zip(ordered, states) if state == "unknown")
+    if not ordered or "open" in states:
+        return None, None, ()
+    status = contract.stages["Ready for Dev"]
+    refs = [_dependency_ref(dependency, prs, contract) for dependency, prs in ordered]
+    return tick_ready_for_dev(issue.description, refs), status, ()
