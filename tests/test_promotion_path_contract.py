@@ -745,5 +745,96 @@ class SetupTest(unittest.TestCase):
             self.assertNotIn("\u2014", text.replace("UNVERIFIED \u2014 manual verification required", ""))
 
 
+RETROFIT = ROOT / "references/migrate-retrofit.md"
+
+
+class MigrationTest(unittest.TestCase):
+    """Phrase-level checks that migration proposes the status Action and the promotion path."""
+
+    def setUp(self):
+        self.skill = MIGRATE.read_text()
+        self.retro = RETROFIT.read_text()
+
+    def item(self, fragment):
+        return bullet(self.retro, fragment)
+
+    def test_action_item_defaults_to_yes_and_carries_role_and_secret_lines(self):
+        body = self.item("- Status Action:")
+        self.assertIn("own manifest item", body)
+        self.assertIn("defaulting to yes", body)
+        self.assertIn("`Role statuses` line", body)
+        self.assertIn("renames a role status", body)
+        self.assertIn("`Secret store` line", body)
+        self.assertIn("fail on the canonical name", body)
+        self.assertIn("no contract edit", body)
+
+    def test_new_multi_row_section_lands_entry_branch_first(self):
+        body = self.item("- Landing order:")
+        self.assertIn("entry branch first", body)
+        self.assertIn("then the default branch", body)
+        self.assertIn("contract-only PR", body)
+
+    def test_path_proposal_comes_with_sentence_set_and_action(self):
+        body = self.item("- Promotion path:")
+        self.assertIn("branch-specific merge rule", body)
+        self.assertIn("non-completed state", body)
+        self.assertIn("one manifest item", body)
+        for sentence in ("Status flow", "Completion", "blocker rule", "Ready for Dev",
+                         "Closing the parent", "retirement trigger"):
+            self.assertIn(sentence, body)
+        self.assertIn("a contract never carries a multi-row path without them", body)
+        self.assertIn("{{DEFAULT_BRANCH}}", body)
+
+    def test_status_flow_repair_sentence_is_its_own_item(self):
+        body = self.item("- Status flow repair:")
+        self.assertIn("independently of the path", body)
+        self.assertIn("never set them manually", body)
+
+    def test_file_comparison_renders_safely_and_proposes_replacements(self):
+        body = self.item("- Status Action files:")
+        self.assertIn("--render-workflow", body)
+        self.assertIn("temporary file", body)
+        self.assertIn("exit 0", body)
+        self.assertIn(".github/scripts/status_action.py", body)
+        self.assertIn("templates/status_action.py", body)
+        self.assertIn("a replacement for each file that differs", body)
+        self.assertIn("never edits the workflow by hand", body)
+
+    def test_wayfinding_closedness_flag(self):
+        body = self.item("- Wayfinding closed-ness:")
+        self.assertIn("state type", body)
+        self.assertIn("flagged", body)
+        self.assertIn("never rewritten", body)
+
+    def test_spine_gate_on_entry_branch_is_a_manifest_item(self):
+        self.assertIn("entry branch", self.skill)
+        gate = self.skill[self.skill.index("**Spine merge gate, when a spine exists.**"):]
+        gate = gate[:gate.index("Independently inspect the installed `## Spine`")]
+        self.assertIn("required check", gate)
+        self.assertIn("on the entry branch", gate)
+        self.assertIn("compare", gate.lower())
+
+    def test_skill_inventories_the_promotion_items_and_stays_read_only(self):
+        body = self.skill[self.skill.index("**Promotion path and status Action, every lane.**"):]
+        body = body[:body.index("**Retrofit, when detected:**")]
+        self.assertIn("references/migrate-retrofit.md", body)
+        self.assertIn("writes nothing", body)
+        self.assertIn("never changes team or repository settings", body)
+        self.assertIn("effect on the other repositories on the team", body)
+        self.assertIn("{{DEFAULT_BRANCH}}", self.retro)
+
+    def test_confirm_and_execute_cover_the_action(self):
+        confirm = self.skill[self.skill.index("## 3. Confirm"):self.skill.index("## 4. Execute")]
+        self.assertIn("Status Action", confirm)
+        execute = self.skill[self.skill.index("## 4. Execute"):self.skill.index("## 5. Report")]
+        self.assertIn("--render-workflow", execute)
+        self.assertIn("git add .github/scripts/status_action.py .github/workflows/status-action.yml", execute)
+        self.assertIn("git add .github/CODEOWNERS", execute)
+
+    def test_no_em_dash(self):
+        for text in (self.skill, self.retro):
+            self.assertNotIn("\u2014", text.replace("UNVERIFIED \u2014 manual verification required", ""))
+
+
 if __name__ == "__main__":
     unittest.main()
