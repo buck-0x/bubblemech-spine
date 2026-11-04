@@ -218,17 +218,18 @@ class LifecycleTest(unittest.TestCase):
     def test_start_row_reads_blockers_as_merged_or_canceled(self):
         row = table_row(self.skill, "Start work")
         self.assertNotIn("closed when completed or canceled", row)
-        self.assertIn("merged (reached the entry step) or was canceled", row)
+        self.assertIn("merged, meaning reached the entry step, or was canceled", row)
 
     def test_resume_row_rechecks_blockers_as_merged(self):
-        self.assertIn("merged", table_row(self.skill, "Resume or recover context"))
+        self.assertIn("merged or canceled", table_row(self.skill, "Resume or recover context"))
 
     def test_finish_repair_line_and_integration_off_route(self):
         self.assertIn("`Status repaired to <status>: <cause>`", section(self.skill, "## Finish once"))
         row = table_row(self.skill, "Finish implementation")
         self.assertIn("only the entry status", row)
         self.assertNotIn("manual transitions without it", row)
-        self.assertIn("last unmerged implementation dependency", row)
+        self.assertIn("neither merged nor been canceled", row)
+        self.assertNotIn("unmerged implementation dependency", row)
 
     def test_finish_repair_never_fights_the_action(self):
         finish = section(self.skill, "## Finish once")
@@ -238,13 +239,34 @@ class LifecycleTest(unittest.TestCase):
     def test_release_row_has_no_closed_dependencies(self):
         row = table_row(self.skill, "Advance a release stage")
         self.assertNotIn("closed implementation dependencies", row)
-        self.assertIn("merged implementation dependencies", row)
+        self.assertIn("implementation dependencies merged or canceled", row)
 
     def test_to_spec_paragraph_keys_to_merged(self):
         finish = section(self.skill, "## Finish once")
         self.assertIn("last unmerged sub-issue", finish)
         self.assertNotIn("last open sub-issue", finish)
         self.assertNotIn("closed and no PR remains", finish)
+
+    def test_finish_links_use_entry_branch_and_qualify_older_contracts(self):
+        finish = section(self.skill, "## Finish once")
+        self.assertIn("rewritten to the entry-branch path", finish)
+        self.assertNotIn("default-branch path", finish)
+        self.assertIn("qualifies an older contract's \"never set them manually\"", finish)
+        self.assertIn("leaves Needs Human, a hold", finish)
+        self.assertIn("every sub-issue has merged or been canceled, at least one merged", finish)
+        self.assertIn("move nothing by these rules", finish)
+
+    def test_fundamentals_keys_and_exception(self):
+        rule = section(self.fund, "## GitHub integration rule")
+        self.assertIn("The one case where a session sets a status without a PR", rule)
+        scope = section(self.fund, "## Completion scope")
+        self.assertIn("Neither is a status name. In a one-row path the two coincide.", scope)
+        self.assertIn("retirement of a plan or spec keys to the parent merged and each child merged or canceled", scope)
+        self.assertIn("A merge, promotion, or release status", section(self.fund, "## Escalation criteria"))
+
+    def test_merged_but_unreviewed_reads_at_or_past(self):
+        self.assertIn("at or past", section(self.review, "## Tracking outcome"))
+        self.assertIn("already at or past its merge status", self.skill)
 
     def test_implement_spec_row_counts_as_merged(self):
         row = table_row(self.skill, "mattpocock `implement-spec` integration branch")
@@ -253,7 +275,8 @@ class LifecycleTest(unittest.TestCase):
 
     def test_pending_review_is_qualified_by_the_entry_step(self):
         finish = section(self.skill, "## Finish once")
-        self.assertRegex(finish, r"Report pending review as pending, not as having reached the entry step")
+        self.assertIn("Report pending review as pending, not as complete, even after the change has reached the entry step", finish)
+        self.assertNotIn("Reaching the entry step", finish)
         self.assertNotIn("pending, not Done", finish)
 
     def test_pr_review_integration_off_line_names_the_action(self):
