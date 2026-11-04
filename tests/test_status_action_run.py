@@ -1,0 +1,650 @@
+"""The status Action's full sweep (templates/status_action.py, `run`).
+
+Git is real: a bare `origin` and a working clone in a temporary directory, which the run's Git fetches
+from. Linear and GitHub are fakes holding issues and pull requests in memory. Linear writes change the
+held issues, so a second run sees the first run's writes. This repository is org/a.
+"""
+
+import dataclasses
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "templates"))
+
+import status_action as sa  # noqa: E402
+
+NOW = datetime(2026, 11, 4, 12, 0, tzinfo=timezone.utc)
+REPO = "org/a"
+UNKNOWN = "f" * 40  # a well-formed commit id that no test repository holds
+
+TYPES = {
+    "Backlog": "backlog", "Todo": "unstarted", "Ready for Dev": "unstarted", "In Progress": "started",
+    "In Review": "started", "Needs Human": "started", "In Staging": "started", "In Main": "started",
+    "Done": "completed", "Canceled": "canceled",
+}
+S = {name: sa.State(f"state-{name}", name, kind) for name, kind in TYPES.items()}
+ROLES = {"todo": "Todo", "in_progress": "In Progress", "in_review": "In Review", "needs_human": "Needs Human"}
+SPEC = "Spec: https://github.com/org/a/blob/0123456789abcdef0123456789abcdef01234567/docs/specs/2026-10-01-x.md\n"
+BLOCK = """Release notes.
+
+## Release evidence
+
+- [ ] Ready for Dev: ENG-1
+- [ ] Dev Acceptance: deployed <artifact> to dev
+"""
+
+
+def contract(steps, driver="action", release=None):
+    return sa.Contract(
+        team_key="ENG", team_id="team-1", project_id="proj-1", integration=True, steps=steps, release=release,
+        driver=driver, also_merged=frozenset(), roles=dict(ROLES), stages={"Ready for Dev": "Ready for Dev"},
+        scope_label="scope:release", secret_store="repository")
+
+
+THREE_ROWS = contract((sa.Step("staging", "In Staging"), sa.Step("main", "In Main"), sa.Step(None, "Done")),
+                      release=sa.ReleaseRecord("tags", "v*", "*-*", "Release"))
+ONE_ROW = contract((sa.Step("main", "Done"),), driver="linear")
+
+
+def git(cwd, *args):
+    done = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+def merged_pr(number, title, head_ref, base, merge_sha, head_sha, merged_at, body=""):
+    return sa.PR(number=number, title=title, body=body, head_ref=head_ref, base_ref=base, state="merged",
+                 created_at=merged_at - timedelta(days=1), merged_at=merged_at, merge_commit_sha=merge_sha,
+                 head_sha=head_sha)
+
+
+def open_pr(number, title, created_at):
+    return sa.PR(number=number, title=title, body="", head_ref=f"feature/{number}", base_ref="staging",
+                 state="open", created_at=created_at, merged_at=None, merge_commit_sha=None, head_sha=UNKNOWN)
+
+
+def issue(identifier, status, *, labels=(), description="", children=(), blockers=()):
+    return sa.Issue(id=f"id-{identifier}", identifier=identifier, team_id="team-1", state=S[status],
+                    labels=frozenset(labels), description=description, children=tuple(children),
+                    blockers=tuple(blockers))
+
+
+def parent(identifier, status, children):
+    """A to-spec parent: the agent label and a commit-pinned Spec line."""
+    return issue(identifier, status, labels=("agent",), description=SPEC, children=children)
+
+
+def pr_attachment(number, repository=REPO, status="merged", merged_at=None):
+    metadata = {"status": status}
+    if merged_at is not None:
+        metadata["mergedAt"] = merged_at.isoformat()
+    return {"url": f"https://github.com/{repository}/pull/{number}", "title": f"PR #{number}", "subtitle": "",
+            "metadata": metadata}
+
+
+def change(at, before, after):
+    return sa.Change(at, S[before], S[after])
+
+
+class Repo:
+    """A bare origin and a working clone; `main` and `staging` start at the same commit.
+
+    Every commit adds its own file, so squashes and merges never conflict. The run's Git works in the
+    clone, so its fetch updates refs/remotes/origin/* from the origin.
+    """
+
+    def __init__(self, root):
+        self.root = pathlib.Path(root)
+        self.origin = self.root / "origin.git"
+        self.work = self.root / "work"
+        self.files = 0
+        git(self.root, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        git(self.root, "init", "-q", "-b", "main", str(self.work))
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")):
+            git(self.work, "config", key, value)
+        git(self.work, "remote", "add", "origin", f"file://{self.origin}")
+        self.commit("base")
+        git(self.work, "branch", "staging")
+        self.push("main", "staging")
+        self.git = sa.Git(self.work)
+
+    def commit(self, message):
+        self.files += 1
+        (self.work / f"file{self.files}.txt").write_text(f"{message}\n")
+        git(self.work, "add", "-A")
+        git(self.work, "commit", "-q", "-m", message)
+        return git(self.work, "rev-parse", "HEAD")
+
+    def push(self, *refs):
+        git(self.work, "push", "-q", "--force", "origin", *refs)
+
+    def feature(self, number, title, merged_at, base="staging", body=""):
+        """A feature branch with one commit, squash-merged into `base` and pushed: its merged PR."""
+        branch = f"feature/{number}"
+        git(self.work, "checkout", "-q", "-B", branch, base)
+        head = self.commit(f"feature {number}")
+        git(self.work, "checkout", "-q", base)
+        git(self.work, "merge", "-q", "--squash", branch)
+        git(self.work, "commit", "-q", "-m", f"{title} (#{number})")
+        self.push(base)
+        return merged_pr(number, title, branch, base, git(self.work, "rev-parse", "HEAD"), head, merged_at, body)
+
+    def promote(self, number, merged_at, squash=False):
+        """Promote `staging` into `main` with a merge commit (or a squash) and push: the promotion PR."""
+        head = git(self.work, "rev-parse", "staging")
+        git(self.work, "checkout", "-q", "main")
+        if squash:
+            git(self.work, "merge", "-q", "--squash", "staging")
+            git(self.work, "commit", "-q", "-m", "Promote staging to main")
+        else:
+            git(self.work, "merge", "-q", "--no-ff", "-m", "Promote staging to main", "staging")
+        self.push("main")
+        return merged_pr(number, "Promote staging to main", "staging", "main", git(self.work, "rev-parse", "HEAD"),
+                         head, merged_at)
+
+    def tag(self, name, branch="main"):
+        git(self.work, "tag", name, branch)
+        git(self.work, "push", "-q", "origin", name)
+
+
+class FakeLinear:
+    """The LinearClient surface the run uses, over issues held in memory.
+
+    `writes` lists every write in order. A status write also appends to the issue's history at `clock`.
+    Hooks: `readable` (team access), `down` (every call raises `failure`, LinearUnavailable by default),
+    `down_after_writes` (Linear goes down after that many status writes), `unreadable_history`,
+    `readback` (the status a person sets during the write, which the read-back then reports), `edits`
+    (a description a person writes right after the project listing), and `moves` (a status a person
+    sets right after the run's first read of the issue).
+    """
+
+    def __init__(self, *issues, project=()):
+        self.issues = {i.identifier: i for i in issues}
+        self.project = list(project)
+        self.history_of = {}
+        self.attached = {}
+        self.readable = True
+        self.down = False
+        self.failure = sa.LinearUnavailable
+        self.down_after_writes = None
+        self.unreadable_history = set()
+        self.readback = {}
+        self.edits = {}
+        self.moves = {}
+        self.clock = NOW
+        self.calls = []
+        self.writes = []
+
+    def _call(self, name, *args):
+        self.calls.append((name, *args))
+        if self.down:
+            raise self.failure("Linear is down")
+
+    def _identifier(self, issue_id):
+        return next(i.identifier for i in self.issues.values() if i.id == issue_id)
+
+    def _set(self, identifier, state):
+        current = self.issues[identifier]
+        self.history_of.setdefault(identifier, []).append(sa.Change(self.clock, current.state, state))
+        self.issues[identifier] = dataclasses.replace(current, state=state)
+
+    def can_read_team(self, team_id):
+        self._call("can_read_team", team_id)
+        return self.readable
+
+    def team_states(self, team_id):
+        self._call("team_states", team_id)
+        return list(S.values())
+
+    def issue(self, identifier):
+        self._call("issue", identifier)
+        found = self.issues.get(identifier)
+        if identifier in self.moves:
+            self._set(identifier, self.moves.pop(identifier))
+        return found
+
+    def issues_in_states(self, team_id, state_ids):
+        self._call("issues_in_states", team_id, tuple(state_ids))
+        found = [i for i in self.issues.values() if i.team_id == team_id and i.state.id in state_ids]
+        for i in found:
+            if i.identifier in self.moves:
+                self._set(i.identifier, self.moves.pop(i.identifier))
+        return found
+
+    def issues_with_attachment(self, url):
+        self._call("issues_with_attachment", url)
+        return [i for i in self.issues.values() if any(a["url"] == url for a in self.attached.get(i.identifier, ()))]
+
+    def project_issues(self, project_id):
+        self._call("project_issues", project_id)
+        listed = [self.issues[identifier] for identifier in self.project]
+        for identifier, text in self.edits.items():
+            self.issues[identifier] = dataclasses.replace(self.issues[identifier], description=text)
+        return listed
+
+    def history(self, issue_id):
+        identifier = self._identifier(issue_id)
+        self._call("history", identifier)
+        if identifier in self.unreadable_history:
+            raise sa.LinearUnavailable("Linear sent a history entry with no usable time")
+        return sorted(self.history_of.get(identifier, ()), key=lambda c: c.at)
+
+    def attachments(self, issue_id):
+        identifier = self._identifier(issue_id)
+        self._call("attachments", identifier)
+        return [dict(a) for a in self.attached.get(identifier, ())]
+
+    def set_state(self, issue_id, state_id):
+        identifier = self._identifier(issue_id)
+        self._call("set_state", identifier, state_id)
+        written = next(s for s in S.values() if s.id == state_id)
+        self.writes.append(("status", identifier, written.name))
+        self._set(identifier, written)
+        if identifier in self.readback:
+            self._set(identifier, self.readback[identifier])
+        if self.down_after_writes is not None and sum(w[0] == "status" for w in self.writes) >= self.down_after_writes:
+            self.down = True
+        return self.issues[identifier].state
+
+    def set_description(self, issue_id, text):
+        identifier = self._identifier(issue_id)
+        self._call("set_description", identifier)
+        self.writes.append(("description", identifier, text))
+        self.issues[identifier] = dataclasses.replace(self.issues[identifier], description=text)
+        return text
+
+    def upsert_attachment(self, issue_id, payload):
+        identifier = self._identifier(issue_id)
+        self._call("upsert_attachment", identifier)
+        self.writes.append(("record", identifier, payload))
+        kept = [a for a in self.attached.get(identifier, ()) if a["url"] != payload["url"]]
+        self.attached[identifier] = [*kept, payload]
+
+
+class FakeGitHub:
+    """The GitHubClient surface the run uses. merged_prs keeps the real client's cut: a PR last updated
+    before `since` is not listed (its update time is its merge time here). `elsewhere` holds PRs that
+    only pr(number) returns; a number in `unavailable` makes pr(number) fail, and `listing_fails` makes
+    merged_prs fail."""
+
+    def __init__(self, merged=(), opened=(), elsewhere=()):
+        self.merged = list(merged)
+        self.opened = list(opened)
+        self.elsewhere = list(elsewhere)
+        self.unavailable = set()
+        self.listing_fails = False
+        self.since = []
+        self.calls = []
+
+    def merged_prs(self, since):
+        self.calls.append(("merged_prs", since))
+        self.since.append(since)
+        if self.listing_fails:
+            raise sa.GitHubUnavailable("GitHub rate limit reached (HTTP 429)")
+        return [pr for pr in self.merged if pr.merged_at >= since]
+
+    def open_prs(self):
+        self.calls.append(("open_prs",))
+        return list(self.opened)
+
+    def pr(self, number):
+        self.calls.append(("pr", number))
+        if number in self.unavailable:
+            raise sa.GitHubUnavailable("GitHub refused a request (HTTP 502)")
+        return {pr.number: pr for pr in [*self.merged, *self.opened, *self.elsewhere]}[number]
+
+    def releases(self):
+        self.calls.append(("releases",))
+        return []
+
+
+class NoGit:
+    """A Git the run must not touch."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"git.{name} was called")
+
+
+def applied(identifier, before, after, pr=None, cause=None):
+    return sa.Applied(identifier, before, after, pr, cause)
+
+
+class RunTestCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(tmp.name)
+
+    def sweep(self, linear, github, contract=THREE_ROWS, now=NOW, **options):
+        return sa.run(contract, linear, github, self.repo.git, REPO, now, **options)
+
+
+class SimpleRepositoryTests(RunTestCase):
+    def test_simple_merge_linear_closed_changes_nothing(self):
+        pr = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=2), base="main")
+        linear = FakeLinear(issue("ENG-1", "Done"))
+        linear.attached["ENG-1"] = [pr_attachment(1, merged_at=pr.merged_at)]
+        result = self.sweep(linear, FakeGitHub([pr]), ONE_ROW)
+        self.assertEqual(result, sa.RunResult([], [], []))
+        self.assertEqual(linear.writes, [])
+
+    def test_missed_merge_sets_done_with_cause(self):
+        r = self.repo
+        missed = r.feature(1, "Fixes ENG-1", NOW - timedelta(hours=3), base="main")
+        contributing = r.feature(2, "Part of ENG-2", NOW - timedelta(hours=2), base="main")
+        unapplied = r.feature(3, "Fixes ENG-3", NOW - timedelta(hours=1), base="main")
+        # ENG-2 is a to-spec parent in the project, so it is in scope; Linear attaches its Part of PR.
+        linear = FakeLinear(issue("ENG-1", "In Review"), parent("ENG-2", "In Progress", ()),
+                            issue("ENG-3", "In Review"), project=["ENG-2"])
+        linear.attached["ENG-2"] = [pr_attachment(2, merged_at=contributing.merged_at)]
+        linear.attached["ENG-3"] = [pr_attachment(3, merged_at=unapplied.merged_at)]
+        result = self.sweep(linear, FakeGitHub([missed, contributing, unapplied]), ONE_ROW)
+        self.assertEqual(result.changes, [
+            applied("ENG-1", "In Review", "Done", 1, "no PR attachment in Linear"),
+            applied("ENG-3", "In Review", "Done", 3, "Linear did not apply its merge rule"),
+        ])
+        self.assertEqual(linear.writes, [("status", "ENG-1", "Done"), ("status", "ENG-3", "Done")])
+        self.assertEqual((result.reports, result.failures), ([], []))
+
+
+class PathTests(RunTestCase):
+    def test_three_steps_advance_on_each_event(self):
+        r = self.repo
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        github = FakeGitHub([r.feature(1, "Fixes ENG-1", NOW - timedelta(minutes=5))])
+        runs = [self.sweep(linear, github)]
+
+        linear.clock = NOW + timedelta(hours=1)
+        github.merged.append(r.promote(2, NOW + timedelta(minutes=55)))
+        runs.append(self.sweep(linear, github, now=linear.clock))
+
+        linear.clock = NOW + timedelta(hours=2)
+        r.tag("v1.0.0")
+        runs.append(self.sweep(linear, github, now=linear.clock))
+
+        self.assertEqual([run.changes for run in runs], [
+            [applied("ENG-1", "In Review", "In Staging", 1)],
+            [applied("ENG-1", "In Staging", "In Main", 1)],
+            [applied("ENG-1", "In Main", "Done", 1)],
+        ])
+        self.assertEqual([(run.reports, run.failures) for run in runs], [([], [])] * 3)
+
+    def test_open_second_pr_blocks_and_reports_age(self):
+        merged = self.repo.feature(11, "Fixes ENG-1", NOW - timedelta(days=1))
+        second = open_pr(12, "Fixes ENG-1", NOW - timedelta(days=3, hours=1))
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        result = self.sweep(linear, FakeGitHub([merged], [second]))
+        self.assertEqual(result.changes, [])
+        self.assertIn("path open PR: ENG-1 (PR #12, open 3 days)", result.reports)
+        self.assertEqual(linear.writes, [])
+
+    def test_person_moved_back_is_held_own_repair_is_not(self):
+        r = self.repo
+        merged_at = NOW - timedelta(days=2)
+        one = r.feature(1, "Fixes ENG-1", merged_at)
+        two = r.feature(2, "Fixes ENG-2", merged_at + timedelta(minutes=1))
+        promotion = r.promote(3, NOW - timedelta(days=1))
+        repair = change(merged_at + timedelta(hours=1), "In Review", "In Staging")  # the Action's own repair
+        linear = FakeLinear(issue("ENG-1", "In Progress"), issue("ENG-2", "In Staging"))
+        linear.history_of["ENG-1"] = [repair, change(merged_at + timedelta(hours=2), "In Staging", "In Progress")]
+        linear.history_of["ENG-2"] = [repair]
+        result = self.sweep(linear, FakeGitHub([one, two, promotion]))
+        self.assertEqual(result.changes, [applied("ENG-2", "In Staging", "In Main", 2)])
+        self.assertEqual(result.reports, ["path held: ENG-1 (moved back to In Progress)"])
+        self.assertEqual(linear.writes, [("status", "ENG-2", "In Main")])
+
+    def test_old_issue_extends_lookback(self):
+        r = self.repo
+        entered = NOW - timedelta(days=45)
+        old = r.feature(1, "Fixes ENG-1", entered)
+        promotion = r.promote(2, NOW - timedelta(days=1))
+        # ENG-2 belongs to another repository on the team: at a shared path status with no PR here.
+        linear = FakeLinear(issue("ENG-1", "In Staging"), issue("ENG-2", "In Staging"))
+        linear.history_of["ENG-1"] = [change(entered, "In Review", "In Staging")]
+        linear.history_of["ENG-2"] = [change(NOW - timedelta(days=10), "In Review", "In Staging")]
+        github = FakeGitHub([old, promotion])
+        result = self.sweep(linear, github)
+        self.assertEqual(github.since, [entered])
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Staging", "In Main", 1)], [], []))
+
+    def test_attachment_pr_outside_lookback_counts(self):
+        r = self.repo
+        entered = NOW - timedelta(days=40)
+        old = r.feature(7, "Fixes ENG-1", entered - timedelta(hours=2))  # before the listing's start
+        promotion = r.promote(8, NOW - timedelta(days=1))
+        linear = FakeLinear(issue("ENG-1", "In Staging"))
+        linear.history_of["ENG-1"] = [change(entered, "In Review", "In Staging")]
+        linear.attached["ENG-1"] = [pr_attachment(7, merged_at=old.merged_at)]
+        github = FakeGitHub([old, promotion])
+        result = self.sweep(linear, github)
+        self.assertIn(("pr", 7), github.calls)
+        self.assertEqual(result.changes, [applied("ENG-1", "In Staging", "In Main", 7)])
+
+    def test_release_record_raises_last_branch_reach(self):
+        r = self.repo
+        feature = r.feature(1, "Fixes ENG-1", NOW - timedelta(days=3))
+        promotion = r.promote(2, NOW - timedelta(days=2), squash=True)  # main's carrier is the squash commit
+        linear = FakeLinear(issue("ENG-1", "In Main"))
+        github = FakeGitHub([feature, promotion])
+        r.tag("v1.4.0-rc.1")
+        prerelease = self.sweep(linear, github)
+        r.tag("v1.4.0")
+        release = self.sweep(linear, github)
+        self.assertEqual((prerelease.changes, prerelease.reports), ([], []))
+        self.assertEqual(release.changes, [applied("ENG-1", "In Main", "Done", 1)])
+
+
+class WriteTests(RunTestCase):
+    def test_team_unreadable_fails_before_any_write(self):
+        merged = merged_pr(1, "Fixes ENG-1", "feature/1", "staging", UNKNOWN, UNKNOWN, NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        linear.readable = False
+        github = FakeGitHub([merged])
+        result = sa.run(THREE_ROWS, linear, github, NoGit(), REPO, NOW)
+        self.assertEqual(result, sa.RunResult([], [], [
+            "Linear team not readable: ENG (grant the status Action's OAuth app access to team ENG)"]))
+        self.assertEqual(linear.calls, [("can_read_team", "team-1")])
+        self.assertEqual((github.calls, linear.writes), ([], []))
+
+    def test_linear_down_fails_then_next_run_completes_once(self):
+        r = self.repo
+        github = FakeGitHub([r.feature(1, "Fixes ENG-1", NOW - timedelta(hours=2)),
+                             r.feature(2, "Fixes ENG-2", NOW - timedelta(hours=1))])
+        linear = FakeLinear(issue("ENG-1", "In Review"), issue("ENG-2", "In Review"))
+        linear.down_after_writes = 1
+        first = self.sweep(linear, github)
+        self.assertEqual(first.changes, [applied("ENG-1", "In Review", "In Staging", 1)])
+        self.assertEqual(first.failures, ["Linear unavailable: ENG-2"])
+
+        linear.down, linear.down_after_writes = False, None
+        second = self.sweep(linear, github, now=NOW + timedelta(hours=1))
+        self.assertEqual(second, sa.RunResult([applied("ENG-2", "In Review", "In Staging", 2)], [], []))
+        self.assertEqual(linear.writes, [("status", "ENG-1", "In Staging"), ("status", "ENG-2", "In Staging")])
+
+    def test_dry_run_writes_nothing(self):
+        r = self.repo
+        one = r.feature(1, "Fixes ENG-1", NOW - timedelta(hours=2))
+        spanning = r.feature(2, "Fixes ENG-2", NOW - timedelta(hours=1))
+        release = issue("ENG-9", "Backlog", labels=("scope:release",), description=BLOCK, children=("ENG-1",))
+        linear = FakeLinear(issue("ENG-1", "In Review"), issue("ENG-2", "In Review"), release, project=["ENG-9"])
+        linear.attached["ENG-2"] = [pr_attachment(2, merged_at=spanning.merged_at),
+                                    pr_attachment(5, "org/b", status="open")]
+        result = self.sweep(linear, FakeGitHub([one, spanning]), dry_run=True)
+        self.assertEqual(linear.writes, [])
+        self.assertEqual(result.changes, [
+            applied("ENG-1", "In Review", "In Staging", 1),
+            applied("ENG-9", "Backlog", "Ready for Dev"),  # ENG-1 would reach In Staging first
+        ])
+        self.assertEqual(result.failures, [])
+
+    def test_read_back_mismatch_reports(self):
+        merged = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        linear.readback["ENG-1"] = S["In Progress"]
+        result = self.sweep(linear, FakeGitHub([merged]))
+        self.assertEqual(result.changes, [applied("ENG-1", "In Review", "In Staging", 1)])
+        self.assertIn("status changed during write: ENG-1 (now In Progress)", result.reports)
+
+    def test_fresh_status_is_decided_again(self):
+        r = self.repo
+        github = FakeGitHub([r.feature(1, "Fixes ENG-1", NOW - timedelta(hours=2)),
+                             r.feature(2, "Fixes ENG-2", NOW - timedelta(hours=1))])
+        linear = FakeLinear(issue("ENG-1", "In Review"), issue("ENG-2", "In Review"))
+        linear.moves = {"ENG-1": S["Needs Human"], "ENG-2": S["In Progress"]}  # after the run first reads them
+        result = self.sweep(linear, github)
+        self.assertEqual((result.changes, linear.writes), ([], []))
+        self.assertEqual(result.reports, ["path not advanced: ENG-1 (at Needs Human)",
+                                          "path held: ENG-2 (moved back to In Progress)"])
+
+    def test_per_issue_failures_do_not_stop_the_run(self):
+        r = self.repo
+        lost = merged_pr(1, "Fixes ENG-1", "feature/1", "staging", UNKNOWN, UNKNOWN, NOW - timedelta(hours=3))
+        third = r.feature(3, "Fixes ENG-3", NOW - timedelta(hours=2))
+        fourth = r.feature(4, "Fixes ENG-4", NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-1", "In Review"), issue("ENG-2", "In Staging"), issue("ENG-3", "In Review"),
+                            issue("ENG-4", "In Review"))
+        linear.attached["ENG-2"] = [pr_attachment(7, merged_at=NOW - timedelta(days=50))]
+        linear.unreadable_history.add("ENG-3")
+        github = FakeGitHub([lost, third, fourth])
+        github.unavailable.add(7)
+        result = self.sweep(linear, github)
+        self.assertEqual(result.failures, [
+            "path evidence unavailable: ENG-1 (git history unavailable)",
+            "path evidence unavailable: ENG-2 (GitHub unavailable)",
+            "path history unreadable: ENG-3",
+        ])
+        self.assertEqual(result.changes, [applied("ENG-4", "In Review", "In Staging", 4)])
+        self.assertEqual(linear.writes, [("status", "ENG-4", "In Staging")])
+
+    def test_listing_failure_stops_the_run(self):
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        github = FakeGitHub()
+        github.listing_fails = True
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([], [], ["run stopped: GitHub unavailable"]))
+        self.assertEqual(linear.writes, [])
+
+    def test_refused_token_stops_the_run_and_keeps_its_writes(self):
+        r = self.repo
+        github = FakeGitHub([r.feature(1, "Fixes ENG-1", NOW - timedelta(hours=2)),
+                             r.feature(2, "Fixes ENG-2", NOW - timedelta(hours=1))])
+        linear = FakeLinear(issue("ENG-1", "In Review"), issue("ENG-2", "In Review"))
+        linear.down_after_writes, linear.failure = 1, sa.LinearAuthError
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Review", "In Staging", 1)], [],
+                                              ["run stopped: Linear token unavailable"]))
+
+    def test_prs_listed_before_the_fetch(self):
+        github = FakeGitHub([self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=1))])
+        listed_at_fetch = []
+
+        class WatchedGit(sa.Git):
+            def fetch(self, branches):
+                listed_at_fetch.append(list(github.calls))
+                super().fetch(branches)
+
+        result = sa.run(THREE_ROWS, FakeLinear(issue("ENG-1", "In Review")), github, WatchedGit(self.repo.work),
+                        REPO, NOW)
+        self.assertEqual(listed_at_fetch, [[("merged_prs", NOW - timedelta(days=30)), ("open_prs",)]])
+        self.assertEqual(result.changes, [applied("ENG-1", "In Review", "In Staging", 1)])
+
+
+class ParentTests(RunTestCase):
+    def test_parent_waits_for_unmerged_sibling(self):
+        r = self.repo
+        children = ("ENG-11", "ENG-12", "ENG-13")
+        linear = FakeLinear(parent("ENG-10", "In Progress", children), *(issue(c, "In Review") for c in children),
+                            project=["ENG-10", *children])
+        github = FakeGitHub([r.feature(11, "Fixes ENG-11", NOW - timedelta(hours=3)),
+                             r.feature(12, "Fixes ENG-12", NOW - timedelta(hours=2), body="Fixes ENG-10")],
+                            [open_pr(13, "Fixes ENG-13", NOW - timedelta(days=1))])
+        first = self.sweep(linear, github)
+        self.assertEqual(first.changes, [applied("ENG-11", "In Review", "In Staging", 11),
+                                         applied("ENG-12", "In Review", "In Staging", 12)])
+        self.assertIn("parent ahead of sub-issues: ENG-10", first.reports)
+
+        github.opened = []
+        github.merged.append(r.feature(13, "Fixes ENG-13", NOW + timedelta(hours=1)))
+        second = self.sweep(linear, github, now=NOW + timedelta(hours=2))
+        self.assertEqual(second.changes, [applied("ENG-10", "In Progress", "In Staging", 12),
+                                          applied("ENG-13", "In Review", "In Staging", 13)])
+        self.assertEqual(second.reports, [])
+
+    def test_parent_with_old_completed_child_moves(self):
+        r = self.repo
+        old = r.feature(21, "Fixes ENG-21", NOW - timedelta(days=60))  # not in the listing
+        sibling = r.feature(22, "Fixes ENG-22", NOW - timedelta(days=1))
+        linear = FakeLinear(parent("ENG-20", "In Progress", ("ENG-21", "ENG-22")), issue("ENG-21", "Done"),
+                            issue("ENG-22", "In Review"), project=["ENG-20"])
+        linear.history_of["ENG-21"] = [change(NOW - timedelta(days=60), "In Review", "Done")]
+        result = self.sweep(linear, FakeGitHub([old, sibling]))
+        self.assertEqual(result.changes, [applied("ENG-20", "In Progress", "In Staging", 22),
+                                          applied("ENG-22", "In Review", "In Staging", 22)])
+
+    def test_parent_without_sub_issues_moves_on_its_own_pr(self):
+        own = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=1))
+        linear = FakeLinear(parent("ENG-1", "In Progress", ()), project=["ENG-1"])
+        result = self.sweep(linear, FakeGitHub([own]))
+        self.assertEqual(result.changes, [applied("ENG-1", "In Progress", "In Staging", 1)])
+
+    def test_all_canceled_parent_reported(self):
+        linear = FakeLinear(parent("ENG-1", "In Progress", ("ENG-2", "ENG-3")), issue("ENG-2", "Canceled"),
+                            issue("ENG-3", "Canceled"), project=["ENG-1"])
+        result = self.sweep(linear, FakeGitHub())
+        self.assertEqual(result, sa.RunResult([], ["parent sub-issues all canceled: ENG-1"], []))
+        self.assertEqual(linear.writes, [])
+
+
+class SpanningTests(RunTestCase):
+    def test_spanning_issue_writes_record_and_waits(self):
+        mine = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        linear.attached["ENG-1"] = [pr_attachment(1, merged_at=mine.merged_at),
+                                    pr_attachment(5, "org/b", status="open")]
+        github = FakeGitHub([mine])
+        first = self.sweep(linear, github)
+        record = sa.encode_record(sa.PathRecord("org/a", "In Staging", False, False, NOW))
+        self.assertEqual(record["url"], sa.record_url("org/a"))
+        self.assertEqual((first.changes, linear.writes), ([], [("record", "ENG-1", record)]))
+
+        # org/b's PR merges and its Action records its part at its last step. Forty days on, PR #1 is
+        # outside the lookback, so only this repository's record keeps the issue in scope.
+        b_merged = NOW + timedelta(days=1)
+        linear.attached["ENG-1"][1] = pr_attachment(5, "org/b", merged_at=b_merged)
+        linear.attached["ENG-1"].append(
+            sa.encode_record(sa.PathRecord("org/b", "Done", True, False, b_merged + timedelta(minutes=10))))
+        later = NOW + timedelta(days=40)
+        second = self.sweep(linear, github, now=later)
+        self.assertIn(("issues_with_attachment", sa.record_url("org/a")), linear.calls)
+        self.assertEqual(second.changes, [applied("ENG-1", "In Review", "In Staging", 1)])
+        self.assertEqual(linear.writes[1:], [
+            ("record", "ENG-1", sa.encode_record(sa.PathRecord("org/a", "In Staging", False, False, later))),
+            ("status", "ENG-1", "In Staging"),
+        ])
+
+
+class ReadyForDevTests(RunTestCase):
+    def test_ready_for_dev_records_line_then_status(self):
+        dependency = self.repo.feature(1, "Fixes ENG-1", datetime(2026, 11, 3, 9, 0, tzinfo=timezone.utc))
+        release = issue("ENG-9", "Backlog", labels=("scope:release",), description=BLOCK, children=("ENG-1",),
+                        blockers=("ENG-8",))
+        # ENG-8 is another release-scope issue, so it is no implementation dependency.
+        linear = FakeLinear(issue("ENG-1", "In Review"), issue("ENG-8", "Backlog", labels=("scope:release",)),
+                            release, project=["ENG-9"])
+        edited = BLOCK.replace("Release notes.", "Release notes, edited.")
+        linear.edits["ENG-9"] = edited  # a person edits the description after the run first reads it
+        result = self.sweep(linear, FakeGitHub([dependency]))
+        ticked = edited.replace("- [ ] Ready for Dev: ENG-1", "- [x] Ready for Dev: ENG-1 (PR #1, merged 2026-11-03)")
+        self.assertEqual(linear.writes, [("status", "ENG-1", "In Staging"), ("description", "ENG-9", ticked),
+                                         ("status", "ENG-9", "Ready for Dev")])
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Review", "In Staging", 1),
+                                               applied("ENG-9", "Backlog", "Ready for Dev")], [], []))
+
+
+if __name__ == "__main__":
+    unittest.main()

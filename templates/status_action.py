@@ -12,9 +12,13 @@ Sections, in file order:
   Rule: order the team's statuses, combine an issue's evidence, find holds, and decide its status.
   Spanning: share progress on an issue whose PRs span repositories through path records.
   Ready for Dev: tick a release-scope issue's Ready for Dev line once its dependencies have merged.
+  Linear: the GraphQL client, with a per-run client-credentials token.
+  GitHub: the read-only REST client.
+  Run: one full sweep over the issues in scope, then the writes.
 """
 
 import base64
+import dataclasses
 import fnmatch
 import http.client
 import json
@@ -27,7 +31,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 # ---------------------------------------------------------------------------
@@ -1679,3 +1683,507 @@ class GitHubClient:
         """Runs for `head_sha` of the workflow whose display name is `name`."""
         runs = self._list("/actions/runs", key="workflow_runs", head_sha=head_sha)
         return [run for run in runs if run.get("name") == name]
+
+
+# ---------------------------------------------------------------------------
+# Run: one full sweep of the issues in scope, then the writes (spec section 5)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Applied:
+    """A status the run wrote, or in a dry run would write. pr is the issue's latest-merged evidence PR
+    (a to-spec parent with no PR of its own cites its sub-issues' latest), None for Ready for Dev.
+    cause says why Linear missed the merge, when the Action set the entry status Linear should have."""
+
+    identifier: str
+    from_status: str
+    to_status: str
+    pr: int | None
+    cause: str | None
+
+
+@dataclass
+class RunResult:
+    """What one run did. Any failure fails the run; reports are informational."""
+
+    changes: list[Applied]
+    reports: list[str]
+    failures: list[str]
+
+
+CAUSE_NO_ATTACHMENT = "no PR attachment in Linear"
+CAUSE_MERGE_RULE = "Linear did not apply its merge rule"
+
+# The hold cutoff when no merge time is known (a to-spec parent whose sub-issues' PRs are all outside
+# the listing): every status change in the history counts, so a person's backward move still holds.
+_EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
+
+# The failure that stops a run, by the exception that stopped it.
+_STOPPED = ((LinearAuthError, "Linear token unavailable"), (LinearUnavailable, "Linear unavailable"),
+            (GitHubUnavailable, "GitHub unavailable"), (GitHistoryError, "git history unavailable"))
+
+
+class _HistoryUnreadable(Exception):
+    """An issue's Linear history could not be read; its failure line is already recorded."""
+
+
+@dataclass
+class _Plan:
+    """One issue's evaluation, carried from the decision to the writes."""
+
+    issue: Issue
+    evidence: Evidence  # after the spanning override and the parent cap
+    own_prs: tuple[PR, ...]  # this repository's evidence PRs for the issue itself
+    attached: frozenset[int]  # this repository's PR numbers among Linear's PR attachments on the issue
+    pr: int | None
+    record: dict | None  # this repository's path record, when the issue spans repositories
+    notes: tuple[str, ...]  # spanning and parent reports
+    decision: Decision
+
+
+def _latest_pr(prs: Sequence[PR]) -> int | None:
+    merged = [pr for pr in prs if pr.merged_at is not None]
+    return max(merged, key=lambda pr: (pr.merged_at, pr.number)).number if merged else None
+
+
+def _is_closed(issue: Issue) -> bool:
+    return issue.state.type in ("completed", "canceled")
+
+
+def _by_identifier(issue: Issue) -> tuple[str, int, str]:
+    return _identifier_order(issue.identifier)
+
+
+def _ready_ticked(description: str) -> bool:
+    located = _ready_line(description.splitlines(keepends=True))
+    return located is not None and located[1].group(2) != " "
+
+
+class _Sweep:
+    """One run's reads, decisions, and writes. `run` calls its steps in spec section 5's order."""
+
+    def __init__(self, contract: Contract, linear: LinearClient, github: GitHubClient, git: Git,
+                 repository: str, now: datetime, dry_run: bool):
+        self.contract = contract
+        self.linear = linear
+        self.github = github
+        self.git = git
+        self.repository = repository
+        self.now = now
+        self.dry_run = dry_run
+        self.changes: list[Applied] = []
+        self.failures: list[str] = []
+        self.plans: list[_Plan] = []
+        self._reports: dict[str, list[str]] = {}  # from the writes, by issue
+        self._failed: set[str] = set()
+        self._known: dict[str, Issue | None] = {}
+        self._histories: dict[str, list[Change]] = {}
+        self._reaches: dict[int, Reach] = {}
+        self._fetched: dict[int, PR] = {}
+        self._planned: dict[str, State] = {}  # a dry run's status targets, which Ready for Dev reads
+
+    # -- outcome ------------------------------------------------------------
+
+    def fail(self, line: str, identifier: str | None = None) -> None:
+        self.failures.append(line)
+        if identifier is not None:
+            self._failed.add(identifier)
+
+    def report(self, identifier: str, line: str) -> None:
+        self._reports.setdefault(identifier, []).append(line)
+
+    def stop(self, error: Exception) -> None:
+        self.failures.append("run stopped: " + next(text for kind, text in _STOPPED if isinstance(error, kind)))
+
+    def result(self) -> RunResult:
+        """Reports by issue, in identifier order: its decision's, then its spanning and parent reports,
+        then any from its writes."""
+        by_issue: dict[str, list[str]] = {}
+        for plan in self.plans:
+            by_issue.setdefault(plan.issue.identifier, []).extend([*plan.decision.reports, *plan.notes])
+        for identifier, lines in self._reports.items():
+            by_issue.setdefault(identifier, []).extend(lines)
+        reports = [line for identifier in sorted(by_issue, key=_identifier_order) for line in by_issue[identifier]]
+        return RunResult(self.changes, reports, self.failures)
+
+    # -- collection ---------------------------------------------------------
+
+    def collect(self, lookback_days: int) -> tuple[list[Issue], list[Issue]]:
+        """The issues whose status the run decides, and the release-scope issues awaiting Ready for Dev,
+        each in identifier order (spec section 5, "Collects the issues in scope").
+
+        Reads, in order: the team's statuses; the issues at a non-final path status and their histories,
+        which extend the lookback; this repository's PR listings, before the fetch, so a PR merged after
+        the listing is absent from this run rather than missing locally; the fetch; the issues carrying
+        this repository's path record; the project's issues; then each issue a listed merged PR links
+        that is not read yet.
+        """
+        team = self.contract.team_id
+        states = self.linear.team_states(team)
+        self.order = Order(self.contract, states)
+        self._states = {state.name: state for state in states}
+        non_final = [self.order.step_state(index).id for index in range(len(self.contract.steps) - 1)]
+        at_path = [i for i in self.linear.issues_in_states(team, non_final) if self._open_on_team(i)]
+        self._list_prs(self._lookback(at_path, lookback_days))
+        self.git.fetch([step.branch for step in self.contract.branch_steps])
+        recorded = self.linear.issues_with_attachment(record_url(self.repository))
+        project = self.linear.project_issues(self.contract.project_id)
+        self._project = {issue.identifier for issue in project}
+        for issue in [*at_path, *recorded, *project]:
+            self._known.setdefault(issue.identifier, issue)
+
+        scope = {i.identifier: i for i in [*at_path, *recorded, *(i for i in project if is_to_spec_parent(i))]}
+        for identifier in sorted(set(self._merged_by_id) - set(scope), key=_identifier_order):
+            try:
+                if (issue := self._lookup(identifier)) is not None:
+                    scope[identifier] = issue
+            except LinearUnavailable:
+                self.fail(f"Linear unavailable: {identifier}", identifier)
+        statuses = [i for i in scope.values() if self._open_on_team(i) and i.identifier not in self._failed
+                    and self.contract.scope_label not in i.labels]
+        ready = [i for i in project if self._awaiting_ready(i)]
+        return sorted(statuses, key=_by_identifier), sorted(ready, key=_by_identifier)
+
+    def _open_on_team(self, issue: Issue) -> bool:
+        return issue.team_id == self.contract.team_id and not _is_closed(issue)
+
+    def _awaiting_ready(self, issue: Issue) -> bool:
+        """A release-scope issue on the team, open, and not yet at a mapped stage."""
+        return (self._open_on_team(issue) and self.contract.scope_label in issue.labels
+                and issue.state.name not in self.contract.stage_statuses)
+
+    def _lookback(self, at_path: Sequence[Issue], lookback_days: int) -> datetime:
+        """The listing's start: the lookback window, extended back to when the oldest issue at a
+        non-final path status first entered a path status (from its history)."""
+        since = self.now - timedelta(days=lookback_days)
+        path = {step.status for step in self.contract.steps}
+        for issue in at_path:
+            try:
+                history = self._history(issue)
+            except _HistoryUnreadable:
+                continue
+            since = min([since, *(change.at for change in history if change.to_state.name in path)])
+        return since
+
+    def _list_prs(self, since: datetime) -> None:
+        """List this repository's merged and open PRs once, and index them by base and by the issues
+        they link with full automation (evidence) or name at all (mentions)."""
+        merged = self.github.merged_prs(since)
+        opened = self.github.open_prs()
+        key = self.contract.team_key
+        self._listed = {pr.number for pr in [*merged, *opened]}
+        self._by_base: dict[str, list[PR]] = {}
+        self._merged_by_id: dict[str, list[PR]] = {}
+        self._open_by_id: dict[str, list[PR]] = {}
+        self._mentioned: set[str] = set()
+        for pr in merged:
+            self._by_base.setdefault(pr.base_ref, []).append(pr)
+        for prs, by_id in ((merged, self._merged_by_id), (opened, self._open_by_id)):
+            for pr in prs:
+                for identifier in evidence_ids(pr, key):
+                    by_id.setdefault(identifier, []).append(pr)
+                self._mentioned |= mentioned_ids(pr, key)
+
+    def _history(self, issue: Issue) -> list[Change]:
+        if issue.identifier not in self._histories:
+            try:
+                self._histories[issue.identifier] = self.linear.history(issue.id)
+            except LinearUnavailable:
+                self.fail(f"path history unreadable: {issue.identifier}", issue.identifier)
+                raise _HistoryUnreadable from None
+        return self._histories[issue.identifier]
+
+    def _lookup(self, identifier: str) -> Issue | None:
+        if identifier not in self._known:
+            self._known[identifier] = self.linear.issue(identifier)
+        return self._known[identifier]
+
+    # -- decisions ----------------------------------------------------------
+
+    def evaluate(self, issues: Sequence[Issue]) -> None:
+        for issue in issues:
+            if (plan := self._plan(issue)) is not None:
+                self.plans.append(plan)
+
+    def _plan(self, issue: Issue) -> _Plan | None:
+        """Decide one issue: this repository's evidence, its path record and the spanning override when
+        the issue spans repositories, the to-spec parent cap, the rule, and the cause. An issue whose
+        history, evidence, or Linear data cannot be read becomes a failure line instead."""
+        identifier = issue.identifier
+        try:
+            history = self._history(issue)
+            attachments = self.linear.attachments(issue.id)
+            linked = linked_prs(attachments)
+            own = self._evidence(identifier, self._attached_prs(identifier, linked))
+            records = decode_records(attachments)
+            attached = frozenset(pr.number for pr in linked if pr.repository == self.repository)
+            evidence, notes, record = own, (), None
+            if self._spans(linked, records) and self._involved(identifier, attached, records):
+                mine = self._own_record(own)
+                record = encode_record(mine)
+                status, note = spanning_target(identifier, mine, records, linked)
+                evidence = self._spanning_evidence(evidence, status, records)
+                notes = (note,) if note else ()
+            evidence, pr, parent_notes = self._capped(issue, evidence, own)
+            decision = self._decide(issue, evidence, history, own.prs, attached)
+            return _Plan(issue, evidence, own.prs, attached, pr, record, (*notes, *parent_notes), decision)
+        except _HistoryUnreadable:
+            pass
+        except GitHistoryError:
+            self.fail(f"path evidence unavailable: {identifier} (git history unavailable)", identifier)
+        except GitHubUnavailable:
+            self.fail(f"path evidence unavailable: {identifier} (GitHub unavailable)", identifier)
+        except LinearUnavailable:
+            self.fail(f"Linear unavailable: {identifier}", identifier)
+        return None
+
+    def _evidence(self, identifier: str, extra: Sequence[PR] = ()) -> Evidence:
+        """This repository's evidence for an issue: the listed PRs that link it with full automation,
+        plus `extra` (PRs found through Linear's attachments), each merged one followed along the path."""
+        merged = [pr for pr in [*self._merged_by_id.get(identifier, ()), *extra] if pr.state == "merged"]
+        opened = [*self._open_by_id.get(identifier, ()), *(pr for pr in extra if pr.state == "open")]
+        return aggregate(merged, {pr.number: self._reach(pr) for pr in merged}, opened)
+
+    def _attached_prs(self, identifier: str, linked: Sequence[LinkedPR]) -> list[PR]:
+        """This repository's PRs that Linear attaches to the issue but the listings miss (merged before
+        the lookback, or opened after the listing), read one by one: those that link the issue with
+        full automation and are merged or open."""
+        found = []
+        for number in sorted({pr.number for pr in linked if pr.repository == self.repository} - self._listed):
+            if number not in self._fetched:
+                self._fetched[number] = self.github.pr(number)
+            pr = self._fetched[number]
+            if pr.state in ("merged", "open") and identifier in evidence_ids(pr, self.contract.team_key):
+                found.append(pr)
+        return found
+
+    def _reach(self, pr: PR) -> Reach:
+        """The step a merged PR's change reached: its carrier chain along the branch steps, raised to the
+        release row when the release record holds the carrier at the last branch step."""
+        if pr.number not in self._reaches:
+            branch_steps = self.contract.branch_steps
+            reach = chain_reach(pr, branch_steps, self._by_base, self.git)
+            last = len(branch_steps) - 1
+            if (self.contract.release is not None and reach.index == last
+                    and release_reached(reach.carrier, self.contract.release, self.git, self.github)):
+                reach = Reach(last + 1, reach.carrier)
+            self._reaches[pr.number] = reach
+        return self._reaches[pr.number]
+
+    def _spans(self, linked: Sequence[LinkedPR], records: Sequence[PathRecord]) -> bool:
+        """Linear attaches a PR from another repository, or another repository's path record is on it."""
+        return (any(pr.repository != self.repository for pr in linked)
+                or any(record.repository != self.repository for record in records))
+
+    def _involved(self, identifier: str, attached: frozenset[int], records: Sequence[PathRecord]) -> bool:
+        """This repository takes part in the issue, so it keeps a record there: a listed PR names the
+        issue, Linear attaches a PR from here, or this repository's record is already on it."""
+        return (identifier in self._mentioned or bool(attached)
+                or any(record.repository == self.repository for record in records))
+
+    def _own_record(self, own: Evidence) -> PathRecord:
+        """This repository's part: no part without an evidence PR here; otherwise its evidenced status,
+        None when its evidence PRs reached no step."""
+        status = None if own.index is None else self.order.step_state(own.index).name
+        return PathRecord(self.repository, status, own.index == len(self.contract.steps) - 1, not own.prs, self.now)
+
+    def _spanning_evidence(self, evidence: Evidence, status: str | None,
+                           records: Sequence[PathRecord]) -> Evidence:
+        """The evidence with spanning_target's status as its step (None holds the issue). The hold
+        cutoff stays this repository's latest merge, or the latest other record without one."""
+        index = None if status is None else [step.status for step in self.contract.steps].index(status)
+        latest = evidence.latest_merge
+        if index is not None and latest is None:
+            latest = max((r.written_at for r in records if r.repository != self.repository), default=_EARLIEST)
+        return dataclasses.replace(evidence, index=index, latest_merge=latest)
+
+    def _capped(self, issue: Issue, evidence: Evidence, own: Evidence) -> tuple[Evidence, int | None, tuple[str, ...]]:
+        """A to-spec parent's evidence capped by its sub-issues (spec section 9), the PR to cite, and
+        the reports. Not applied to a parent with no sub-issues.
+
+        A sub-issue counts at its evidenced step here, or, with no evidence PR in the listing, at its
+        Linear status's step (a completed one at the last step). A parent with PRs of its own keeps its
+        evidence up to the lowest step a sub-issue that is not canceled reached, reported when that holds
+        it back; a parent without takes that step and cites its sub-issues' latest merge. A parent whose
+        sub-issues were all canceled is reported and not moved.
+        """
+        pr = _latest_pr(own.prs)
+        if not (issue.children and issue.identifier in self._project and is_to_spec_parent(issue)):
+            return evidence, pr, ()
+        indexes: dict[str, int | None] = {}
+        canceled: set[str] = set()
+        child_prs: list[PR] = []
+        for child_id in issue.children:
+            child = self._lookup(child_id)
+            if child is None:
+                continue
+            if child.state.type == "canceled":
+                canceled.add(child_id)
+                indexes[child_id] = None
+                continue
+            child_evidence = self._evidence(child_id)
+            has_pr = child_evidence.prs or child_evidence.open_prs
+            indexes[child_id] = child_evidence.index if has_pr else self.order.step_index(child.state)
+            child_prs += child_evidence.prs
+        if not indexes:  # every sub-issue is gone from Linear
+            return evidence, pr, ()
+        identifier = issue.identifier
+        if set(indexes) <= canceled:
+            return dataclasses.replace(evidence, index=None), pr, (f"parent sub-issues all canceled: {identifier}",)
+        cap = parent_cap(indexes, canceled)
+        if own.prs or own.open_prs:
+            if evidence.index is None or (cap is not None and cap >= evidence.index):
+                return evidence, pr, ()
+            return dataclasses.replace(evidence, index=cap), pr, (f"parent ahead of sub-issues: {identifier}",)
+        latest = max((child.merged_at for child in child_prs), default=_EARLIEST)
+        return dataclasses.replace(evidence, index=cap, latest_merge=latest), _latest_pr(child_prs), ()
+
+    def _decide(self, issue: Issue, evidence: Evidence, history: Sequence[Change], own_prs: Sequence[PR],
+                attached: frozenset[int]) -> Decision:
+        decision = decide(issue, evidence, history, self.contract, self.order, self.now)
+        return dataclasses.replace(decision, cause=self._cause(decision.target, own_prs, attached))
+
+    def _cause(self, target: State | None, own_prs: Sequence[PR], attached: frozenset[int]) -> str | None:
+        """Why Linear missed the merge, when the driver is `linear` and the Action sets the entry status
+        from the issue's own evidence PRs: Linear holds no attachment for any of them, or it does and
+        did not apply its merge rule."""
+        if (self.contract.driver != "linear" or target is None or not own_prs
+                or target.id != self.order.step_state(0).id):
+            return None
+        return CAUSE_MERGE_RULE if any(pr.number in attached for pr in own_prs) else CAUSE_NO_ATTACHMENT
+
+    # -- writes -------------------------------------------------------------
+
+    def write_records(self) -> None:
+        """This repository's path record on each spanning issue, after a fresh read, whether or not its
+        status changes. Not on an issue completed or canceled since."""
+        for plan in self.plans:
+            if plan.record is None or self.dry_run:
+                continue
+            identifier = plan.issue.identifier
+            try:
+                fresh = self.linear.issue(identifier)
+                if fresh is not None and not _is_closed(fresh):
+                    self.linear.upsert_attachment(fresh.id, plan.record)
+            except LinearUnavailable:
+                self.fail(f"Linear unavailable: {identifier}", identifier)
+
+    def write_statuses(self) -> None:
+        for plan in self.plans:
+            if plan.decision.target is None:
+                continue
+            try:
+                self._write_status(plan)
+            except _HistoryUnreadable:
+                pass
+            except LinearUnavailable:
+                self.fail(f"Linear unavailable: {plan.issue.identifier}", plan.issue.identifier)
+
+    def _write_status(self, plan: _Plan) -> None:
+        """Set one decided status after a fresh read. A status that changed since the decision is
+        decided again on the fresh status and history. A read-back that differs is reported."""
+        issue = plan.issue
+        identifier = issue.identifier
+        if self.dry_run:
+            self._planned[identifier] = plan.decision.target
+            self.changes.append(Applied(identifier, issue.state.name, plan.decision.target.name, plan.pr,
+                                        plan.decision.cause))
+            return
+        fresh = self.linear.issue(identifier)
+        if fresh is None:
+            return
+        if fresh.state.id != issue.state.id:
+            self._histories.pop(identifier, None)
+            plan.decision = self._decide(fresh, plan.evidence, self._history(fresh), plan.own_prs, plan.attached)
+        target = plan.decision.target
+        if target is None:
+            return
+        read_back = self.linear.set_state(fresh.id, target.id)
+        self.changes.append(Applied(identifier, fresh.state.name, target.name, plan.pr, plan.decision.cause))
+        if read_back.id != target.id:
+            self.report(identifier, f"status changed during write: {identifier} (now {read_back.name})")
+
+    def write_ready(self, candidates: Sequence[Issue]) -> None:
+        for issue in candidates:
+            try:
+                self._write_ready(issue)
+            except LinearUnavailable:
+                self.fail(f"Linear unavailable: {issue.identifier}", issue.identifier)
+
+    def _dependencies(self, issue: Issue) -> list[tuple[Issue, list[PR]]]:
+        """A release-scope issue's implementation dependencies (its sub-issues and blockers without the
+        scope label), each read fresh, with its evidence PRs in this repository. Read after the status
+        writes, so a dependency this run moved counts; a dry run takes it at the status it would set."""
+        pairs = []
+        for identifier in sorted(set(issue.children) | set(issue.blockers), key=_identifier_order):
+            dependency = self.linear.issue(identifier)
+            if dependency is None or self.contract.scope_label in dependency.labels:
+                continue
+            if identifier in self._planned:
+                dependency = dataclasses.replace(dependency, state=self._planned[identifier])
+            pairs.append((dependency, self._merged_by_id.get(identifier, [])))
+        return pairs
+
+    def _write_ready(self, issue: Issue) -> None:
+        """Record Ready for Dev (spec section 5): decided on fresh dependencies, then decided again on the
+        issue re-read immediately before the write. The line is written first and read back, then the
+        status. A dry run lists the status and writes nothing."""
+        identifier = issue.identifier
+        dependencies = self._dependencies(issue)
+        description, status, reports = ready_for_dev(issue, dependencies, self.contract)
+        if status is not None and not self.dry_run:
+            issue = self.linear.issue(identifier)
+            if issue is None or _is_closed(issue):
+                return
+            description, status, reports = ready_for_dev(issue, dependencies, self.contract)
+        for line in reports:
+            self.report(identifier, line)
+        if status is None:
+            return
+        target = self._states.get(status)
+        if target is None:
+            self.fail(f"Ready for Dev not recorded: {identifier} (the team has no status {status})", identifier)
+            return
+        if self.dry_run:
+            self.changes.append(Applied(identifier, issue.state.name, target.name, None, None))
+            return
+        if description is not None and not _ready_ticked(self.linear.set_description(issue.id, description)):
+            self.report(identifier, f"Ready for Dev not recorded: {identifier} (description changed during write)")
+            return
+        read_back = self.linear.set_state(issue.id, target.id)
+        self.changes.append(Applied(identifier, issue.state.name, target.name, None, None))
+        if read_back.id != target.id:
+            self.report(identifier, f"status changed during write: {identifier} (now {read_back.name})")
+
+
+def run(contract: Contract, linear: LinearClient, github: GitHubClient, git: Git, repository: str, now: datetime,
+        lookback_days: int = 30, dry_run: bool = False) -> RunResult:
+    """One full sweep for `repository` ("owner/name"), the repository the run reads (spec section 5).
+
+    It first confirms the app can read the configured team; when it cannot, the run fails with one line
+    naming the grant, before any other read. Then it collects the issues in scope, decides each, and
+    writes in this order: path records on spanning issues, statuses, then Ready for Dev (the line, then
+    the status). Each write follows a fresh read and is read back. A dry run reads and decides as usual,
+    writes nothing, and lists every status it would write.
+
+    An issue whose history, evidence, or Linear data cannot be read becomes a failure line naming it,
+    and the run goes on. A failure while collecting (a listing, the fetch) or a refused token stops the
+    run with one failure line, keeping what it already wrote. A ContractError (the team's statuses break
+    the contract) propagates before any write. `now` must carry a time zone.
+    """
+    if now.tzinfo is None:
+        raise ValueError("run needs a timezone-aware now")
+    sweep = _Sweep(contract, linear, github, git, repository, now, dry_run)
+    try:
+        if not linear.can_read_team(contract.team_id):
+            key = contract.team_key
+            return RunResult([], [], [f"Linear team not readable: {key} "
+                                      f"(grant the status Action's OAuth app access to team {key})"])
+        statuses, candidates = sweep.collect(lookback_days)
+        sweep.evaluate(statuses)
+        sweep.write_records()
+        sweep.write_statuses()
+        sweep.write_ready(candidates)
+    except (LinearAuthError, LinearUnavailable, GitHubUnavailable, GitHistoryError) as error:
+        sweep.stop(error)
+    return sweep.result()
