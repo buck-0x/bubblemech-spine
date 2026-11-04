@@ -2302,12 +2302,81 @@ def render_summary(result: RunResult) -> str:
 _REQUIRED_ENVIRONMENT = ("LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET", "GITHUB_TOKEN", "GITHUB_REPOSITORY")
 
 
+# ---------------------------------------------------------------------------
+# Workflow template: rendered from the contract at install
+# ---------------------------------------------------------------------------
+
+_PLAIN_SCALAR = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
+_YAML_WORDS = frozenset({"true", "false", "yes", "no", "on", "off", "null", "y", "n"})
+_YAML_NUMBER = re.compile(r"[-+]?(\d[\d_]*)?\.?\d*(e[-+]?\d+)?|0[xo][0-9a-f]+", re.I)
+
+
+def _yaml_scalar(value: str) -> str:
+    """The value as a YAML scalar: plain when YAML would read it back as the same string, else single-quoted."""
+    if (_PLAIN_SCALAR.fullmatch(value) and value.lower() not in _YAML_WORDS
+            and not _YAML_NUMBER.fullmatch(value)):
+        return value
+    return "'" + value.replace("'", "''") + "'"
+
+
+def _workflow_run(name: str) -> list[str]:
+    # A JSON string is a valid double-quoted YAML scalar.
+    return ["  workflow_run:", f"    workflows: [{json.dumps(name)}]", "    types: [completed]"]
+
+
+def _release_triggers(record: ReleaseRecord | None) -> list[str]:
+    """Trigger lines that follow the push branches. The script filters tags itself, so these only decide when a run starts."""
+    if record is None:
+        return []
+    lines: list[str] = []
+    if record.kind == "tags":
+        lines += ["    tags:", f"      - {_yaml_scalar(record.pattern)}"]
+        if record.exclude:
+            lines.append(f"      - {_yaml_scalar('!' + record.exclude)}")
+    elif record.kind == "github-releases":
+        lines += ["  release:", "    types: [published]"]
+    if record.workflow:  # a tag or release made with another workflow's GITHUB_TOKEN starts no run
+        lines += _workflow_run(record.workflow)
+    return lines
+
+
+def render_workflow(template: str, contract: Contract) -> str:
+    """Fill the template's marker lines from the contract: path branches, release triggers, entry branch, environment.
+
+    Raises ValueError when the template lacks a marker, so a stale copy of it cannot render silently.
+    """
+    store = contract.secret_store
+    environment = store.removeprefix("environment ").strip() if store.startswith("environment ") else None
+    blocks = {
+        "PATH-BRANCHES": [f"      - {_yaml_scalar(step.branch)}" for step in contract.branch_steps],
+        "RELEASE-TRIGGERS": _release_triggers(contract.release),
+        "ENVIRONMENT": [f"    environment: {_yaml_scalar(environment)}"] if environment else [],
+    }
+    out, seen = [], set()
+    for line in template.splitlines():
+        text = line.strip()
+        if text.startswith("# ") and text[2:] in blocks:
+            seen.add(text[2:])
+            out += blocks[text[2:]]
+        elif text.endswith(" # ENTRY-BRANCH") or text.endswith(": # ENTRY-BRANCH"):
+            seen.add("ENTRY-BRANCH")
+            out.append(line.removesuffix("# ENTRY-BRANCH") + _yaml_scalar(contract.entry_branch))
+        else:
+            out.append(line)
+    missing = sorted((set(blocks) | {"ENTRY-BRANCH"}) - seen)
+    if missing:
+        raise ValueError(f"workflow template lacks marker line(s): {', '.join(missing)}")
+    return "\n".join(out) + "\n"
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="status_action.py", description=__doc__.splitlines()[0])
     parser.add_argument("--contract", default="docs/agents/issue-tracker.md")
     parser.add_argument("--default-branch", default="")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--lookback-days", type=int, default=30)
+    parser.add_argument("--render-workflow", metavar="TEMPLATE",
+                        help="print the workflow template rendered from the contract, then exit; needs no network")
     return parser
 
 
@@ -2318,9 +2387,33 @@ def _emit(text: str, summary_path: str | None) -> None:
             handle.write(text + "\n")
 
 
+def _print_workflow(args: argparse.Namespace) -> int:
+    """`--render-workflow`: read only the contract and the template; print the rendered workflow."""
+    try:
+        template = pathlib.Path(args.render_workflow).read_text(encoding="utf-8")
+        text = pathlib.Path(args.contract).read_text(encoding="utf-8")
+    except OSError as error:
+        name = error.filename or args.contract
+        what = "workflow template" if name == args.render_workflow else "tracker contract"
+        print(f"{what} unreadable: {name} ({error.strerror or type(error).__name__})")
+        return 1
+    try:
+        contract = parse_contract(text, args.default_branch)
+        if not contract.entry_branch:
+            raise ContractError("--default-branch is required when the contract has no Promotion path section")
+        rendered = render_workflow(template, contract)
+    except (ContractError, ValueError) as error:
+        print(str(error))
+        return 1
+    sys.stdout.write(rendered)
+    return 0
+
+
 def main(argv: Sequence[str]) -> int:
     """Run one sweep of the repository in the current directory. Returns 1 on any failure."""
     args = _parser().parse_args(argv)
+    if args.render_workflow:
+        return _print_workflow(args)
     for name in _REQUIRED_ENVIRONMENT:
         if not os.environ.get(name):
             print(f"{name} is not set")
