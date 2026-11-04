@@ -5,6 +5,7 @@ default section the status Action cannot parse. They do not read the instruction
 for meaning or exercise Linear.
 """
 
+import json
 import pathlib
 import re
 import sys
@@ -874,6 +875,83 @@ class MigrationTest(unittest.TestCase):
     def test_no_em_dash(self):
         for text in (self.skill, self.retro):
             self.assertNotIn("\u2014", text.replace("UNVERIFIED \u2014 manual verification required", ""))
+
+
+SCENARIOS = ROOT / "tests/promotion-path-scenarios.md"
+VALIDATION_RECORD = ROOT / "tests/promotion-path-validation.md"
+MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json")
+
+
+def test_names():
+    """Every `test_*` method name defined under tests/, for checking scenario tags."""
+    names = set()
+    for path in (ROOT / "tests").glob("test_*.py"):
+        names.update(re.findall(r"(?m)^\s+def (test_\w+)\(", path.read_text()))
+    return names
+
+
+class PackagingTest(unittest.TestCase):
+    def test_manifests_parse_and_read_the_release_version(self):
+        for name in MANIFESTS:
+            data = json.loads((ROOT / name).read_text())
+            versions = []
+
+            def walk(node):
+                if isinstance(node, dict):
+                    versions.extend(v for k, v in node.items() if k == "version")
+                    for child in node.values():
+                        walk(child)
+                elif isinstance(node, list):
+                    for child in node:
+                        walk(child)
+
+            walk(data)
+            self.assertEqual(versions, ["0.8.0"] * (2 if name.endswith("marketplace.json") else 1), name)
+
+    def test_codex_marketplace_parses_and_carries_no_version(self):
+        data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
+        self.assertNotIn("version", json.dumps(data))
+
+    def test_readme_says_the_plugin_writes_no_releases(self):
+        readme = README.read_text()
+        self.assertIn("writes no releases", readme)
+        self.assertNotIn("does not read or write releases", readme)
+
+    def test_readme_points_at_the_scenarios_and_validation_record(self):
+        readme = README.read_text()
+        self.assertIn("tests/promotion-path-scenarios.md", readme)
+        self.assertIn("tests/promotion-path-validation.md", readme)
+
+    def test_scenarios_file_lists_39_tagged_scenarios(self):
+        rows = re.findall(r"(?m)^(\d+)\. (.+)$", SCENARIOS.read_text())
+        self.assertEqual([int(n) for n, _ in rows], list(range(1, 40)))
+        known = test_names()
+        for number, text in rows:
+            tags = re.findall(r"`unit: (test_\w+)`|`(live)`|`(phase 2)`", text)
+            self.assertTrue(tags, "scenario %s has no tag" % number)
+            for unit, _, _ in tags:
+                if unit:
+                    self.assertIn(unit, known, "scenario %s names a missing test" % number)
+
+    def test_phase_2_scenarios_are_tagged(self):
+        text = SCENARIOS.read_text()
+        line = [l for l in text.splitlines() if l.startswith("27. ")][0]
+        self.assertIn("`phase 2`", line)
+
+    def test_validation_record_covers_each_check(self):
+        text = VALIDATION_RECORD.read_text()
+        for fragment in ("git diff --check main...HEAD", "python3 -m json.tool", "python3 -m unittest discover -s tests",
+                         "claude plugin validate .", "{{[A-Z_]*}}", "Open before building"):
+            self.assertIn(fragment, text)
+
+    def test_powertrain_example_makes_merge_to_done_conditional(self):
+        text = (ROOT / "docs/examples/issue-tracker.powertrain.md").read_text()
+        self.assertRegex(text, r"one-row path, the default merge-to-Done rule stays")
+        self.assertNotIn("The default merge-to-Done rule stays for implementation issues.", text)
+
+    def test_no_em_dash_in_new_files(self):
+        for path in (SCENARIOS, VALIDATION_RECORD):
+            self.assertNotIn("\u2014", path.read_text().replace("UNVERIFIED \u2014 manual verification required", ""))
 
 
 if __name__ == "__main__":
