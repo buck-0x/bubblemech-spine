@@ -16,10 +16,15 @@ Sections, in file order:
 
 import base64
 import fnmatch
+import http.client
+import json
 import os
 import pathlib
 import re
 import subprocess
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -1183,3 +1188,341 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
     status = contract.stages["Ready for Dev"]
     refs = [_dependency_ref(dependency, prs, contract) for dependency, prs in ordered]
     return tick_ready_for_dev(issue.description, refs), status, ()
+
+
+# ---------------------------------------------------------------------------
+# Linear: the GraphQL client, with a per-run client-credentials token (spec section 5)
+# ---------------------------------------------------------------------------
+
+class LinearUnavailable(Exception):
+    """Linear could not be read or written: network, timeout, 5xx, rate limit, or a GraphQL error."""
+
+
+class LinearAuthError(Exception):
+    """No usable token: the token request failed, or a fresh token was still refused."""
+
+
+class _Rejected(LinearUnavailable):
+    """A GraphQL error response; kind is "not_found", "forbidden", or "other"."""
+
+    def __init__(self, message: str, kind: str = "other"):
+        super().__init__(message)
+        self.kind = kind
+
+
+_STATE_FIELDS = "id name type"
+_PAGE_INFO = "pageInfo { hasNextPage endCursor }"
+# Moderate page sizes keep a query inside Linear's complexity limit.
+_ISSUE_PAGE = 25
+_NESTED_PAGE = 20
+_FINISH_PAGE = 50
+_ISSUE_FIELDS = f"""fragment IssueFields on Issue {{
+  id identifier description
+  team {{ id }}
+  state {{ {_STATE_FIELDS} }}
+  labels(first: {_NESTED_PAGE}) {{ nodes {{ name }} {_PAGE_INFO} }}
+  children(first: {_NESTED_PAGE}) {{ nodes {{ identifier }} {_PAGE_INFO} }}
+  inverseRelations(first: {_NESTED_PAGE}) {{ nodes {{ type issue {{ identifier }} }} {_PAGE_INFO} }}
+}}"""
+_NESTED_SELECTION = {"labels": "name", "children": "identifier", "inverseRelations": "type issue { identifier }"}
+
+
+class LinearClient:
+    """Linear's GraphQL API as the Action uses it. The token comes from the client credentials grant,
+    once per client and again once after a 401. Error text and repr never carry the secret or a token,
+    because job output is public in public repositories."""
+
+    SCOPES = "read,issues:create"
+    API_URL = "https://api.linear.app/graphql"
+    TOKEN_URL = "https://api.linear.app/oauth/token"
+    REVOKE_URL = "https://api.linear.app/oauth/revoke"
+    TIMEOUT = 30
+
+    def __init__(self, client_id: str, client_secret: str, opener=urllib.request.urlopen):
+        self._client_id = client_id
+        self._client_secret = client_secret
+        self._opener = opener
+        self._token: str | None = None
+
+    def __repr__(self) -> str:
+        return "LinearClient()"
+
+    # -- transport ----------------------------------------------------------
+
+    def _scrub(self, text: object) -> str:
+        text = str(text)
+        for secret in (self._client_secret, self._token):
+            if secret:
+                text = text.replace(secret, "[redacted]")
+        return text
+
+    def _post(self, url: str, body: bytes, headers: dict[str, str]) -> bytes:
+        """POST and return the reply body. An HTTP error status is raised as urllib.error.HTTPError
+        carrying its body already read as `body`; transport failures are OSError or HTTPException."""
+        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        try:
+            with self._opener(request, timeout=self.TIMEOUT) as response:
+                raw = response.read()
+        except urllib.error.HTTPError as error:
+            try:
+                error.body = error.read()
+            except Exception:
+                error.body = b""
+            finally:
+                error.close()
+            raise
+        return raw
+
+    def _request_token(self) -> None:
+        self._token = None
+        form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": self._client_id,
+                                       "client_secret": self._client_secret, "scope": self.SCOPES}).encode()
+        try:
+            reply = _json_or_none(self._post(self.TOKEN_URL, form, {"Content-Type": "application/x-www-form-urlencoded"}))
+        except urllib.error.HTTPError as error:
+            raise LinearAuthError(f"Linear refused the token request (HTTP {error.code})") from None
+        except (OSError, http.client.HTTPException) as error:
+            raise LinearAuthError(f"the token request to Linear failed: {type(error).__name__}") from None
+        token = reply.get("access_token") if isinstance(reply, dict) else None
+        if not isinstance(token, str) or not token:
+            raise LinearAuthError("Linear's token reply carried no access token")
+        self._token = token
+
+    def _graphql_reply(self, body: bytes) -> object:
+        if self._token is None:
+            self._request_token()
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self._token}"}
+        try:
+            raw = self._post(self.API_URL, body, headers)
+        except urllib.error.HTTPError as error:
+            if error.code == 401:
+                raise
+            reply = _json_or_none(error.body)
+            if isinstance(reply, dict) and reply.get("errors"):
+                return reply  # Linear reports GraphQL errors, rate limits included, with a 4xx status
+            raise LinearUnavailable(f"Linear answered HTTP {error.code}") from None
+        except (OSError, http.client.HTTPException) as error:
+            raise LinearUnavailable(f"Linear could not be reached: {type(error).__name__}") from None
+        reply = _json_or_none(raw)
+        if reply is None:
+            raise LinearUnavailable("Linear sent a reply that is not JSON")
+        return reply
+
+    def graphql(self, query: str, variables: dict) -> dict:
+        """Run one query or mutation and return its data. Raises LinearUnavailable for every failure,
+        and LinearAuthError when a fresh token is still refused."""
+        body = json.dumps({"query": query, "variables": variables}).encode()
+        try:
+            reply = self._graphql_reply(body)
+        except urllib.error.HTTPError:  # a 401
+            self._request_token()
+            try:
+                reply = self._graphql_reply(body)
+            except urllib.error.HTTPError as error:
+                if error.code == 401:
+                    raise LinearAuthError("Linear refused a fresh token (HTTP 401)") from None
+                raise LinearUnavailable(f"Linear answered HTTP {error.code}") from None
+        if not isinstance(reply, dict):
+            raise LinearUnavailable("Linear sent an unexpected reply")
+        errors = reply.get("errors")
+        if errors:
+            raise self._rejection(errors)
+        result = reply.get("data")
+        if not isinstance(result, dict):
+            raise LinearUnavailable("Linear sent a reply with no data")
+        return result
+
+    def _rejection(self, errors: object) -> _Rejected:
+        first = errors[0] if isinstance(errors, list) and errors and isinstance(errors[0], dict) else {}
+        message = str(first.get("message") or "no message")
+        extensions = first.get("extensions") if isinstance(first.get("extensions"), dict) else {}
+        code = str(extensions.get("code") or "")
+        lowered = message.lower()
+        if "entity not found" in lowered or code == "ENTITY_NOT_FOUND":
+            kind = "not_found"
+        elif "forbidden" in lowered or code == "FORBIDDEN" or str(extensions.get("type")).lower() == "forbidden":
+            kind = "forbidden"
+        else:
+            kind = "other"
+        suffix = f" ({code})" if code else ""
+        return _Rejected(f"Linear reported an error: {self._scrub(message)}{suffix}", kind)
+
+    # -- paging -------------------------------------------------------------
+
+    def _pages(self, query: str, variables: dict, connection) -> list[dict]:
+        """Every node of one connection. query declares $after; connection(data) returns the
+        connection dict, or None when the parent is missing."""
+        nodes: list[dict] = []
+        after = None
+        while True:
+            found = connection(self.graphql(query, {**variables, "after": after}))
+            if found is None:
+                raise LinearUnavailable("Linear returned no such record to list")
+            nodes.extend(found["nodes"])
+            info = found["pageInfo"]
+            if not info["hasNextPage"]:
+                return nodes
+            after = info.get("endCursor")
+            if not after:
+                raise LinearUnavailable("Linear reported another page without a cursor")
+
+    def _finish(self, node: dict) -> dict:
+        """Complete an issue node's nested connections that report another page."""
+        for field, selection in _NESTED_SELECTION.items():
+            found = node[field]
+            nodes = list(found["nodes"])
+            info = found["pageInfo"]
+            query = (f"query($id: String!, $after: String) {{ issue(id: $id) {{ {field}(first: {_FINISH_PAGE}, "
+                     f"after: $after) {{ nodes {{ {selection} }} {_PAGE_INFO} }} }} }}")
+            while info["hasNextPage"]:
+                if not info.get("endCursor"):
+                    raise LinearUnavailable("Linear reported another page without a cursor")
+                issue = self.graphql(query, {"id": node["id"], "after": info["endCursor"]}).get("issue")
+                if issue is None:
+                    raise LinearUnavailable("Linear returned no such issue to list")
+                nodes.extend(issue[field]["nodes"])
+                info = issue[field]["pageInfo"]
+            node = {**node, field: {"nodes": nodes, "pageInfo": info}}
+        return node
+
+    @staticmethod
+    def _issue(node: dict) -> Issue:
+        return Issue(
+            id=node["id"], identifier=node["identifier"], team_id=node["team"]["id"],
+            state=_state(node["state"]), labels=frozenset(n["name"] for n in node["labels"]["nodes"]),
+            description=node.get("description") or "",
+            children=tuple(n["identifier"] for n in node["children"]["nodes"]),
+            blockers=tuple(n["issue"]["identifier"] for n in node["inverseRelations"]["nodes"]
+                           if n["type"] == "blocks" and n.get("issue")))
+
+    def _issues(self, nodes: Sequence[dict]) -> list[Issue]:
+        return [self._issue(self._finish(node)) for node in nodes]
+
+    # -- reads --------------------------------------------------------------
+
+    def can_read_team(self, team_id: str) -> bool:
+        try:
+            return self.graphql("query($id: String!) { team(id: $id) { id } }", {"id": team_id}).get("team") is not None
+        except _Rejected as error:
+            if error.kind in ("not_found", "forbidden"):
+                return False
+            raise
+
+    def team_states(self, team_id: str) -> list[State]:
+        query = (f"query($id: String!, $after: String) {{ team(id: $id) {{ states(first: 100, after: $after) "
+                 f"{{ nodes {{ {_STATE_FIELDS} }} {_PAGE_INFO} }} }} }}")
+        nodes = self._pages(query, {"id": team_id}, lambda d: d["team"]["states"] if d.get("team") else None)
+        return [_state(node) for node in nodes]
+
+    def issue(self, identifier: str) -> Issue | None:
+        query = f"query($id: String!) {{ issue(id: $id) {{ ...IssueFields }} }}\n{_ISSUE_FIELDS}"
+        try:
+            node = self.graphql(query, {"id": identifier}).get("issue")
+        except _Rejected as error:
+            if error.kind == "not_found":
+                return None
+            raise
+        return None if node is None else self._issues([node])[0]
+
+    def issues_in_states(self, team_id: str, state_ids: Sequence[str]) -> list[Issue]:
+        if not state_ids:
+            return []
+        query = ("query($team: ID!, $states: [ID!], $after: String) { issues(first: %d, after: $after, filter: "
+                 "{ team: { id: { eq: $team } }, state: { id: { in: $states } } }) { nodes { ...IssueFields } %s } }\n%s"
+                 % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
+        nodes = self._pages(query, {"team": team_id, "states": list(state_ids)}, lambda d: d["issues"])
+        return self._issues(nodes)
+
+    def issues_with_attachment(self, url: str) -> list[Issue]:
+        query = ("query($url: String!, $after: String) { attachmentsForURL(url: $url, first: %d, after: $after) "
+                 "{ nodes { issue { ...IssueFields } } %s } }\n%s" % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
+        nodes = self._pages(query, {"url": url}, lambda d: d["attachmentsForURL"])
+        unique = {}
+        for node in nodes:
+            if node.get("issue"):
+                unique.setdefault(node["issue"]["id"], node["issue"])
+        return self._issues(list(unique.values()))
+
+    def project_issues(self, project_id: str) -> list[Issue]:
+        query = ("query($id: String!, $after: String) { project(id: $id) { issues(first: %d, after: $after) "
+                 "{ nodes { ...IssueFields } %s } } }\n%s" % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
+        nodes = self._pages(query, {"id": project_id}, lambda d: d["project"]["issues"] if d.get("project") else None)
+        return self._issues(nodes)
+
+    def history(self, issue_id: str) -> list[Change]:
+        """The issue's status changes, oldest first; history entries that changed no status are dropped."""
+        query = (f"query($id: String!, $after: String) {{ issue(id: $id) {{ history(first: {_FINISH_PAGE}, "
+                 f"after: $after) {{ nodes {{ createdAt fromState {{ {_STATE_FIELDS} }} toState {{ {_STATE_FIELDS} }} }} "
+                 f"{_PAGE_INFO} }} }} }}")
+        nodes = self._pages(query, {"id": issue_id}, lambda d: d["issue"]["history"] if d.get("issue") else None)
+        changes = []
+        for node in nodes:
+            if not node.get("toState"):
+                continue
+            moment = _read_time(node.get("createdAt"))
+            if moment is None:
+                raise LinearUnavailable("Linear sent a history entry with no usable time")
+            changes.append(Change(moment, _state(node["fromState"]) if node.get("fromState") else None,
+                                  _state(node["toState"])))
+        return sorted(changes, key=lambda change: change.at)
+
+    def attachments(self, issue_id: str) -> list[dict]:
+        query = (f"query($id: String!, $after: String) {{ issue(id: $id) {{ attachments(first: {_FINISH_PAGE}, "
+                 f"after: $after) {{ nodes {{ url title subtitle metadata }} {_PAGE_INFO} }} }} }}")
+        return self._pages(query, {"id": issue_id}, lambda d: d["issue"]["attachments"] if d.get("issue") else None)
+
+    # -- writes -------------------------------------------------------------
+
+    def _write(self, query: str, variables: dict, field: str) -> None:
+        result = self.graphql(query, variables).get(field)
+        if not isinstance(result, dict) or result.get("success") is not True:
+            raise LinearUnavailable(f"Linear did not apply {field}")
+
+    def set_state(self, issue_id: str, state_id: str) -> State:
+        """Set the status, then return the status Linear reports back."""
+        self._write("mutation($id: String!, $state: String!) { issueUpdate(id: $id, input: { stateId: $state }) "
+                    "{ success } }", {"id": issue_id, "state": state_id}, "issueUpdate")
+        issue = self.graphql(f"query($id: String!) {{ issue(id: $id) {{ state {{ {_STATE_FIELDS} }} }} }}",
+                             {"id": issue_id}).get("issue")
+        if issue is None:
+            raise LinearUnavailable("Linear returned no such issue to read back")
+        return _state(issue["state"])
+
+    def set_description(self, issue_id: str, text: str) -> str:
+        """Set the description, then return the description Linear reports back."""
+        self._write("mutation($id: String!, $description: String!) { issueUpdate(id: $id, "
+                    "input: { description: $description }) { success } }",
+                    {"id": issue_id, "description": text}, "issueUpdate")
+        issue = self.graphql("query($id: String!) { issue(id: $id) { description } }", {"id": issue_id}).get("issue")
+        if issue is None:
+            raise LinearUnavailable("Linear returned no such issue to read back")
+        return issue.get("description") or ""
+
+    def upsert_attachment(self, issue_id: str, payload: dict) -> None:
+        """Create the attachment; Linear updates the one with the same URL on the issue."""
+        self._write("mutation($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }",
+                    {"input": {"issueId": issue_id, **payload}}, "attachmentCreate")
+
+    def revoke(self) -> bool:
+        """Revoke this client's token. Never raises; False when there was no token or Linear refused."""
+        token = self._token
+        if not token:
+            return False
+        try:
+            self._post(self.REVOKE_URL, urllib.parse.urlencode({"token": token}).encode(),
+                       {"Content-Type": "application/x-www-form-urlencoded", "Authorization": f"Bearer {token}"})
+        except Exception:
+            return False
+        self._token = None
+        return True
+
+
+def _state(node: Mapping) -> State:
+    return State(node["id"], node["name"], node["type"])
+
+
+def _json_or_none(raw: bytes) -> object:
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
