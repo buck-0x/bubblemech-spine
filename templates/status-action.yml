@@ -51,6 +51,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           LOOKBACK_DAYS: ${{ inputs.lookback_days || '30' }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then set -- --dry-run; fi
-          python3 .github/scripts/status_action.py --contract docs/agents/issue-tracker.md --default-branch "${{ github.event.repository.default_branch }}" --lookback-days "$LOOKBACK_DAYS" "$@"
+          python3 .github/scripts/status_action.py --contract docs/agents/issue-tracker.md --default-branch "$DEFAULT_BRANCH" --lookback-days "$LOOKBACK_DAYS" "$@"

@@ -97,10 +97,29 @@ class RenderedThreeRowTests(unittest.TestCase):
 
     def test_command_line(self):
         self.assertIn("python3 .github/scripts/status_action.py --contract docs/agents/issue-tracker.md", self.text)
-        self.assertIn('--default-branch "${{ github.event.repository.default_branch }}"', self.text)
+        step_env = block(self.text, "        env:", "        run:")
+        self.assertIn("          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}", step_env)
+        self.assertIn('--default-branch "$DEFAULT_BRANCH"', self.text)
         self.assertIn("--lookback-days", self.text)
         self.assertIn("--dry-run", self.text)
         self.assertIn("${{ inputs.lookback_days || '30' }}", self.text)
+
+    def test_no_expression_is_expanded_into_shell_text(self):
+        lines = self.text.splitlines()
+        run_lines = []
+        for i, line in enumerate(lines):
+            match = re.match(r"^(\s*)(?:- )?run:", line)
+            if not match:
+                continue
+            run_lines.append(line)
+            indent = len(match.group(1))
+            for follow in lines[i + 1:]:
+                if follow.strip() and len(follow) - len(follow.lstrip()) <= indent:
+                    break
+                run_lines.append(follow)
+        self.assertTrue(run_lines)
+        for line in run_lines:
+            self.assertNotIn("${{", line)
 
     def test_no_environment_line_for_a_repository_secret(self):
         self.assertNotRegex(self.text, r"(?m)^    environment:")
