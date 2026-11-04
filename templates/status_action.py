@@ -1950,9 +1950,10 @@ class _Sweep:
             evidence, notes, record, held = own, (), None, False
             if self._spans(linked, records) and self._involved(identifier, attached, records):
                 mine = self._own_record(own)
-                record = None if self._keeps_part(mine, records) else encode_record(mine)
+                kept = self._keeps_part(mine, records)
+                record = None if kept else encode_record(mine)
                 status, note = spanning_target(identifier, mine, records, linked)
-                held = self._held(mine, status, note, linked, records)
+                held = self._held(kept or not mine.no_part, status, note, linked, records)
                 evidence = self._spanning_evidence(issue, evidence, status, linked)
                 notes = (note,) if note else ()
             evidence, pr, parent_notes = self._capped(issue, evidence, own, held)
@@ -2021,21 +2022,28 @@ class _Sweep:
 
     def _keeps_part(self, mine: PathRecord, records: Sequence[PathRecord]) -> bool:
         """This run found no PR here that closes the issue, but this repository's record on it shows a
-        part: leave that record as it is rather than rewrite it as no part. The evidence may only have
-        left the listing, and a `no part` record would let another repository advance past it."""
+        part that reached a step: leave that record as it is rather than rewrite it as no part. Its
+        merged evidence may only have left the listing, and a `no part` record would let another
+        repository advance past it. A part that reached no step is recomputed: an open closing PR is
+        always in the open listing, so once none is found its PR closed unmerged, which the spec
+        ignores, and a stepless part left behind would hold every other repository."""
         own_records = [record for record in records if record.repository == self.repository]
-        return mine.no_part and bool(own_records) and not max(own_records, key=lambda r: r.written_at).no_part
+        if not mine.no_part or not own_records:
+            return False
+        newest = max(own_records, key=lambda record: record.written_at)
+        return not newest.no_part and newest.status is not None
 
-    def _held(self, mine: PathRecord, status: str | None, note: str | None, linked: Sequence[LinkedPR],
+    def _held(self, part: bool, status: str | None, note: str | None, linked: Sequence[LinkedPR],
               records: Sequence[PathRecord]) -> bool:
         """Whether the spanning rule holds the issue, which a to-spec parent's cap must not lift. It sets
-        no status while this repository has a part, a linked PR is open, it reported (a missing or stale
-        record, parts that disagree), or another repository has a part, whose Action moves the issue.
-        Only a repository with no part, among repositories none of which has one, is not held: no PR is
-        left to move the issue, so its sub-issues may (spec section 9)."""
+        no status while this repository has a part (computed now, or a record kept), a linked PR is
+        open, it reported (a missing or stale record, parts that disagree), or another repository has a
+        part, whose Action moves the issue. Only a repository with no part, among repositories none of
+        which has one, is not held: no PR is left to move the issue, so its sub-issues may (spec
+        section 9)."""
         if status is not None:
             return False
-        return (not mine.no_part or note is not None or any(pr.state == "open" for pr in linked)
+        return (part or note is not None or any(pr.state == "open" for pr in linked)
                 or any(record.repository != self.repository and not record.no_part for record in records))
 
     def _spanning_evidence(self, issue: Issue, evidence: Evidence, status: str | None,
