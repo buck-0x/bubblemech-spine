@@ -710,7 +710,8 @@ class SetupTest(unittest.TestCase):
         self.assertIn("> <scratch dir>/status-action.yml && mv <scratch dir>/status-action.yml", body)
         self.assertIn("write no workflow", body)
         self.assertIn("report the one-line error", body)
-        self.assertIn(".github/CODEOWNERS # only when the Action was accepted", body)
+        self.assertIn("git add .github/CODEOWNERS # only when CODEOWNERS lines were added", body)
+        self.assertIn("remove the copied `.github/scripts/status_action.py`", body)
 
     def test_access_walkthrough_skipped_when_declined_and_lists_validation_conflicts(self):
         body = self.step("### 5c. Walk through the Action's access")

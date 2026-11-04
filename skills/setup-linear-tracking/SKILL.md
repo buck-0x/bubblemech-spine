@@ -85,7 +85,7 @@ cp <plugin>/templates/status_action.py .github/scripts/status_action.py
 python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/status-action.yml --contract docs/agents/issue-tracker.md --default-branch <default branch> > <scratch dir>/status-action.yml && mv <scratch dir>/status-action.yml .github/workflows/status-action.yml
 ```
 
-   - The script prints its error to stdout and exits 1 on failure. If the command fails, stop, write no workflow, stage nothing from the Action, and report the one-line error; fix the contract and render again rather than editing the workflow by hand.
+   - The script prints its error to stdout and exits 1 on failure. If the command fails, stop, write no workflow, remove the copied `.github/scripts/status_action.py`, stage nothing from the Action, and report the one-line error and that the script was removed; fix the contract and render again rather than editing the workflow by hand.
    - The rendered workflow carries the branch and tag filters and the environment from the contract.
    - The workflow must also reach the default branch, because GitHub runs schedules and `workflow_run` only from there.
    - Add the CODEOWNERS lines from step 5c to the changes shown for review.
@@ -94,7 +94,8 @@ python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/st
 
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
-git add .github/scripts/status_action.py .github/workflows/status-action.yml .github/CODEOWNERS # only when the Action was accepted and rendering succeeded
+git add .github/scripts/status_action.py .github/workflows/status-action.yml # only when the Action was accepted and rendering succeeded
+git add .github/CODEOWNERS # only when CODEOWNERS lines were added
 git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
 git commit -m "chore: configure Linear as the issue tracker"
 ```
