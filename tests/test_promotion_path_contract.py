@@ -413,5 +413,114 @@ class MergedReadTest(unittest.TestCase):
             self.assertNotIn("\u2014", text)
 
 
+FUNDAMENTALS = ROOT / "references/fundamentals.md"
+SETUP_SPINE = ROOT / "skills/setup-spine/SKILL.md"
+AMEND_SPINE = ROOT / "skills/amend-spine/SKILL.md"
+MIGRATE = ROOT / "skills/migrate-linear-tracking/SKILL.md"
+SPINE_SECTION = ROOT / "templates/spine-section.linear.md"
+README = ROOT / "README.md"
+SYMREF = "git ls-remote --symref <remote> HEAD"
+
+
+class EntryBranchTest(unittest.TestCase):
+    def setUp(self):
+        self.fundamentals = FUNDAMENTALS.read_text()
+        self.setup = SETUP_SPINE.read_text()
+        self.amend = AMEND_SPINE.read_text()
+        self.orient = ORIENT.read_text()
+        self.migrate = MIGRATE.read_text()
+        self.spine_section = SPINE_SECTION.read_text()
+        self.graphql = GRAPHQL.read_text()
+        self.readme = README.read_text()
+
+    def test_source_of_truth_links_use_entry_branch(self):
+        body = section(self.fundamentals, "## Source-of-truth principle")
+        self.assertIn("the path on the entry branch", body)
+        self.assertIn("the entry-branch path or a commit-pinned permalink", body)
+        self.assertNotIn("default-branch", body)
+        self.assertNotIn("path on the default branch", body)
+
+    def test_fundamentals_spine_sections(self):
+        spine = section(self.fundamentals, "## Project spine")
+        self.assertIn("entry branch", spine)
+        self.assertIn("first row", spine)
+        self.assertIn(SYMREF, spine)
+        self.assertNotIn("default branch is the canonical", spine)
+        gate = subsection(self.fundamentals, "### Spine merge gate")
+        self.assertIn("entry branch", gate)
+        self.assertIn("first row", gate)
+        self.assertIn(SYMREF, gate)
+        self.assertIn("skips at run time", gate)
+        self.assertNotIn("on default,", gate)
+        self.assertNotIn("current default", gate)
+        self.assertNotIn("fresh default", gate)
+
+    def test_fundamentals_keeps_eleven_sections(self):
+        self.assertEqual(len(re.findall(r"^## ", self.fundamentals, re.M)), 11)
+
+    def test_setup_spine(self):
+        self.assertIn("without rewriting their contents", self.setup)
+        pre = subsection(self.setup, "### 1. Preconditions")
+        self.assertIn("entry branch", pre)
+        self.assertIn(SYMREF, pre)
+        link = subsection(self.setup, "### 6. Link both ways")
+        self.assertIn("<entry branch>", link)
+        self.assertNotIn("<default branch>", link)
+        commit = subsection(self.setup, "### 7. Show, then commit and activate")
+        self.assertIn("entry branch", commit)
+        self.assertNotIn("fetched default branch", commit)
+        self.assertNotIn("reaches default", commit)
+
+    def test_amend_spine(self):
+        pre = subsection(self.amend, "### 1. Preconditions")
+        self.assertIn(SYMREF, pre)
+        self.assertLess(pre.index("fetch that exact branch"), pre.index("entry branch"))
+        self.assertIn("Read `docs/agents/issue-tracker.md` from the fetched default branch", pre)
+        self.assertIn("fetch that branch from the same remote and verify its tip", pre)
+        self.assertIn("The PR base must be the entry branch", pre)
+        self.assertIn("amendment branch from the fetched entry-branch tip", pre)
+        push = subsection(self.amend, "### 7. Commit and merge through the gate")
+        self.assertIn("open a PR against the entry branch", push)
+        self.assertNotIn("against that remote's default branch", self.amend)
+        self.assertIn("fetch the entry branch again", self.amend)
+
+    def test_orient_spine(self):
+        stable = subsection(self.orient, "### 1. Stable read")
+        self.assertIn("entry branch", stable)
+        self.assertIn("local spine differs from canonical entry branch", stable)
+        self.assertNotIn("canonical default branch", stable)
+
+    def test_migrate_gate_check(self):
+        gate = bullet(self.migrate, "**Spine merge gate, when a spine exists.**")
+        self.assertIn("entry branch", gate)
+        self.assertIn("first row", gate)
+        self.assertIn(SYMREF, gate)
+        self.assertIn("required check", gate)
+        self.assertIn("on the entry branch", gate)
+
+    def test_spine_section_template(self):
+        amend = bullet(self.spine_section, "**Amend only at events**")
+        self.assertIn("canonical entry branch", amend)
+        self.assertNotIn("canonical default branch", amend)
+
+    def test_spine_link_recipe(self):
+        self.assertIn("`LINK` is the entry-branch link", self.graphql)
+        self.assertNotIn("default-branch link", self.graphql)
+
+    def test_readme_gate_paragraphs(self):
+        intro = bullet(self.readme, "The project spine gives sessions orientation.")
+        self.assertIn("freshly fetched entry branch", intro)
+        gate = bullet(self.readme, "After the ratification PR containing")
+        self.assertIn("reaches the entry branch", gate)
+        self.assertIn("on the entry branch", gate)
+        self.assertIn("skips at run time", gate)
+        self.assertNotIn("reaches the default branch", gate)
+
+    def test_no_em_dash(self):
+        for text in (self.setup, self.amend, self.orient, self.migrate, self.spine_section,
+                     self.graphql, self.fundamentals):
+            self.assertNotIn("\u2014", text)
+
+
 if __name__ == "__main__":
     unittest.main()

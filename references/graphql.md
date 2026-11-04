@@ -282,7 +282,7 @@ Project URL, description, and latest update (connections come back newest first,
 query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
 ```
 
-Append a line to the project description (read `description` first; send the whole new text; `LINK` is the default-branch link to `docs/agents/spine.md`):
+Append a line to the project description (read `description` first; send the whole new text; `LINK` is the entry-branch link to `docs/agents/spine.md`):
 
 ```graphql
 mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: LINK" }) { success } }
