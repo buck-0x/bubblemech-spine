@@ -1853,17 +1853,22 @@ class _Sweep:
                 and issue.state.name not in self.contract.stage_statuses)
 
     def _lookback(self, at_path: Sequence[Issue], lookback_days: int) -> datetime:
-        """The listing's start: the lookback window, extended back to when the oldest issue at a
-        non-final path status first entered a path status (from its history)."""
-        since = self.now - timedelta(days=lookback_days)
+        """The listing's start: one lookback window before now, or before the moment the oldest issue
+        at a non-final path status first entered a path status (from its history), whichever is earlier.
+
+        The window comes before the entry, not at it, because the listing stops at PRs last updated
+        before its start, and an evidence PR merges (and is last updated) before its issue enters a path
+        status: hours later through a session or the Action, longer when a person sets it.
+        """
+        start = self.now
         path = {step.status for step in self.contract.steps}
         for issue in at_path:
             try:
                 history = self._history(issue)
             except _HistoryUnreadable:
                 continue
-            since = min([since, *(change.at for change in history if change.to_state.name in path)])
-        return since
+            start = min([start, *(change.at for change in history if change.to_state.name in path)])
+        return start - timedelta(days=lookback_days)
 
     def _list_prs(self, since: datetime) -> None:
         """List this repository's merged and open PRs once, and index them by base and by the issues

@@ -401,7 +401,9 @@ class PathTests(RunTestCase):
     def test_old_issue_extends_lookback(self):
         r = self.repo
         entered = NOW - timedelta(days=45)
-        old = r.feature(1, "Fixes ENG-1", entered)
+        # The integration does not cover this repository, so no attachment names the PR. It merged, and was
+        # last updated, two days before anyone set In Staging; the listing still reaches it.
+        old = r.feature(1, "Fixes ENG-1", entered - timedelta(days=2))
         promotion = r.promote(2, NOW - timedelta(days=1))
         # ENG-2 belongs to another repository on the team: at a shared path status with no PR here.
         linear = FakeLinear(issue("ENG-1", "In Staging"), issue("ENG-2", "In Staging"))
@@ -409,13 +411,13 @@ class PathTests(RunTestCase):
         linear.history_of["ENG-2"] = [change(NOW - timedelta(days=10), "In Review", "In Staging")]
         github = FakeGitHub([old, promotion])
         result = self.sweep(linear, github)
-        self.assertEqual(github.since, [entered])
+        self.assertEqual(github.since, [entered - timedelta(days=30)])  # a full lookback before the oldest entry
         self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Staging", "In Main", 1)], [], []))
 
     def test_attachment_pr_outside_lookback_counts(self):
         r = self.repo
-        entered = NOW - timedelta(days=40)
-        old = r.feature(7, "Fixes ENG-1", entered - timedelta(hours=2))  # before the listing's start
+        entered = NOW - timedelta(days=5)  # a person set In Staging long after Linear missed the merge
+        old = r.feature(7, "Fixes ENG-1", NOW - timedelta(days=45))  # before the listing's start
         promotion = r.promote(8, NOW - timedelta(days=1))
         linear = FakeLinear(issue("ENG-1", "In Staging"))
         linear.history_of["ENG-1"] = [change(entered, "In Review", "In Staging")]
