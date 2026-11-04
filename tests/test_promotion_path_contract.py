@@ -658,14 +658,14 @@ class SetupTest(unittest.TestCase):
         body = self.step("### 6. Write the config files")
         self.assertIn('"Triage labels"', body)
         self.assertIn("`Role statuses` line", body)
-        self.assertIn("both", body)
+        self.assertIn("both change together, or neither", body)
 
     def test_landing_order(self):
         body = self.step("### 6. Write the config files")
-        self.assertIn("entry branch first", body)
-        self.assertIn("contract-only PR", body)
+        self.assertIn("Land the commit on the entry branch first", body)
+        self.assertIn("through a contract-only PR", body)
         self.assertIn("before the first promotion", body)
-        self.assertIn("default branch", body)
+        self.assertIn("then land the contract on the default branch", body)
 
     def test_walks_through_oauth_app_and_never_creates_it(self):
         body = self.step("### 5c. Walk through the Action's access")
@@ -697,11 +697,36 @@ class SetupTest(unittest.TestCase):
         self.assertIn("--render-workflow", body)
         self.assertIn(".github/scripts/status_action.py", body)
         self.assertIn(".github/workflows/status-action.yml", body)
-        self.assertIn("default branch", body[body.index("--render-workflow"):])
+        self.assertIn("The workflow must also reach the default branch", body)
         self.assertIn("together with the path", body)
+
+    def test_secret_store_line_written_for_one_row_path_too(self):
+        body = self.step("### 6. Write the config files")
+        self.assertIn("Whenever the Action is installed, write the `Secret store` line", body)
+        self.assertIn("on a one-row path as well", body)
+
+    def test_render_goes_through_a_temporary_file(self):
+        body = self.step("### 6. Write the config files")
+        self.assertIn("> <scratch dir>/status-action.yml && mv <scratch dir>/status-action.yml", body)
+        self.assertIn("write no workflow", body)
+        self.assertIn("report the one-line error", body)
+        self.assertIn(".github/CODEOWNERS # only when the Action was accepted", body)
+
+    def test_access_walkthrough_skipped_when_declined_and_lists_validation_conflicts(self):
+        body = self.step("### 5c. Walk through the Action's access")
+        self.assertIn("when it is declined, skip it and say so", body)
+        self.assertIn("no draft, open, review, or mergeable rule on a path branch", body)
+        self.assertIn("needs the `action` driver as well", body)
+
+    def test_declining_the_action_on_a_multi_row_path_writes_neither(self):
+        body = self.step("### 5b. Configure the promotion path")
+        self.assertIn("write no path section", body)
+        self.assertIn("installs it together with the path or writes neither", body)
 
     def test_notes_codeowners(self):
         body = self.step("### 5c. Walk through the Action's access")
+        self.assertIn("who owns changes", body)
+        self.assertIn("pending human step", body)
         self.assertIn("CODEOWNERS", body)
         self.assertIn(".github/workflows/status-action.yml", body)
         self.assertIn(".github/scripts/status_action.py", body)
