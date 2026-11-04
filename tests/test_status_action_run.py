@@ -616,6 +616,26 @@ class ParentTests(RunTestCase):
         self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Staging", 22),
                                                applied("ENG-22", "In Review", "In Staging", 22)], [], []))
 
+    def test_release_scope_sub_issue_does_not_cap_the_parent(self):
+        r = self.repo
+        # ENG-39 is a release-scope sub-issue at Backlog: off the path, so it never holds the parent back.
+        linear = FakeLinear(parent("ENG-30", "In Progress", ("ENG-31", "ENG-39")), issue("ENG-31", "In Review"),
+                            issue("ENG-39", "Backlog", labels=("scope:release",)), project=["ENG-30", "ENG-31"])
+        github = FakeGitHub([r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=3)),
+                             r.feature(30, "Fixes ENG-30", NOW - timedelta(hours=2))])
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Progress", "In Staging", 30),
+                                               applied("ENG-31", "In Review", "In Staging", 31)], [], []))
+        self.assertEqual(linear.writes, [("status", "ENG-30", "In Staging"), ("status", "ENG-31", "In Staging")])
+
+    def test_parent_with_only_release_scope_sub_issues_moves_on_its_own_pr(self):
+        own = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=1))
+        linear = FakeLinear(parent("ENG-1", "In Progress", ("ENG-9",)),
+                            issue("ENG-9", "Backlog", labels=("scope:release",)), project=["ENG-1"])
+        result = self.sweep(linear, FakeGitHub([own]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Progress", "In Staging", 1)], [], []))
+        self.assertEqual(linear.writes, [("status", "ENG-1", "In Staging")])
+
     def test_parent_cap_never_lifts_a_spanning_hold(self):
         child = self.repo.feature(11, "Fixes ENG-11", NOW - timedelta(hours=1), body="Part of ENG-10")
         linear = FakeLinear(parent("ENG-10", "In Progress", ("ENG-11",)), issue("ENG-11", "In Review"),

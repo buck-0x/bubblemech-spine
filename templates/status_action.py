@@ -2076,9 +2076,11 @@ class _Sweep:
         """A to-spec parent's evidence capped by its sub-issues (spec section 9), the PR to cite, and
         the reports. Not applied to a parent with no sub-issues.
 
-        A sub-issue counts at its evidenced step here or, with no evidence PR in the listing, at its
-        Linear status's step: a completed one at the last step, and one merged in another repository
-        on the team ("Also merged on this team") at the entry step. A parent with PRs of its own, or
+        Only implementation-scope sub-issues count: a release-scope one (carrying the scope label) is
+        off the path, like a sub-issue gone from Linear. A sub-issue counts at its evidenced step here
+        or, with no evidence PR in the listing, at its Linear status's step: a completed one at the last
+        step, and one merged in another repository on the team ("Also merged on this team") at the
+        entry step. A parent with PRs of its own, or
         held by the spanning rule, keeps its evidence up to the lowest step a sub-issue that is not
         canceled reached: the cap only lowers, and is reported when it holds the parent back. A parent
         with neither takes that step and cites its sub-issues' latest merge. A parent whose sub-issues
@@ -2092,7 +2094,7 @@ class _Sweep:
         child_prs: list[PR] = []
         for child_id in issue.children:
             child = self._lookup(child_id)
-            if child is None:
+            if child is None or self.contract.scope_label in child.labels:
                 continue
             if child.state.type == "canceled":
                 canceled.add(child_id)
@@ -2107,7 +2109,7 @@ class _Sweep:
             if step is None and linear_merge_state(child.state, self.contract) == "merged":
                 step = 0  # merged in another repository on the team
             indexes[child_id] = step
-        if not indexes:  # every sub-issue is gone from Linear
+        if not indexes:  # every sub-issue is gone from Linear or release-scope
             return evidence, pr, ()
         identifier = issue.identifier
         if set(indexes) <= canceled:

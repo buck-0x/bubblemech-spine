@@ -95,6 +95,8 @@ class TemplateTest(unittest.TestCase):
         body = bullet(self.text, "**Closing the parent:**")
         self.assertIn("last unmerged sub-issue", body)
         self.assertNotIn("last open sub-issue", body)
+        self.assertIn("every implementation-scope sub-issue merged or canceled", body)
+        self.assertIn("lowest step reached by an implementation-scope sub-issue that is not canceled", body)
 
     def test_ready_for_dev_evidence_and_feature_pattern(self):
         self.assertIn("has merged (reached the entry step) or was canceled", self.text)
@@ -254,7 +256,7 @@ class LifecycleTest(unittest.TestCase):
         self.assertNotIn("default-branch path", finish)
         self.assertIn("qualifies an older contract's \"never set them manually\"", finish)
         self.assertIn("leaves Needs Human, a hold", finish)
-        self.assertIn("every sub-issue has merged or been canceled, at least one merged", finish)
+        self.assertIn("every implementation-scope sub-issue has merged or been canceled, at least one merged", finish)
         self.assertIn("move nothing by these rules", finish)
 
     def test_fundamentals_keys_and_exception(self):
