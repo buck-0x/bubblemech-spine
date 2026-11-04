@@ -34,10 +34,11 @@ NO_BRANCH_ROW = TABLE_HEAD + RELEASE_ROW + "\n" + TAGS_RECORD
 SINGLE_ROW = TABLE_HEAD + "| `main` | the change has reached `main` | `Done` |\n"
 
 
-def contract_text(path, release_tracking=False):
+def contract_text(path, release_tracking=False, default_branch="main"):
     """The template rendered for tests, with its promotion path section set to `path`.
 
     `path` is the body of `## Promotion path`, or None to leave the section out.
+    `default_branch` fills the template's own section placeholder.
     """
     text = TEMPLATE.read_text()
     for key, value in {
@@ -46,6 +47,7 @@ def contract_text(path, release_tracking=False):
         "PROJECT_NAME": "Proj",
         "PROJECT_ID": "proj-1",
         "GITHUB_INTEGRATION": "true",
+        "DEFAULT_BRANCH": default_branch,
         "RELEASE_TRACKING": "on" if release_tracking else "off",
     }.items():
         text = text.replace("{{%s}}" % key, value)
@@ -59,7 +61,7 @@ def contract_text(path, release_tracking=False):
 
 
 def parse(path, default_branch="main", **kwargs):
-    return sa.parse_contract(contract_text(path, **kwargs), default_branch)
+    return sa.parse_contract(contract_text(path, default_branch=default_branch, **kwargs), default_branch)
 
 
 class ParseContractTest(unittest.TestCase):

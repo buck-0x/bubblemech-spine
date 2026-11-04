@@ -52,7 +52,7 @@ class TemplateTest(unittest.TestCase):
     def test_placeholders(self):
         found = set(re.findall(r"\{\{([A-Z_]+)\}\}", self.text))
         self.assertEqual(found, {"TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID",
-                                 "GITHUB_INTEGRATION", "RELEASE_TRACKING"})
+                                 "GITHUB_INTEGRATION", "RELEASE_TRACKING", "DEFAULT_BRANCH"})
 
     def test_section_precedes_pr_review(self):
         self.assertLess(self.text.index(SECTION), self.text.index("## PR review"))
