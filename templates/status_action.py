@@ -1526,3 +1526,156 @@ def _json_or_none(raw: bytes) -> object:
         return json.loads(raw)
     except ValueError:
         return None
+
+
+# ---------------------------------------------------------------------------
+# GitHub: the REST client, read-only (spec section 5)
+# ---------------------------------------------------------------------------
+
+class GitHubUnavailable(Exception):
+    """GitHub could not be read: network, timeout, 5xx, rate limit, any other 4xx, or an unreadable reply."""
+
+
+_NEXT_LINK = re.compile(r'<([^>]*)>\s*;[^,]*\brel="?next"?')
+
+
+def _github_time(value: object) -> datetime | None:
+    """A GitHub timestamp ("2026-10-30T11:00:00Z") as an aware UTC datetime; None when absent."""
+    if value is None:
+        return None
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+class GitHubClient:
+    """The repository's GitHub REST API as the Action reads it. The token needs read access only.
+    Every failure is a GitHubUnavailable whose text names only the HTTP status or exception type,
+    never the token or a reply body, because job output is public in public repositories."""
+
+    TIMEOUT = 30
+    PER_PAGE = 100
+
+    def __init__(self, repository: str, token: str, opener=urllib.request.urlopen,
+                 api: str = "https://api.github.com"):
+        self._repository = repository
+        self._token = token
+        self._opener = opener
+        self._api = api.rstrip("/")
+
+    def __repr__(self) -> str:
+        return f"GitHubClient({self._repository!r})"
+
+    # -- transport ----------------------------------------------------------
+
+    def _url(self, path: str, **query: object) -> str:
+        query = urllib.parse.urlencode({**query, "per_page": self.PER_PAGE}, quote_via=urllib.parse.quote)
+        return f"{self._api}/repos/{self._repository}{path}?{query}"
+
+    def _get(self, url: str) -> tuple[object, str | None]:
+        """GET one URL: the decoded JSON and the `next` page's URL, if any."""
+        request = urllib.request.Request(url, method="GET", headers={
+            "Authorization": f"Bearer {self._token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        })
+        try:
+            with self._opener(request, timeout=self.TIMEOUT) as response:
+                raw = response.read()
+                link = response.headers.get("Link") if getattr(response, "headers", None) is not None else None
+        except urllib.error.HTTPError as error:
+            limited = error.code == 429 or (error.code == 403 and error.headers is not None
+                                            and error.headers.get("x-ratelimit-remaining") == "0")
+            error.close()
+            if limited:
+                raise GitHubUnavailable(f"GitHub rate limit reached (HTTP {error.code})") from None
+            raise GitHubUnavailable(f"GitHub refused a request (HTTP {error.code})") from None
+        except (OSError, http.client.HTTPException) as error:
+            raise GitHubUnavailable(f"the request to GitHub failed: {type(error).__name__}") from None
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            raise GitHubUnavailable("GitHub's reply was not JSON") from None
+        match = _NEXT_LINK.search(link or "")
+        following = match[1] if match else None
+        if following is not None and not following.startswith(self._api + "/"):
+            raise GitHubUnavailable("GitHub's next page is not on the API host")
+        return body, following
+
+    def _pages(self, url: str, key: str | None = None):
+        """Yield each page's items, following `rel="next"` lazily; `key` names the list inside an object."""
+        following: str | None = url
+        while following is not None:
+            body, following = self._get(following)
+            items = body.get(key) if key and isinstance(body, dict) else body
+            if not isinstance(items, list):
+                raise GitHubUnavailable("GitHub's reply had an unexpected shape")
+            yield items
+
+    def _list(self, path: str, key: str | None = None, **query: object) -> list[dict]:
+        return [item for page in self._pages(self._url(path, **query), key) for item in page]
+
+    def _object(self, path: str) -> dict:
+        body, _ = self._get(f"{self._api}/repos/{self._repository}{path}")
+        if not isinstance(body, dict):
+            raise GitHubUnavailable("GitHub's reply had an unexpected shape")
+        return body
+
+    # -- pull requests ------------------------------------------------------
+
+    @staticmethod
+    def _to_pr(item: Mapping) -> PR:
+        try:
+            merged_at = _github_time(item.get("merged_at"))
+            state = "merged" if merged_at else ("closed" if item["state"] == "closed" else "open")
+            return PR(number=int(item["number"]), title=item.get("title") or "", body=item.get("body") or "",
+                      head_ref=item["head"]["ref"], base_ref=item["base"]["ref"], state=state,
+                      created_at=_github_time(item["created_at"]), merged_at=merged_at,
+                      merge_commit_sha=item.get("merge_commit_sha"), head_sha=item["head"]["sha"])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            raise GitHubUnavailable("a pull request in GitHub's reply was unreadable") from None
+
+    def merged_prs(self, since: datetime) -> list[PR]:
+        """Merged PRs from closed PRs newest-updated first. Stops at the first PR updated before
+        `since`; keeps every merged PR seen up to then, including one merged before `since`."""
+        merged = []
+        for page in self._pages(self._url("/pulls", state="closed", sort="updated", direction="desc")):
+            for item in page:
+                try:
+                    updated = _github_time(item["updated_at"])
+                except (KeyError, TypeError, ValueError):
+                    raise GitHubUnavailable("a pull request in GitHub's reply was unreadable") from None
+                if updated < since:
+                    return merged
+                if item.get("merged_at"):
+                    merged.append(self._to_pr(item))
+        return merged
+
+    def open_prs(self) -> list[PR]:
+        return [self._to_pr(item) for item in self._list("/pulls", state="open")]
+
+    def pr(self, number: int) -> PR:
+        return self._to_pr(self._object(f"/pulls/{int(number)}"))
+
+    def default_branch(self) -> str:
+        branch = self._object("").get("default_branch")
+        if not isinstance(branch, str) or not branch:
+            raise GitHubUnavailable("GitHub's repository reply named no default branch")
+        return branch
+
+    # -- release evidence ---------------------------------------------------
+
+    def releases(self) -> list[dict]:
+        return self._list("/releases")
+
+    def deployments(self, environment: str) -> list[dict]:
+        return self._list("/deployments", environment=environment)
+
+    def deployment_statuses(self, deployment_id: int) -> list[dict]:
+        return self._list(f"/deployments/{int(deployment_id)}/statuses")
+
+    def run(self, run_id: int) -> dict:
+        return self._object(f"/actions/runs/{int(run_id)}")
+
+    def workflow_runs(self, name: str, head_sha: str) -> list[dict]:
+        """Runs for `head_sha` of the workflow whose display name is `name`."""
+        runs = self._list("/actions/runs", key="workflow_runs", head_sha=head_sha)
+        return [run for run in runs if run.get("name") == name]
