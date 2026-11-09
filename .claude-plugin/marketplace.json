@@ -1,7 +1,7 @@
 {
   "name": "linear-tracking",
   "owner": {
-    "name": "btw"
+    "name": "Brad Weiers"
   },
   "metadata": {
     "description": "Marketplace for the linear-tracking plugin: track agent work in Linear from any skill framework.",
@@ -14,7 +14,7 @@
       "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills.",
       "version": "0.8.0",
       "author": {
-        "name": "btw"
+        "name": "Brad Weiers"
       },
       "license": "MIT",
       "keywords": [

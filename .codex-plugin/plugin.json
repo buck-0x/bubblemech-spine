@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills for Codex and Claude Code.",
   "author": {
-    "name": "btw"
+    "name": "Brad Weiers"
   },
   "repository": "https://github.com/buck-0x/linear-tracking",
   "license": "MIT",
@@ -13,7 +13,7 @@
     "displayName": "Linear Tracking",
     "shortDescription": "Track agent work and project decisions in Linear",
     "longDescription": "Track implementation work across start, wait, resume, and completion; configure or migrate Linear tracking, audit settings with GraphQL, and maintain an optional project spine.",
-    "developerName": "btw",
+    "developerName": "Brad Weiers",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Write"],
     "defaultPrompt": [
