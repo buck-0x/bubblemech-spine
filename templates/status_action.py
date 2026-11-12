@@ -905,20 +905,24 @@ def decide(issue: Issue, evidence: Evidence, history: Sequence[Change], contract
 
 
 _SPEC_PERMALINK_LINE = re.compile(
-    r"^Spec: https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{7,40}/docs/specs/\S", re.M)
+    r"^Spec: https://github\.com/([^/\s]+/[^/\s]+)/blob/[0-9a-f]{7,40}/docs/specs/\S", re.M)
 _PROVENANCE_LINE = re.compile(r"^\s*Migrated from ", re.M)
 
 
-def is_to_spec_parent(issue: Issue) -> bool:
+def is_to_spec_parent(issue: Issue, repository: str) -> bool:
     """The contract's to-spec parent ("Publishing specs (to-spec)"): the `agent` label, a description
-    line starting `Spec: ` with a commit-pinned permalink to a file under docs/specs/, and no
-    `Migrated from` provenance line. The caller keeps to the configured project's issues."""
-    return ("agent" in issue.labels and bool(_SPEC_PERMALINK_LINE.search(issue.description))
-            and not _PROVENANCE_LINE.search(issue.description))
+    line starting `Spec: ` with a commit-pinned permalink to a file under docs/specs/ of this
+    repository (`owner/name`, compared case-insensitively), and no `Migrated from` provenance line. A
+    permalink into another repository makes it that repository's to-spec parent, not this one's. The
+    caller keeps to the configured project's issues."""
+    if "agent" not in issue.labels or _PROVENANCE_LINE.search(issue.description):
+        return False
+    return any(match.group(1).casefold() == repository.casefold()
+               for match in _SPEC_PERMALINK_LINE.finditer(issue.description))
 
 
 def parent_cap(child_indexes: Mapping[str, int | None], canceled: set[str]) -> int | None:
-    """The highest step a to-spec parent may reach (spec section 9): the lowest step reached by a
+    """The highest step a followed parent (a to-spec parent, or an approved one) may reach (spec section 9): the lowest step reached by a
     sub-issue that is not canceled. None when one of them reached no step, or when none remains
     (every sub-issue canceled, which the caller reports)."""
     indexes = [index for child, index in child_indexes.items() if child not in canceled]
@@ -1749,7 +1753,7 @@ class GitHubClient:
 @dataclass(frozen=True)
 class Applied:
     """A status the run wrote, or in a dry run would write. pr is the issue's latest-merged evidence PR
-    (a to-spec parent with no PR of its own cites its sub-issues' latest), None for Ready for Dev.
+    (a followed parent with no PR of its own cites its sub-issues' latest), None for Ready for Dev.
     cause says why Linear missed the merge, when the Action set the entry status Linear should have."""
 
     identifier: str
@@ -1771,7 +1775,7 @@ class RunResult:
 CAUSE_NO_ATTACHMENT = "no PR attachment in Linear"
 CAUSE_MERGE_RULE = "Linear did not apply its merge rule"
 
-# The hold cutoff when no merge time is known (a to-spec parent whose sub-issues' PRs are all outside
+# The hold cutoff when no merge time is known (a followed parent whose sub-issues' PRs are all outside
 # the listing): every status change in the history counts, so a person's backward move still holds.
 _EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 
@@ -1889,7 +1893,8 @@ class _Sweep:
         for issue in [*at_path, *recorded, *project]:
             self._known.setdefault(issue.identifier, issue)
 
-        scope = {i.identifier: i for i in [*at_path, *recorded, *(i for i in project if is_to_spec_parent(i))]}
+        scope = {i.identifier: i for i in [*at_path, *recorded,
+                                            *(i for i in project if is_to_spec_parent(i, self.repository))]}
         for identifier in sorted(set(self._merged_by_id) - set(scope), key=_identifier_order):
             try:
                 if (issue := self._lookup(identifier)) is not None:
@@ -1969,7 +1974,7 @@ class _Sweep:
 
     def _plan(self, issue: Issue) -> _Plan | None:
         """Decide one issue: this repository's evidence, its path record and the spanning override when
-        the issue spans repositories, the to-spec parent cap, the rule, and the cause. An issue whose
+        the issue spans repositories, the parent cap, the rule, and the cause. An issue whose
         history, evidence, or Linear data cannot be read becomes a failure line instead."""
         identifier = issue.identifier
         try:
@@ -2067,7 +2072,7 @@ class _Sweep:
 
     def _held(self, part: bool, status: str | None, note: str | None, linked: Sequence[LinkedPR],
               records: Sequence[PathRecord]) -> bool:
-        """Whether the spanning rule holds the issue, which a to-spec parent's cap must not lift. It sets
+        """Whether the spanning rule holds the issue, which a parent's cap must not lift. It sets
         no status while this repository has a part (computed now, or a record kept), a linked PR is
         open, it reported (a missing or stale record, parts that disagree), or another repository has a
         part, whose Action moves the issue. Only a repository with no part, among repositories none of
@@ -2100,10 +2105,18 @@ class _Sweep:
         merges = [moment for moment in (evidence.latest_merge, *(pr.merged_at for pr in linked)) if moment]
         return dataclasses.replace(evidence, index=index, latest_merge=max(merges, default=None))
 
+    def _follows_sub_issues(self, issue: Issue) -> bool:
+        """Whether a parent's step follows its implementation-scope sub-issues (spec section 9): a
+        to-spec parent of this repository always; any other implementation-scope parent only once it
+        sits at a path status, which a person sets after confirming the parent is complete ("Closing
+        the parent" in the contract's Completion bullet). Before that it is never moved by its
+        sub-issues."""
+        return is_to_spec_parent(issue, self.repository) or self.order.step_index(issue.state) is not None
+
     def _capped(self, issue: Issue, evidence: Evidence, own: Evidence,
                 held: bool) -> tuple[Evidence, int | None, tuple[str, ...]]:
-        """A to-spec parent's evidence capped by its sub-issues (spec section 9), the PR to cite, and
-        the reports. Not applied to a parent with no sub-issues.
+        """A followed parent's evidence capped by its sub-issues (spec section 9, `_follows_sub_issues`),
+        the PR to cite, and the reports. Not applied to a parent with no sub-issues.
 
         Only implementation-scope sub-issues count: a release-scope one (carrying the scope label) is
         off the path, like a sub-issue gone from Linear. A sub-issue counts at its evidenced step here
@@ -2116,7 +2129,7 @@ class _Sweep:
         were all canceled is reported and not moved.
         """
         pr = _latest_pr(own.prs)
-        if not (issue.children and issue.identifier in self._project and is_to_spec_parent(issue)):
+        if not (issue.children and issue.identifier in self._project and self._follows_sub_issues(issue)):
             return evidence, pr, ()
         indexes: dict[str, int | None] = {}
         canceled: set[str] = set()

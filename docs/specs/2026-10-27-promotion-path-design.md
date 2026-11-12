@@ -445,3 +445,7 @@ Exact section and sentence wording; the table's placement in the contract; the G
 39. Release record `tags matching v* except *-*`: `v1.3.0-rc.1` does not reach the release step; `v1.3.0` does.
 
 The script's unit tests (fixture repositories with merge-commit, squash, and rebase hops, and stubbed Linear and GitHub responses) and the static contract checks run locally; live Linear, a live repository with the Action installed, and both agent environments remain separate acceptance.
+
+## Deviations
+
+- **Parents the Action follows (2026-11-12):** section 9 caps only to-spec parents. Merging main's team-scope release (#15) made two changes necessary. A to-spec parent now also needs its `Spec:` permalink to name this repository, so `is_to_spec_parent` checks the permalink's `owner/name` against the running repository, case-insensitively. #15 also has a session ask a person whether any other implementation-scope parent is complete once its last sub-issue merges, and set the entry status only on their instruction. On a multi-row path such a parent then had no evidence to advance on, so the Action now applies the same cap to any implementation-scope parent that already sits at a path status: it follows its sub-issues from there and is never moved before a person sets that status.

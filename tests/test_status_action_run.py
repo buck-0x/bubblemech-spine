@@ -632,6 +632,58 @@ class ParentTests(RunTestCase):
         self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Staging", 22),
                                                applied("ENG-22", "In Review", "In Staging", 22)], [], []))
 
+    def test_foreign_to_spec_parent_is_not_moved(self):
+        r = self.repo
+        children = ("ENG-41", "ENG-42")
+        foreign = issue("ENG-40", "In Progress", labels=("agent",), description=SPEC.replace("/org/a/", "/org/b/"),
+                        children=children)
+        linear = FakeLinear(foreign, *(issue(c, "In Review") for c in children), project=["ENG-40", *children])
+        github = FakeGitHub([r.feature(41, "Fixes ENG-41", NOW - timedelta(hours=3)),
+                             r.feature(42, "Fixes ENG-42", NOW - timedelta(hours=2))])
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([applied("ENG-41", "In Review", "In Staging", 41),
+                                               applied("ENG-42", "In Review", "In Staging", 42)], [], []))
+
+    def test_other_parent_before_the_entry_step_waits_for_a_person(self):
+        r = self.repo
+        children = ("ENG-31", "ENG-32")
+        human = issue("ENG-30", "In Progress", description="A parent a human wrote.", children=children)
+        linear = FakeLinear(human, *(issue(c, "In Review") for c in children), project=["ENG-30", *children])
+        github = FakeGitHub([r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=3)),
+                             r.feature(32, "Fixes ENG-32", NOW - timedelta(hours=2))])
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([applied("ENG-31", "In Review", "In Staging", 31),
+                                               applied("ENG-32", "In Review", "In Staging", 32)], [], []))
+
+    def test_approved_parent_follows_its_sub_issues(self):
+        r = self.repo
+        children = ("ENG-31", "ENG-32")
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        second = r.feature(32, "Fixes ENG-32", NOW - timedelta(hours=3))
+        promotion = r.promote(33, NOW - timedelta(hours=1))
+        # A person approved the parent at the entry step after its last sub-issue merged.
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=children)
+        linear = FakeLinear(human, *(issue(c, "In Staging") for c in children), project=["ENG-30", *children])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=2), "In Progress", "In Staging")]
+        result = self.sweep(linear, FakeGitHub([first, second, promotion]))
+        self.assertEqual(result.changes, [applied("ENG-30", "In Staging", "In Main", 32),
+                                          applied("ENG-31", "In Staging", "In Main", 31),
+                                          applied("ENG-32", "In Staging", "In Main", 32)])
+
+    def test_approved_parent_waits_for_its_slowest_sub_issue(self):
+        r = self.repo
+        children = ("ENG-31", "ENG-32")
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        second = r.feature(32, "Fixes ENG-32", NOW - timedelta(hours=2))  # after the promotion
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=children)
+        linear = FakeLinear(human, issue("ENG-31", "In Main"), issue("ENG-32", "In Staging"),
+                            project=["ENG-30", *children])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=1), "In Progress", "In Staging")]
+        result = self.sweep(linear, FakeGitHub([first, promotion, second]))
+        self.assertEqual(result.changes, [])
+        self.assertEqual(linear.writes, [])
+
     def test_release_scope_sub_issue_does_not_cap_the_parent(self):
         r = self.repo
         # ENG-39 is a release-scope sub-issue at Backlog: off the path, so it never holds the parent back.

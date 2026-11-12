@@ -348,8 +348,10 @@ class ParentTests(unittest.TestCase):
 
     def test_to_spec_parent(self):
         description = "Two to four sentences of summary.\n\n" + SPEC_LINE
-        self.assertTrue(sa.is_to_spec_parent(issue(labels=("agent", "ready-for-agent"), description=description)))
-        self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE.replace(SHA, SHA[:7]))))
+        self.assertTrue(sa.is_to_spec_parent(issue(labels=("agent", "ready-for-agent"), description=description),
+                                             "o/r"))
+        self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE.replace(SHA, SHA[:7])), "o/r"))
+        self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE), "O/R"))  # case-insensitive
 
     def test_not_a_to_spec_parent(self):
         cases = {
@@ -359,9 +361,11 @@ class ParentTests(unittest.TestCase):
             "not under docs/specs": dict(description=SPEC_LINE.replace("docs/specs/", "docs/plans/")),
             "not at the line start": dict(description="See " + SPEC_LINE),
             "no spec line": dict(description="A parent a human wrote."),
+            "another repository": dict(description=SPEC_LINE.replace("/o/r/", "/o/other/")),
+            "another owner": dict(description=SPEC_LINE.replace("/o/r/", "/x/r/")),
         }
         for name, fields in cases.items():
-            self.assertFalse(sa.is_to_spec_parent(issue(**fields)), name)
+            self.assertFalse(sa.is_to_spec_parent(issue(**fields), "o/r"), name)
 
 
 class LinearMergeStateTests(unittest.TestCase):
