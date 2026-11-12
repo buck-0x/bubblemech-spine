@@ -651,7 +651,7 @@ class SetupTest(unittest.TestCase):
 
     def test_lists_seven_placeholders_and_default_branch_resolution(self):
         body = self.step("### 6. Write the config files")
-        self.assertIn("all seven placeholders", body)
+        self.assertIn("substituting every placeholder; none may remain", body)
         for key in ("TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID", "GITHUB_INTEGRATION",
                     "RELEASE_TRACKING", "DEFAULT_BRANCH"):
             self.assertIn("{{%s}}" % key, body)
@@ -660,7 +660,7 @@ class SetupTest(unittest.TestCase):
         self.assertIn("never assumed to be `main`", body)
 
     def test_asks_the_more_than_one_branch_question(self):
-        body = self.step("### 5b. Configure the promotion path")
+        body = self.step("### 5c. Configure the promotion path")
         self.assertIn("more than one branch", body)
         self.assertIn("count as done only when released", body)
         self.assertIn("one-row", body)
@@ -683,7 +683,7 @@ class SetupTest(unittest.TestCase):
         self.assertIn("then land the contract on the default branch", body)
 
     def test_walks_through_oauth_app_and_never_creates_it(self):
-        body = self.step("### 5c. Walk through the Action's access")
+        body = self.step("### 5d. Walk through the Action's access")
         for phrase in ("client credentials", "read,issues:create", "grant the configured team",
                        "public or private"):
             self.assertIn(phrase, body)
@@ -692,7 +692,7 @@ class SetupTest(unittest.TestCase):
         self.assertIn("never changes team or repository settings", body)
 
     def test_secret_store_ladder_and_token_cap(self):
-        body = self.step("### 5c. Walk through the Action's access")
+        body = self.step("### 5d. Walk through the Action's access")
         env = body.index("environment")
         org = body.index("organization", env)
         repo = body.index("repository secret", org)
@@ -703,7 +703,7 @@ class SetupTest(unittest.TestCase):
         self.assertIn("another app", body)
 
     def test_reports_conflicting_team_settings_with_effect(self):
-        body = self.step("### 5c. Walk through the Action's access")
+        body = self.step("### 5d. Walk through the Action's access")
         self.assertIn("other repositories on the team", body)
         self.assertIn("no action", body)
 
@@ -729,18 +729,18 @@ class SetupTest(unittest.TestCase):
         self.assertIn("remove the copied `.github/scripts/status_action.py`", body)
 
     def test_access_walkthrough_skipped_when_declined_and_lists_validation_conflicts(self):
-        body = self.step("### 5c. Walk through the Action's access")
+        body = self.step("### 5d. Walk through the Action's access")
         self.assertIn("when it is declined, skip it and say so", body)
         self.assertIn("no draft, open, review, or mergeable rule on a path branch", body)
         self.assertIn("needs the `action` driver as well", body)
 
     def test_declining_the_action_on_a_multi_row_path_writes_neither(self):
-        body = self.step("### 5b. Configure the promotion path")
+        body = self.step("### 5c. Configure the promotion path")
         self.assertIn("write no path section", body)
         self.assertIn("installs it together with the path or writes neither", body)
 
     def test_notes_codeowners(self):
-        body = self.step("### 5c. Walk through the Action's access")
+        body = self.step("### 5d. Walk through the Action's access")
         self.assertIn("who owns changes", body)
         self.assertIn("pending human step", body)
         self.assertIn("CODEOWNERS", body)
@@ -922,7 +922,7 @@ class PackagingTest(unittest.TestCase):
                         walk(child)
 
             walk(data)
-            self.assertEqual(versions, ["0.8.0"] * (2 if name.endswith("marketplace.json") else 1), name)
+            self.assertEqual(versions, ["0.9.0"] * (2 if name.endswith("marketplace.json") else 1), name)
 
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())

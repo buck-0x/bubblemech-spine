@@ -1,6 +1,6 @@
 # Promotion path validation record
 
-Date: 2026-11-04. Release 0.8.0 (the status Action and the promotion path, phase 1). Branch `brad/auto-close-issues-merge-471789`, run from the repository root at the state committed as `chore: release 0.8.0 with the status Action`. The scenario map is `tests/promotion-path-scenarios.md`; the design is `docs/specs/2026-10-27-promotion-path-design.md`.
+Date: 2026-11-04. Release 0.9.0 (the status Action and the promotion path, phase 1). Branch `brad/auto-close-issues-merge-471789`, run from the repository root at the state committed as `chore: release 0.8.0 with the status Action`. The scenario map is `tests/promotion-path-scenarios.md`; the design is `docs/specs/2026-10-27-promotion-path-design.md`.
 
 Nothing here touched a live Linear workspace, a live GitHub repository, or Codex. Static review and the unit tests do not establish live behavior; the checks that need those are listed at the end.
 
@@ -18,7 +18,7 @@ Nothing here touched a live Linear workspace, a live GitHub repository, or Codex
    ok .agents/plugins/marketplace.json
    ```
 
-   Versions: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and both version fields of `.claude-plugin/marketplace.json` read `0.8.0` (were `0.7.0`). `.agents/plugins/marketplace.json` carries no version field, so nothing there was bumped; `PackagingTest.test_codex_marketplace_parses_and_carries_no_version` pins that.
+   Versions: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and both version fields of `.claude-plugin/marketplace.json` read `0.9.0` (were `0.8.0` after the team-scope release, #15; this branch first bumped `0.7.0` to `0.8.0` and moved to `0.9.0` when merging main). `.agents/plugins/marketplace.json` carries no version field, so nothing there was bumped; `PackagingTest.test_codex_marketplace_parses_and_carries_no_version` pins that.
 
 3. `python3 -m unittest discover -s tests`: `Ran 504 tests in 40.881s`, `OK`. This includes `PackagingTest` in `tests/test_promotion_path_contract.py`: manifest versions, the README "writes no releases" sentence, the README pointers to this file and the scenarios file, 39 tagged scenarios whose named tests all exist, scenario 27 tagged `phase 2`, the commands recorded below, the powertrain example's conditional merge-to-Done sentence, and no em dash in the two new files.
 
@@ -50,5 +50,5 @@ Unit tests cover the script against stubbed Linear and GitHub responses and fixt
 - That `merge_group.base_ref` arrives as `refs/heads/<name>` and `repository.default_branch` is present in the `merge_group` payload.
 - The Loops query fields (`enabled`, `triggerType`, `team`), which are guessed.
 - Live GitHub trigger behavior: `workflow_run`, tag, and release events start runs, and workflow display names match.
-- A live repository with the Action installed: scenarios 2, 3, 18 to 22, 25, 26, 34, 35, 37, and 38 end to end, and the setup and migration skills run in both agents (README acceptance scenario 24, and the Codex packaging checks).
+- A live repository with the Action installed: scenarios 2, 3, 18 to 22, 25, 26, 34, 35, 37, and 38 end to end, and the setup and migration skills run in both agents (README acceptance scenario 30, and the Codex packaging checks).
 - Phase 2, not built: session-side reconciliation before decisions at Start and Resume, orientation's "Awaiting promotion" and warnings, and the optional link check (scenarios 15 in part, 25 in part, and 27).

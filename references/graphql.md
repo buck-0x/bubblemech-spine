@@ -33,6 +33,18 @@ Projects on the team (find the repo's project by name; a non-null `archivedAt` m
 query { team(id: "TEAM_ID") { projects(first: 100, includeArchived: true) { nodes { id name url archivedAt } } } }
 ```
 
+Projects named after the repo, across the workspace (setup and migration find the project before the team; the name test is a case-insensitive substring, so confirm the match; reuse only a node whose `archivedAt` is null; `teams` shows where each lives):
+
+```graphql
+query { projects(first: 50, includeArchived: true, filter: { name: { containsIgnoreCase: "repo-name" } }) { nodes { id name url archivedAt teams { nodes { id key name } } } } }
+```
+
+A project's teams (the repo's team is derived from its project; a project may sit on several teams):
+
+```graphql
+query { project(id: "PROJECT_ID") { id name archivedAt teams { nodes { id key name } } } }
+```
+
 Workflow states for a team (find Todo / In Progress / Done / Needs Human IDs; `type` is one of backlog, unstarted, started, completed, canceled):
 
 ```graphql
@@ -61,17 +73,16 @@ query { issue(id: "DEV-100") { children { nodes { id identifier title state { na
 
 For `linear-tracking`, read context, incoming blockers, and comments separately so each connection can be paginated independently. Field shapes follow the [Linear schema](https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql); cursor handling follows [Linear pagination](https://linear.app/developers/pagination).
 
-Context and ownership (compare team/project IDs against the contract before writes):
+Context and ownership (compare the team ID against the contract before writes; note the project, which may be any project of the team, or none):
 
 ```graphql
 query {
   issue(id: "DEV-123") {
     id identifier url title description branchName
-    team { id key } project { id archivedAt }
+    team { id key } project { id name archivedAt }
     state { id name type } assignee { id name }
     labels { nodes { id name } }
     parent { id identifier }
-    labels { nodes { id name } }
     children { nodes { identifier state { type } } }
     relations(first: 50) { nodes { type relatedIssue { identifier state { type } } } }
   }
@@ -194,7 +205,7 @@ mutation {
 }
 ```
 
-Create the repo's project (setup, or migration when the adapter has none). List the team's projects first (Lookups, "Projects on the team") and reuse an existing one named after the repo; create only when nothing matches:
+Create the repo's project (setup, or migration when the adapter has none). Search first (Lookups, "Projects named after the repo") and reuse a live one; create only when nothing matches, on the confirmed team:
 
 ```graphql
 mutation {
@@ -219,7 +230,7 @@ query {
 }
 ```
 
-The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
+The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project; it then keeps only the maps that reference names as this repo's, since a team can hold other repositories' maps. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
 
 Frontier candidates (open, unassigned children of the map, with their blockers):
 
@@ -257,6 +268,12 @@ query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project:
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
+
+Open issues in a declared extra project (the contract's `Also works issues from` line) that are assigned to the viewer or whose number appears in this repo's branch names; run once per extra project, drop the `number` clause when no branch carries an identifier, and label each number match by whether its branch is active or stale:
+
+```graphql
+query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "EXTRA_PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, or: [{ assignee: { isMe: { eq: true } } }, { number: { in: [60, 61] } }] }) { nodes { identifier title branchName state { name type } assignee { name isMe } } } }
+```
 
 Issues in a named state (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`):
 
