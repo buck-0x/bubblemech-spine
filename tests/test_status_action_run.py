@@ -734,6 +734,27 @@ class ParentTests(RunTestCase):
         result = self.sweep(linear, github)
         self.assertNotIn("ENG-30", [change.identifier for change in result.changes])
 
+    def test_path_record_with_a_part_elsewhere_stops_a_parent_this_repository_does_not_touch(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+        linear.attached["ENG-30"] = [record("org/b", "In Staging", NOW - timedelta(hours=2))]
+        self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(linear.writes, [])
+
+    def test_part_of_pr_that_closes_no_sub_issue_is_not_the_parents_own(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=5))
+        notes = r.feature(32, "Update the notes\n\nPart of ENG-30", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+        linear.attached["ENG-30"] = [pr_attachment(32, merged_at=NOW - timedelta(hours=4))]
+        self.sweep(linear, FakeGitHub([first, notes, promotion]))
+        self.assertIn(("status", "ENG-30", "In Main"), linear.writes)
+
     def test_approved_parent_moved_back_through_needs_human_is_held(self):
         r = self.repo
         first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
@@ -780,6 +801,97 @@ class ParentTests(RunTestCase):
         linear.attached["ENG-40"] = [pr_attachment(9, repository="org/b", status="open")]
         result = self.sweep(linear, FakeGitHub())
         self.assertEqual(result.reports, [])
+
+    def test_own_pr_linked_without_a_closing_word_is_not_an_approval(self):
+        own = self.repo.feature(5, "Refactor the widget", NOW - timedelta(hours=4))
+        linear = FakeLinear(issue("ENG-30", "In Staging", children=("ENG-31",)), issue("ENG-31", "Done"),
+                            project=["ENG-30", "ENG-31"])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=4), "In Review", "In Staging")]
+        linear.attached["ENG-30"] = [pr_attachment(5, merged_at=NOW - timedelta(hours=4))]
+        result = self.sweep(linear, FakeGitHub([own]))
+        self.assertEqual(linear.writes, [])
+        self.assertEqual(result.failures, [])
+
+    def test_own_open_pr_stops_an_approved_parent(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+        github = FakeGitHub([first, promotion], opened=[open_pr(35, "Fixes ENG-30", NOW - timedelta(hours=1))])
+        self.sweep(linear, github)
+        self.assertNotIn(("status", "ENG-30", "In Main"), linear.writes)
+
+    def test_reopened_parent_approved_again_follows(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=9))
+        promotion = r.promote(33, NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-30", "In Staging", children=("ENG-31",)), issue("ENG-31", "In Main"),
+                            project=["ENG-30", "ENG-31"])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=8), "In Progress", "Done"),
+                                       change(NOW - timedelta(hours=7), "Done", "In Progress"),
+                                       change(NOW - timedelta(hours=6), "In Progress", "Needs Human"),
+                                       change(NOW - timedelta(hours=5), "Needs Human", "In Staging")]
+        result = self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31)], [], []))
+
+    def test_closed_pr_or_no_part_record_elsewhere_does_not_stop_an_approved_parent(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        for attachment in (pr_attachment(9, repository="org/b", status="closed"),
+                           record("org/b", None, NOW - timedelta(hours=2), no_part=True)):
+            with self.subTest(attachment=attachment["url"]):
+                human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+                linear = FakeLinear(human, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+                linear.attached["ENG-30"] = [attachment]
+                self.sweep(linear, FakeGitHub([first, promotion]))
+                self.assertIn(("status", "ENG-30", "In Main"), linear.writes)
+
+    def test_foreign_spec_report_survives_attachments_from_before_a_rename(self):
+        feature = self.repo.feature(41, "Fixes ENG-41\n\nPart of ENG-40", NOW - timedelta(hours=3))
+        spec = SPEC.replace("/org/a/", "/org/b/")
+        foreign = issue("ENG-40", "In Progress", labels=("agent",), description=spec, children=("ENG-41", "ENG-42"))
+        linear = FakeLinear(foreign, issue("ENG-41", "In Review"), issue("ENG-42", "Done"),
+                            project=["ENG-40", "ENG-41", "ENG-42"])
+        linear.attached["ENG-40"] = [pr_attachment(7, repository="org/b", merged_at=NOW - timedelta(days=9)),
+                                     pr_attachment(41, merged_at=NOW - timedelta(hours=3))]
+        result = self.sweep(linear, FakeGitHub([feature]))
+        self.assertIn("spec in another repository: ENG-40", result.reports)
+
+    def test_foreign_spec_report_sub_issue_rules(self):
+        spec = SPEC.replace("/org/a/", "/org/b/")
+
+        def foreign(identifier, children, status="In Progress"):
+            return issue(identifier, status, labels=("agent",), description=spec, children=children)
+
+        linear = FakeLinear(
+            foreign("ENG-40", ("ENG-41", "ENG-42", "ENG-43", "ENG-99")),  # one merged, the rest skipped
+            issue("ENG-41", "Done"), issue("ENG-42", "Canceled"),
+            issue("ENG-43", "In Progress", labels=("scope:release",)),
+            foreign("ENG-50", ("ENG-51",)), issue("ENG-51", "Canceled"),  # all canceled
+            foreign("ENG-60", ()),  # no sub-issues
+            foreign("ENG-70", ("ENG-71",), status="Canceled"), issue("ENG-71", "Done"),  # closed parent
+            foreign("ENG-80", ("ENG-81",)), issue("ENG-81", "Done"),  # PRs that do not stop the report
+            project=["ENG-40", "ENG-41", "ENG-42", "ENG-43", "ENG-50", "ENG-51", "ENG-60", "ENG-70", "ENG-71",
+                     "ENG-80", "ENG-81"])
+        linear.attached["ENG-80"] = [pr_attachment(8, repository="org/c", status="open"),
+                                     pr_attachment(9, repository="org/b", status="closed")]
+        result = self.sweep(linear, FakeGitHub())
+        self.assertEqual(sorted(line for line in result.reports if line.startswith("spec in another")),
+                         ["spec in another repository: ENG-40", "spec in another repository: ENG-80"])
+
+    def test_foreign_spec_report_never_fails_the_run(self):
+        class Unreadable(FakeLinear):
+            def attachments(self, issue_id):
+                if issue_id == "id-ENG-40":
+                    raise sa.LinearUnavailable("Linear is down")
+                return super().attachments(issue_id)
+
+        spec = SPEC.replace("/org/a/", "/org/b/")
+        foreign = issue("ENG-40", "In Progress", labels=("agent",), description=spec, children=("ENG-41",))
+        result = self.sweep(Unreadable(foreign, issue("ENG-41", "Done"), project=["ENG-40", "ENG-41"]), FakeGitHub())
+        self.assertEqual(result, sa.RunResult([], [], []))
 
     def test_approved_foreign_parent_follows_and_is_reported(self):
         r = self.repo

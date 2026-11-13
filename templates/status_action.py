@@ -938,9 +938,10 @@ def without_approval(history: Sequence[Change], order: Order) -> list[Change]:
     first change onto the path, when it comes from outside the order (Needs Human, for example) or
     from no named status. That change is a person confirming the parent is complete, not a hold, so
     it ends any earlier hold the way a forward change does. Every other change keeps its direction:
-    one into a path status from a ranked status, and any change after the issue first reached the
-    path (a status on the path or a completed one), so a later move back, through Needs Human or
-    with no named status, is still a hold."""
+    one into a path status from a ranked status, and any change after the issue reached the path (a
+    status on the path or a completed one), so a later move back, through Needs Human or with no
+    named status, is still a hold. A parent reopened below the path (In Progress, for example) is
+    off the path again, so the next change onto it is a new approval."""
     read, on_path = [], False
     for c in sorted(history, key=lambda c: c.at):
         onto_path = (rank := order.rank(c.to_state)) is not None and rank >= _FIRST_PATH_RANK
@@ -948,6 +949,8 @@ def without_approval(history: Sequence[Change], order: Order) -> list[Change]:
             c = dataclasses.replace(c, from_state=_BEFORE_THE_PATH)
         on_path = (on_path or order.step_index(c.to_state) is not None
                    or (c.from_state is not None and order.step_index(c.from_state) is not None))
+        if (rank := order.rank(c.to_state)) is not None and rank < _FIRST_PATH_RANK:
+            on_path = False
         read.append(c)
     return read
 
@@ -1945,42 +1948,44 @@ class _Sweep:
         entry step, once its implementation-scope sub-issues have all merged or been canceled and at
         least one merged: the run would have moved it as this repository's to-spec parent. A person
         checks whether it belongs to that repository or this one was renamed or transferred. Only
-        sub-issues are read when the run has not read them yet. A release-scope parent, one the spec's
-        repository works (an open or merged PR linked from there), or
+        sub-issues are read when the run has not read them yet, and one gone from Linear is skipped. A
+        release-scope parent, one the spec's repository works (an open or merged PR linked from there,
+        unless a sub-issue merged by a PR here, which a rename leaves under the old name), or
         one whose Linear status already reads merged (a path status, a status merged in another
         repository, or a completed one), is not reported. A sub-issue counts as merged by its Linear
         status or by a merged PR here into a path branch. The line names the issue only, since job
-        summaries can be public."""
+        summaries can be public. A Linear read that fails leaves the parent unreported; this
+        informational line never fails the run."""
         if (spec_repository(issue) is None or is_to_spec_parent(issue, self.repository) or not issue.children
                 or self.contract.scope_label in issue.labels or not self._open_on_team(issue)
                 or linear_merge_state(issue.state, self.contract) == "merged"):
             return
         path_branches = {step.branch for step in self.contract.branch_steps}
-        merged = False
+        merged, merged_here = False, False
         for child_id in issue.children:
             try:
                 child = self._lookup(child_id)
             except LinearUnavailable:
-                self.fail(f"Linear unavailable: {child_id}", child_id)
                 return
             if child is None:
-                return
+                continue
             if self.contract.scope_label in child.labels or child.state.type == "canceled":
                 continue
-            if (linear_merge_state(child.state, self.contract) != "merged"
-                    and not any(pr.base_ref in path_branches for pr in self._merged_by_id.get(child_id, ()))):
+            here = any(pr.base_ref in path_branches for pr in self._merged_by_id.get(child_id, ()))
+            if linear_merge_state(child.state, self.contract) != "merged" and not here:
                 return
-            merged = True
+            merged, merged_here = True, merged_here or here
         if not merged:
             return
-        owner = spec_repository(issue).casefold()
-        try:
-            linked = linked_prs(self.linear.attachments(issue.id))
-        except LinearUnavailable:
-            self.fail(f"Linear unavailable: {issue.identifier}", issue.identifier)
-            return
-        if not any(pr.repository.casefold() == owner and pr.state in ("open", "merged") for pr in linked):
-            self.report(issue.identifier, f"spec in another repository: {issue.identifier}")
+        if not merged_here:
+            owner = spec_repository(issue).casefold()
+            try:
+                linked = linked_prs(self.linear.attachments(issue.id))
+            except LinearUnavailable:
+                return
+            if any(pr.repository.casefold() == owner and pr.state in ("open", "merged") for pr in linked):
+                return
+        self.report(issue.identifier, f"spec in another repository: {issue.identifier}")
 
     def _open_on_team(self, issue: Issue) -> bool:
         return issue.team_id == self.contract.team_id and not _is_closed(issue)
@@ -2014,7 +2019,8 @@ class _Sweep:
         merged = self.github.merged_prs(since)
         opened = self.github.open_prs()
         key = self.contract.team_key
-        self._listed = {pr.number for pr in [*merged, *opened]}
+        self._listed_prs = {pr.number: pr for pr in [*merged, *opened]}
+        self._listed = set(self._listed_prs)
         self._by_base: dict[str, list[PR]] = {}
         self._merged_by_id: dict[str, list[PR]] = {}
         self._open_by_id: dict[str, list[PR]] = {}
@@ -2202,22 +2208,40 @@ class _Sweep:
     def _approved_parent(self, issue: Issue, own: Evidence, linked: Sequence[LinkedPR],
                          records: Sequence[PathRecord]) -> bool:
         """Any other implementation-scope parent that sits at a path status with no PR of its own: a
-        person set that status after confirming the parent is complete ("Closing the parent" in the
-        contract's Completion bullet), so it follows its sub-issues from there. Never one with a PR
-        here that closes it (its own evidence moves it; a `Part of` PR attached here does not count),
-        and never one that another repository works: an open or merged PR linked from there, or a
-        path record from there with a part. Another repository's to-spec parent qualifies once a
+        person set that status after confirming the parent is complete (the end of the contract's
+        Completion bullet, on parents that are not to-spec parents), so it follows its sub-issues from
+        there. Never one with a PR
+        here (one that closes it, or any other open or merged PR attached here that is not a
+        sub-issue's PR, `_sub_issue_pr`), and never one that another repository works: an open or
+        merged PR linked from there, `Part of` included, or a path record from there with a part. Another repository's to-spec parent qualifies once a
         person set the status; `_plan` reports it. Before a person sets the status it is never moved
         by its sub-issues.
 
         "No PR of its own" is read from what Linear shows. An issue another repository's Action moved
         onto the path with neither an attachment nor a record here looks approved, so on a team
         shared by several repositories keep the GitHub integration on (spec Deviations, 2026-11-13)."""
-        here = self.repository.casefold()
-        return (bool(issue.children) and not own.prs and not own.open_prs
-                and not any(pr.repository.casefold() != here and pr.state in ("open", "merged") for pr in linked)
-                and not any(r.repository.casefold() != here and not r.no_part for r in records)
-                and self.order.step_index(issue.state) is not None)
+        if not issue.children or own.prs or own.open_prs or self.order.step_index(issue.state) is None:
+            return False
+        if any(r.repository != self.repository and not r.no_part for r in records):
+            return False
+        for pr in linked:
+            if pr.state not in ("open", "merged"):
+                continue
+            if pr.repository != self.repository or not self._sub_issue_pr(self._pr(pr.number), issue):
+                return False
+        return True
+
+    def _pr(self, number: int) -> PR:
+        """One of this repository's PRs by number: from the listing, or read once."""
+        if number not in self._fetched:
+            self._fetched[number] = self._listed_prs.get(number) or self.github.pr(number)
+        return self._fetched[number]
+
+    def _sub_issue_pr(self, pr: PR, issue: Issue) -> bool:
+        """A sub-issue's PR attached to its parent: it closes one of the parent's sub-issues, or names
+        the parent with `Part of`. Any other PR attached here is the parent's own work."""
+        return (bool(evidence_ids(pr, self.contract.team_key) & set(issue.children))
+                or bool(re.search(rf"\bpart of\s+{re.escape(issue.identifier)}\b", f"{pr.title}\n{pr.body}", re.I)))
 
     def _capped(self, issue: Issue, evidence: Evidence, own: Evidence, held: bool,
                 linked: Sequence[LinkedPR] = (), records: Sequence[PathRecord] = (),

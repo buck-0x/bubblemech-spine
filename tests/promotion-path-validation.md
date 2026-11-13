@@ -53,4 +53,4 @@ Unit tests cover the script against stubbed Linear and GitHub responses and fixt
 - A live repository with the Action installed: scenarios 2, 3, 18 to 22, 25, 26, 34, 35, 37, and 38 end to end, and the setup and migration skills run in both agents (README acceptance scenario 30, and the Codex packaging checks).
 - Phase 2, not built: session-side reconciliation before decisions at Start and Resume, orientation's "Awaiting promotion" and warnings, and the optional link check (scenarios 15 in part, 25 in part, and 27).
 
-Rerun on 2026-11-13 after merging main (#15) and the parent fixes from three reviews: `python3 -m unittest discover -s tests` ran 540 tests, `OK`; `git diff --check` clean; all four manifests parse; `claude plugin validate .` passed. No live check has run since the list above.
+Rerun on 2026-11-13 after merging main (#15) and the parent fixes from four reviews: `python3 -m unittest discover -s tests` ran 550 tests, `OK`; `git diff --check` clean; all four manifests parse; `claude plugin validate .` passed. No live check has run since the list above.

@@ -375,6 +375,11 @@ class ParentTests(unittest.TestCase):
         self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE.replace(SHA, SHA[:7])), "o/r"))
         self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE), "O/R"))  # case-insensitive
 
+    def test_any_spec_line_naming_this_repository_counts(self):
+        other = SPEC_LINE.replace("/o/r/", "/x/y/")
+        self.assertTrue(sa.is_to_spec_parent(issue(description=other + "\n" + SPEC_LINE), "o/r"))
+        self.assertFalse(sa.is_to_spec_parent(issue(description=other), "o/r"))
+
     def test_spec_repository(self):
         self.assertEqual(sa.spec_repository(issue(description=SPEC_LINE)), "o/r")
         self.assertIsNone(sa.spec_repository(issue(description="A parent a human wrote.")))
