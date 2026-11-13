@@ -643,7 +643,7 @@ class ParentTests(RunTestCase):
         result = self.sweep(linear, github)
         self.assertEqual(result, sa.RunResult([applied("ENG-41", "In Review", "In Staging", 41),
                                                applied("ENG-42", "In Review", "In Staging", 42)],
-                                              ["spec in another repository: ENG-40 (org/b)"], []))
+                                              ["spec in another repository: ENG-40"], []))
 
     def test_foreign_to_spec_parent_not_reported_while_a_sub_issue_is_open(self):
         r = self.repo
@@ -663,8 +663,11 @@ class ParentTests(RunTestCase):
                         children=("ENG-41",))
         linear = FakeLinear(foreign, issue("ENG-41", "In Staging"), project=["ENG-40", "ENG-41"])
         linear.history_of["ENG-40"] = [change(NOW - timedelta(hours=2), "In Progress", "In Staging")]
+        # org/b's own PR put it at In Staging, so it is org/b's to move.
+        linear.attached["ENG-40"] = [pr_attachment(9, repository="org/b", merged_at=NOW - timedelta(hours=2))]
         result = self.sweep(linear, FakeGitHub([feature, promotion]))
-        self.assertEqual(result, sa.RunResult([applied("ENG-41", "In Staging", "In Main", 41)], [], []))
+        self.assertEqual(result.changes, [applied("ENG-41", "In Staging", "In Main", 41)])
+        self.assertNotIn("spec in another repository: ENG-40", result.reports)
 
     def test_issue_with_its_own_pr_and_an_open_sub_issue_is_promoted(self):
         r = self.repo
@@ -697,6 +700,65 @@ class ParentTests(RunTestCase):
         result = self.sweep(linear, FakeGitHub([first, promotion]))
         self.assertEqual(result, sa.RunResult([], ["path held: ENG-30 (moved back to In Staging)"], []))
         self.assertEqual(linear.writes, [])
+
+    def test_approved_foreign_parent_follows_and_is_reported(self):
+        r = self.repo
+        feature = r.feature(41, "Fixes ENG-41", NOW - timedelta(hours=4))
+        promotion = r.promote(43, NOW - timedelta(hours=3))
+        foreign = issue("ENG-40", "In Staging", labels=("agent",), description=SPEC.replace("/org/a/", "/org/b/"),
+                        children=("ENG-41",))
+        linear = FakeLinear(foreign, issue("ENG-41", "In Staging"), project=["ENG-40", "ENG-41"])
+        linear.history_of["ENG-40"] = [change(NOW - timedelta(hours=2), "In Progress", "In Staging")]
+        result = self.sweep(linear, FakeGitHub([feature, promotion]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-40", "In Staging", "In Main", 41),
+                                               applied("ENG-41", "In Staging", "In Main", 41)],
+                                              ["spec in another repository: ENG-40"], []))
+
+    def test_parent_on_the_path_by_another_repositorys_pr_is_not_moved(self):
+        r = self.repo
+        feature = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Staging"), project=["ENG-30", "ENG-31"])
+        linear.attached["ENG-30"] = [pr_attachment(9, repository="org/b", merged_at=NOW - timedelta(hours=2))]
+        result = self.sweep(linear, FakeGitHub([feature, promotion]))
+        self.assertEqual(result.changes, [applied("ENG-31", "In Staging", "In Main", 31)])
+
+    def test_approval_after_an_earlier_move_back_clears_the_hold(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=2), "Needs Human", "In Review"),
+                                       change(NOW - timedelta(hours=1), "In Review", "In Staging")]
+        result = self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31)], [], []))
+
+    def test_approval_into_a_later_path_status_is_not_a_hold(self):
+        human = issue("ENG-30", "In Main", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "Done"), project=["ENG-30", "ENG-31"])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=1), "Needs Human", "In Main")]
+        linear.history_of["ENG-31"] = [change(NOW - timedelta(hours=2), "In Main", "Done")]
+        result = self.sweep(linear, FakeGitHub())
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Main", "Done")], [], []))
+
+    def test_foreign_spec_report_skips_merged_and_release_parents_and_off_path_prs(self):
+        r = self.repo
+        git(r.work, "checkout", "-q", "-b", "scratch", "staging")
+        off_path = r.feature(51, "Fixes ENG-51", NOW - timedelta(hours=3), base="scratch")
+        spec = SPEC.replace("/org/a/", "/org/b/")
+        shared = contract(THREE_ROWS.steps, release=THREE_ROWS.release, also_merged={"In QA"})
+        linear = FakeLinear(
+            issue("ENG-40", "In QA", labels=("agent",), description=spec, children=("ENG-41",)),
+            issue("ENG-41", "In QA"),
+            issue("ENG-50", "In Progress", labels=("agent",), description=spec, children=("ENG-51",)),
+            issue("ENG-51", "In Progress"),
+            issue("ENG-60", "In Progress", labels=("agent", "scope:release"), description=spec, children=("ENG-61",)),
+            issue("ENG-61", "Done"),
+            project=["ENG-40", "ENG-41", "ENG-50", "ENG-51", "ENG-60", "ENG-61"])
+        result = self.sweep(linear, FakeGitHub([off_path]), shared)
+        self.assertEqual([line for line in result.reports if line.startswith("spec in another")], [])
 
     def test_other_parent_before_the_entry_step_waits_for_a_person(self):
         r = self.repo
