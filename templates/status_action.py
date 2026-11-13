@@ -1893,13 +1893,15 @@ class _Sweep:
 
     def result(self) -> RunResult:
         """Reports by issue, in identifier order: its decision's, then its spanning and parent reports,
-        then any from its writes."""
+        then any from its writes. The same line twice for one issue (the issue read at two moments of
+        a run, for example) is kept once."""
         by_issue: dict[str, list[str]] = {}
         for plan in self.plans:
             by_issue.setdefault(plan.issue.identifier, []).extend([*plan.decision.reports, *plan.notes])
         for identifier, lines in self._reports.items():
             by_issue.setdefault(identifier, []).extend(lines)
-        reports = [line for identifier in sorted(by_issue, key=_identifier_order) for line in by_issue[identifier]]
+        reports = [line for identifier in sorted(by_issue, key=_identifier_order)
+                   for line in dict.fromkeys(by_issue[identifier])]
         return RunResult(self.changes, reports, self.failures)
 
     # -- collection ---------------------------------------------------------
@@ -2076,11 +2078,19 @@ class _Sweep:
                 evidence = self._spanning_evidence(issue, evidence, status, linked)
                 notes = (note,) if note else ()
             evidence, pr, parent_notes = self._capped(issue, evidence, own, held, linked, records)
-            if issue.identifier in self._project and self._approved_parent(issue, own, linked, records):
+            in_project = identifier in self._project
+            if (in_project and not own.prs and not own.open_prs
+                    and self._follows_sub_issues(issue, own, linked, records)):
                 self._approved.add(identifier)
                 history = self._decision_history(issue)
+            if in_project and self._approved_parent(issue, own, linked, records):
                 if spec_repository(issue) is not None and not is_to_spec_parent(issue, self.repository):
                     parent_notes = (*parent_notes, f"spec in another repository: {identifier}")
+            elif (in_project and issue.children and not own.prs and not own.open_prs
+                    and self.order.step_index(issue.state) is not None
+                    and not is_to_spec_parent(issue, self.repository)
+                    and (number := self._own_attached_pr(issue, linked)) is not None):
+                parent_notes = (*parent_notes, f"parent not followed: {identifier} (PR #{number})")
             decision = self._decide(issue, evidence, history, own.prs, attached)
             return _Plan(issue, evidence, own.prs, attached, pr, record, (*notes, *parent_notes), decision)
         except _HistoryUnreadable:
@@ -2210,12 +2220,12 @@ class _Sweep:
         """Any other implementation-scope parent that sits at a path status with no PR of its own: a
         person set that status after confirming the parent is complete (the end of the contract's
         Completion bullet, on parents that are not to-spec parents), so it follows its sub-issues from
-        there. Never one with a PR
-        here (one that closes it, or any other open or merged PR attached here that is not a
-        sub-issue's PR, `_sub_issue_pr`), and never one that another repository works: an open or
-        merged PR linked from there, `Part of` included, or a path record from there with a part. Another repository's to-spec parent qualifies once a
-        person set the status; `_plan` reports it. Before a person sets the status it is never moved
-        by its sub-issues.
+        there. Never one with a PR here (one that closes it, or any other open or merged PR attached
+        here that is not a sub-issue's PR, `_own_attached_pr`, which `_plan` reports), and never one
+        that another repository works: an open or merged PR linked from there, `Part of` included,
+        or a path record from there with a part. Another repository's to-spec parent qualifies once
+        a person set the status; `_plan` reports it. Before a person sets the status it is never
+        moved by its sub-issues.
 
         "No PR of its own" is read from what Linear shows. An issue another repository's Action moved
         onto the path with neither an attachment nor a record here looks approved, so on a team
@@ -2224,12 +2234,20 @@ class _Sweep:
             return False
         if any(r.repository != self.repository and not r.no_part for r in records):
             return False
-        for pr in linked:
-            if pr.state not in ("open", "merged"):
+        if any(pr.repository != self.repository and pr.state in ("open", "merged") for pr in linked):
+            return False
+        return self._own_attached_pr(issue, linked) is None
+
+    def _own_attached_pr(self, issue: Issue, linked: Sequence[LinkedPR]) -> int | None:
+        """The first open or merged PR attached here that is the parent's own work: not a sub-issue's
+        PR (`_sub_issue_pr`) and not a revert, which is evidence for nothing. None when there is none."""
+        for link in sorted(linked, key=lambda pr: pr.number):
+            if link.repository != self.repository or link.state not in ("open", "merged"):
                 continue
-            if pr.repository != self.repository or not self._sub_issue_pr(self._pr(pr.number), issue):
-                return False
-        return True
+            pr = self._pr(link.number)
+            if not is_revert(pr) and not self._sub_issue_pr(pr, issue):
+                return link.number
+        return None
 
     def _pr(self, number: int) -> PR:
         """One of this repository's PRs by number: from the listing, or read once."""
@@ -2239,9 +2257,11 @@ class _Sweep:
 
     def _sub_issue_pr(self, pr: PR, issue: Issue) -> bool:
         """A sub-issue's PR attached to its parent: it closes one of the parent's sub-issues, or names
-        the parent with `Part of`. Any other PR attached here is the parent's own work."""
-        return (bool(evidence_ids(pr, self.contract.team_key) & set(issue.children))
-                or bool(re.search(rf"\bpart of\s+{re.escape(issue.identifier)}\b", f"{pr.title}\n{pr.body}", re.I)))
+        the parent with `Part of` (in any form a closing word takes: a link, a URL, a colon, a list).
+        Any other PR attached here is the parent's own work."""
+        key = self.contract.team_key
+        return (bool(evidence_ids(pr, key) & set(issue.children))
+                or issue.identifier in _ids_after(("part of",), pr.title, key) | _ids_after(("part of",), pr.body, key))
 
     def _capped(self, issue: Issue, evidence: Evidence, own: Evidence, held: bool,
                 linked: Sequence[LinkedPR] = (), records: Sequence[PathRecord] = (),

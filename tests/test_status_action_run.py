@@ -755,6 +755,94 @@ class ParentTests(RunTestCase):
         self.sweep(linear, FakeGitHub([first, notes, promotion]))
         self.assertIn(("status", "ENG-30", "In Main"), linear.writes)
 
+    def _approved_with_attached(self, body, number=32, repository=REPO, status="merged", spec=False):
+        """ENG-30 approved at In Staging, ENG-31 at In Main, and one more PR attached to ENG-30."""
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=5))
+        prs = [first]
+        if repository == REPO and status == "merged":
+            prs.append(r.feature(number, body, NOW - timedelta(hours=4)))
+        prs.append(r.promote(33, NOW - timedelta(hours=3)))
+        opened = [open_pr(number, body, NOW - timedelta(hours=1))] if repository == REPO and status == "open" else []
+        if spec:
+            parent_issue = parent("ENG-30", "In Staging", ("ENG-31",))
+        else:
+            parent_issue = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(parent_issue, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+        linear.history_of["ENG-30"] = [change(NOW - timedelta(hours=2), "Needs Human", "In Staging")]
+        merged_at = NOW - timedelta(hours=4) if status == "merged" else None
+        linear.attached["ENG-30"] = [pr_attachment(number, repository=repository, status=status, merged_at=merged_at)]
+        return linear, self.sweep(linear, FakeGitHub(prs, opened=opened))
+
+    def test_part_of_in_every_list_form_is_a_sub_issues_pr(self):
+        for body in ("Update the notes\n\nPart of [ENG-30](https://linear.app/x/issue/ENG-30)",
+                     "Update the notes\n\nPart of: ENG-30", "Update the notes\n\nPart of ENG-29, ENG-30",
+                     "Update the notes\n\nPart of https://linear.app/x/issue/ENG-30/slug"):
+            with self.subTest(body=body):
+                linear, result = self._approved_with_attached(body)
+                self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31)], [], []))
+
+    def test_pr_closing_a_sub_issue_is_a_sub_issues_pr(self):
+        linear, result = self._approved_with_attached("Fixes ENG-31 too\n\nRefs ENG-30")
+        self.assertEqual(result.changes, [applied("ENG-30", "In Staging", "In Main", 32)])
+
+    def test_revert_pr_attached_to_a_parent_is_not_its_own(self):
+        linear, result = self._approved_with_attached('Revert "Fixes ENG-31"')
+        self.assertIn(("status", "ENG-30", "In Main"), linear.writes)
+
+    def test_parents_own_pr_without_a_closing_word_is_reported(self):
+        for status in ("merged", "open"):
+            with self.subTest(status=status):
+                linear, result = self._approved_with_attached("Refs ENG-30", status=status)
+                self.assertEqual(result, sa.RunResult([], ["parent not followed: ENG-30 (PR #32)"], []))
+
+    def test_open_pr_elsewhere_stops_an_approved_parent(self):
+        linear, result = self._approved_with_attached("", number=9, repository="org/b", status="open")
+        self.assertEqual(linear.writes, [])
+
+    def test_to_spec_parent_approved_by_hand_with_a_refs_pr_is_not_held(self):
+        linear, result = self._approved_with_attached("Refs ENG-30", spec=True)
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31)], [], []))
+
+    def test_parent_before_the_path_is_not_followed_even_in_scope(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=6))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Progress", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Main"), project=["ENG-30", "ENG-31"])
+        linear.attached["ENG-30"] = [record(REPO, None, NOW - timedelta(hours=6), no_part=True)]
+        result = self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(result, sa.RunResult([], [], []))
+
+    def test_foreign_parent_moved_back_during_the_run_is_reported_once(self):
+        r = self.repo
+        first = r.feature(41, "Fixes ENG-41", NOW - timedelta(hours=4))
+        promotion = r.promote(43, NOW - timedelta(hours=3))
+        foreign = issue("ENG-40", "In Staging", labels=("agent",), description=SPEC.replace("/org/a/", "/org/b/"),
+                        children=("ENG-41",))
+        linear = FakeLinear(foreign, issue("ENG-41", "In Main"), project=["ENG-40", "ENG-41"])
+        linear.history_of["ENG-40"] = [change(NOW - timedelta(hours=1), "Needs Human", "In Staging")]
+        linear.moves["ENG-40"] = S["In Progress"]
+        result = self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(result.reports.count("spec in another repository: ENG-40"), 1)
+
+    def test_foreign_spec_owner_compares_case_insensitively(self):
+        spec = SPEC.replace("/org/a/", "/Org/B/")
+        foreign = issue("ENG-40", "In Review", labels=("agent",), description=spec, children=("ENG-41",))
+        linear = FakeLinear(foreign, issue("ENG-41", "Done"), project=["ENG-40", "ENG-41"])
+        linear.attached["ENG-40"] = [pr_attachment(9, repository="org/b", status="open")]
+        self.assertEqual(self.sweep(linear, FakeGitHub()).reports, [])
+
+    def test_foreign_parent_outside_the_project_gets_no_note(self):
+        r = self.repo
+        first = r.feature(41, "Fixes ENG-41", NOW - timedelta(hours=4))
+        promotion = r.promote(43, NOW - timedelta(hours=3))
+        foreign = issue("ENG-40", "In Staging", labels=("agent",), description=SPEC.replace("/org/a/", "/org/b/"),
+                        children=("ENG-41",))
+        linear = FakeLinear(foreign, issue("ENG-41", "In Staging"), project=["ENG-41"])
+        result = self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-41", "In Staging", "In Main", 41)], [], []))
+
     def test_approved_parent_moved_back_through_needs_human_is_held(self):
         r = self.repo
         first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
