@@ -199,6 +199,28 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual(sa.aggregate([], {}, [waiting]), sa.Evidence(None, None, (waiting,), (), ()))
 
 
+class ApprovalTests(unittest.TestCase):
+    """`without_approval`: the first entry onto the path from outside the order reads as forward."""
+
+    def read(self, *history):
+        return sa.without_approval(list(history), order())
+
+    def test_first_entry_from_outside_the_order_reads_forward(self):
+        for approval in (change(1, "Needs Human", "In Main"), change(1, None, "In Staging")):
+            (read,) = self.read(approval)
+            self.assertEqual(order().rank(read.from_state), 0)
+            self.assertEqual((read.at, read.to_state), (approval.at, approval.to_state))
+
+    def test_ranked_and_later_entries_keep_their_direction(self):
+        ranked = change(1, "In Review", "In Staging")
+        self.assertEqual(self.read(ranked), [ranked])
+        approval = change(1, "Needs Human", "In Main")
+        out, back_in = change(2, "In Main", "Needs Human"), change(3, "Needs Human", "In Staging")
+        self.assertEqual(self.read(approval, out, back_in)[1:], [out, back_in])
+        unnamed = change(3, None, "In Staging")
+        self.assertEqual(self.read(approval, unnamed)[1:], [unnamed])
+        self.assertEqual(self.read(change(1, "Done", "Needs Human"), back_in)[1:], [back_in])
+
 class HoldTests(unittest.TestCase):
     def hold(self, *history, evidenced_rank=4):  # 4 is In Main's rank
         return sa.find_hold(list(history), MERGED, evidenced_rank, order())

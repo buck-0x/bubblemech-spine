@@ -934,20 +934,27 @@ _BEFORE_THE_PATH = State("", "", "unstarted")  # ranks 0, below every path statu
 
 
 def without_approval(history: Sequence[Change], order: Order) -> list[Change]:
-    """An approved parent's history with each approval read as a forward change: a change into a
-    path status from outside the order (Needs Human, for example) or from no named status. That
-    change is a person confirming the parent is complete, not a hold, so it ends any earlier hold
-    the way a forward change does. A change into a path status from a ranked status keeps its own
-    direction, and any later backward change is still a hold."""
-    return [dataclasses.replace(c, from_state=_BEFORE_THE_PATH)
-            if (rank := order.rank(c.to_state)) is not None and rank >= _FIRST_PATH_RANK
-            and (c.from_state is None or order.rank(c.from_state) is None) else c
-            for c in history]
+    """An approved parent's history, in time order, with the approval read as a forward change: the
+    first change onto the path, when it comes from outside the order (Needs Human, for example) or
+    from no named status. That change is a person confirming the parent is complete, not a hold, so
+    it ends any earlier hold the way a forward change does. Every other change keeps its direction:
+    one into a path status from a ranked status, and any change after the issue first reached the
+    path (a status on the path or a completed one), so a later move back, through Needs Human or
+    with no named status, is still a hold."""
+    read, on_path = [], False
+    for c in sorted(history, key=lambda c: c.at):
+        onto_path = (rank := order.rank(c.to_state)) is not None and rank >= _FIRST_PATH_RANK
+        if onto_path and not on_path and (c.from_state is None or order.rank(c.from_state) is None):
+            c = dataclasses.replace(c, from_state=_BEFORE_THE_PATH)
+        on_path = (on_path or order.step_index(c.to_state) is not None
+                   or (c.from_state is not None and order.step_index(c.from_state) is not None))
+        read.append(c)
+    return read
 
 
 def parent_cap(child_indexes: Mapping[str, int | None], canceled: set[str]) -> int | None:
-    """The highest step a followed parent (a to-spec parent, or an approved one) may reach (spec section 9): the lowest step reached by a
-    sub-issue that is not canceled. None when one of them reached no step, or when none remains
+    """The highest step a followed parent (a to-spec parent, or an approved one) may reach (spec
+    section 9): the lowest step reached by a sub-issue that is not canceled. None when one of them reached no step, or when none remains
     (every sub-issue canceled, which the caller reports)."""
     indexes = [index for child, index in child_indexes.items() if child not in canceled]
     if not indexes or None in indexes:
@@ -1938,7 +1945,8 @@ class _Sweep:
         entry step, once its implementation-scope sub-issues have all merged or been canceled and at
         least one merged: the run would have moved it as this repository's to-spec parent. A person
         checks whether it belongs to that repository or this one was renamed or transferred. Only
-        sub-issues already read count; one not read leaves it unreported. A release-scope parent, or
+        sub-issues are read when the run has not read them yet. A release-scope parent, one the spec's
+        repository works (an open or merged PR linked from there), or
         one whose Linear status already reads merged (a path status, a status merged in another
         repository, or a completed one), is not reported. A sub-issue counts as merged by its Linear
         status or by a merged PR here into a path branch. The line names the issue only, since job
@@ -1950,7 +1958,11 @@ class _Sweep:
         path_branches = {step.branch for step in self.contract.branch_steps}
         merged = False
         for child_id in issue.children:
-            child = self._known.get(child_id)
+            try:
+                child = self._lookup(child_id)
+            except LinearUnavailable:
+                self.fail(f"Linear unavailable: {child_id}", child_id)
+                return
             if child is None:
                 return
             if self.contract.scope_label in child.labels or child.state.type == "canceled":
@@ -1959,7 +1971,15 @@ class _Sweep:
                     and not any(pr.base_ref in path_branches for pr in self._merged_by_id.get(child_id, ()))):
                 return
             merged = True
-        if merged:
+        if not merged:
+            return
+        owner = spec_repository(issue).casefold()
+        try:
+            linked = linked_prs(self.linear.attachments(issue.id))
+        except LinearUnavailable:
+            self.fail(f"Linear unavailable: {issue.identifier}", issue.identifier)
+            return
+        if not any(pr.repository.casefold() == owner and pr.state in ("open", "merged") for pr in linked):
             self.report(issue.identifier, f"spec in another repository: {issue.identifier}")
 
     def _open_on_team(self, issue: Issue) -> bool:
@@ -2049,10 +2069,10 @@ class _Sweep:
                 held = self._held(kept or not mine.no_part, status, note, linked, records)
                 evidence = self._spanning_evidence(issue, evidence, status, linked)
                 notes = (note,) if note else ()
-            evidence, pr, parent_notes = self._capped(issue, evidence, own, held, linked)
-            if issue.identifier in self._project and self._approved_parent(issue, own, linked):
+            evidence, pr, parent_notes = self._capped(issue, evidence, own, held, linked, records)
+            if issue.identifier in self._project and self._approved_parent(issue, own, linked, records):
                 self._approved.add(identifier)
-                history = without_approval(history, self.order)
+                history = self._decision_history(issue)
                 if spec_repository(issue) is not None and not is_to_spec_parent(issue, self.repository):
                     parent_notes = (*parent_notes, f"spec in another repository: {identifier}")
             decision = self._decide(issue, evidence, history, own.prs, attached)
@@ -2166,25 +2186,42 @@ class _Sweep:
         merges = [moment for moment in (evidence.latest_merge, *(pr.merged_at for pr in linked)) if moment]
         return dataclasses.replace(evidence, index=index, latest_merge=max(merges, default=None))
 
-    def _follows_sub_issues(self, issue: Issue, own: Evidence, linked: Sequence[LinkedPR]) -> bool:
+    def _decision_history(self, issue: Issue) -> list[Change]:
+        """The history the rule reads: an approved parent's (`_approved`) with its approval read as a
+        forward change (`without_approval`), every other issue's as Linear holds it. Used for the
+        first decision and again when the status changed before the write."""
+        history = self._history(issue)
+        return without_approval(history, self.order) if issue.identifier in self._approved else history
+
+    def _follows_sub_issues(self, issue: Issue, own: Evidence, linked: Sequence[LinkedPR],
+                            records: Sequence[PathRecord]) -> bool:
         """Whether a parent's step follows its implementation-scope sub-issues (spec section 9): a
         to-spec parent of this repository always, and an approved parent (`_approved_parent`)."""
-        return is_to_spec_parent(issue, self.repository) or self._approved_parent(issue, own, linked)
+        return is_to_spec_parent(issue, self.repository) or self._approved_parent(issue, own, linked, records)
 
-    def _approved_parent(self, issue: Issue, own: Evidence, linked: Sequence[LinkedPR]) -> bool:
+    def _approved_parent(self, issue: Issue, own: Evidence, linked: Sequence[LinkedPR],
+                         records: Sequence[PathRecord]) -> bool:
         """Any other implementation-scope parent that sits at a path status with no PR of its own: a
         person set that status after confirming the parent is complete ("Closing the parent" in the
-        contract's Completion bullet), so it follows its sub-issues from there. Never one with its own
-        PRs in this repository, which its own evidence moves, and never one with an open or merged PR
-        linked in another repository, which that repository moves. Another repository's to-spec
-        parent qualifies once a person set the status; `_plan` reports it. Before a person sets the
-        status it is never moved by its sub-issues."""
+        contract's Completion bullet), so it follows its sub-issues from there. Never one with a PR
+        here that closes it (its own evidence moves it; a `Part of` PR attached here does not count),
+        and never one that another repository works: an open or merged PR linked from there, or a
+        path record from there with a part. Another repository's to-spec parent qualifies once a
+        person set the status; `_plan` reports it. Before a person sets the status it is never moved
+        by its sub-issues.
+
+        "No PR of its own" is read from what Linear shows. An issue another repository's Action moved
+        onto the path with neither an attachment nor a record here looks approved, so on a team
+        shared by several repositories keep the GitHub integration on (spec Deviations, 2026-11-13)."""
+        here = self.repository.casefold()
         return (bool(issue.children) and not own.prs and not own.open_prs
-                and not any(pr.state in ("open", "merged") for pr in linked)
+                and not any(pr.repository.casefold() != here and pr.state in ("open", "merged") for pr in linked)
+                and not any(r.repository.casefold() != here and not r.no_part for r in records)
                 and self.order.step_index(issue.state) is not None)
 
     def _capped(self, issue: Issue, evidence: Evidence, own: Evidence, held: bool,
-                linked: Sequence[LinkedPR] = ()) -> tuple[Evidence, int | None, tuple[str, ...]]:
+                linked: Sequence[LinkedPR] = (), records: Sequence[PathRecord] = (),
+                ) -> tuple[Evidence, int | None, tuple[str, ...]]:
         """A followed parent's evidence capped by its sub-issues (spec section 9, `_follows_sub_issues`),
         the PR to cite, and the reports. Not applied to a parent with no sub-issues.
 
@@ -2200,7 +2237,7 @@ class _Sweep:
         """
         pr = _latest_pr(own.prs)
         if not (issue.children and issue.identifier in self._project
-                and self._follows_sub_issues(issue, own, linked)):
+                and self._follows_sub_issues(issue, own, linked, records)):
             return evidence, pr, ()
         indexes: dict[str, int | None] = {}
         canceled: set[str] = set()
@@ -2294,10 +2331,8 @@ class _Sweep:
             return
         if fresh.state.id != issue.state.id:
             self._histories.pop(identifier, None)
-            history = self._history(fresh)
-            if identifier in self._approved:
-                history = without_approval(history, self.order)
-            plan.decision = self._decide(fresh, plan.evidence, history, plan.own_prs, plan.attached)
+            plan.decision = self._decide(fresh, plan.evidence, self._decision_history(fresh), plan.own_prs,
+                                         plan.attached)
         target = plan.decision.target
         if target is None:
             return
