@@ -1,6 +1,6 @@
 # Promotion path validation record
 
-Date: 2026-11-04. Release 0.9.0 (the status Action and the promotion path, phase 1). Branch `brad/auto-close-issues-merge-471789`, run from the repository root at the state committed as `chore: release 0.8.0 with the status Action`. The scenario map is `tests/promotion-path-scenarios.md`; the design is `docs/specs/2026-10-27-promotion-path-design.md`.
+Date: 2026-11-04. Release 0.9.0 (the status Action and the promotion path, phase 1). Branch `brad/auto-close-issues-merge-471789`, run from the repository root at the state committed as `chore: release 0.8.0 with the status Action`; the version became 0.9.0 when main's 0.8.0 (#15) was merged in on 2026-11-12, and the checks below were not rerun under that name except where a later line says so. The scenario map is `tests/promotion-path-scenarios.md`; the design is `docs/specs/2026-10-27-promotion-path-design.md`.
 
 Nothing here touched a live Linear workspace, a live GitHub repository, or Codex. Static review and the unit tests do not establish live behavior; the checks that need those are listed at the end.
 
@@ -52,3 +52,5 @@ Unit tests cover the script against stubbed Linear and GitHub responses and fixt
 - Live GitHub trigger behavior: `workflow_run`, tag, and release events start runs, and workflow display names match.
 - A live repository with the Action installed: scenarios 2, 3, 18 to 22, 25, 26, 34, 35, 37, and 38 end to end, and the setup and migration skills run in both agents (README acceptance scenario 30, and the Codex packaging checks).
 - Phase 2, not built: session-side reconciliation before decisions at Start and Resume, orientation's "Awaiting promotion" and warnings, and the optional link check (scenarios 15 in part, 25 in part, and 27).
+
+Rerun on 2026-11-13 after merging main (#15) and the parent fixes: `python3 -m unittest discover -s tests` ran 525 tests, `OK`; `git diff --check` clean; all four manifests parse; `claude plugin validate .` passed. No live check has run since the list above.

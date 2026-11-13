@@ -229,7 +229,7 @@ Team scope acceptance:
 26. Work scope, same team: with a contract whose home project is A, ask a session to work an issue of the same team that sits in project B, first with B declared under `Also works issues from`, then undeclared. Verify it proceeds without a scope question, names B in its report, creates anything new (sub-issues, Documents) in A only, and leaves the issue in B; with B declared, verify `/orient-spine` lists the issue on B's line.
 27. Work scope, other team: hand a session an issue from another team. Verify it asks which issue applies before any tracker write.
 28. Shared team: in a repo whose team also holds another repository's wayfinder map (in that repository's project) and a map with no project that no file or branch here references, run `$linear-tracking:migrate-linear-tracking` in Codex or `/migrate-linear-tracking` in Claude Code. Verify neither map is a backfill candidate, the projectless one is listed as `map with no project, not linked to this repo`, and claiming it at the gate makes it a candidate.
-29. Parents: close the last open sub-issue of a human-written parent and verify the session names the still-open parent and asks, without closing it. Repeat with a parent whose `Spec:` permalink names another repository; verify no `Fixes <parent-ID>`, manual Done, or retirement.
+29. Parents: merge the last unmerged sub-issue of a human-written parent and verify the session names the parent, still before the entry step, and asks, without moving it. Repeat with a parent whose `Spec:` permalink names another repository; verify no `Fixes <parent-ID>`, no entry status set by hand, and no retirement.
 
 Promotion path acceptance:
 

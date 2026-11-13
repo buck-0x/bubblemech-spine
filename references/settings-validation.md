@@ -78,6 +78,7 @@ Informational reports (the run still succeeds; list them under the row without a
 - `spans repositories: <ID> (no record from <repository>)`
 - `parent ahead of sub-issues: <ID>`
 - `parent sub-issues all canceled: <ID>`
+- `spec in another repository: <ID> (<owner>/<name>)`: a to-spec parent whose `Spec:` permalink names another repository, reported once its sub-issues have merged or been canceled; a person checks whether this repository was renamed or transferred, or the parent belongs to the other one
 - `status changed during write: <ID> (now <status>)`
 - `Ready for Dev not recorded: <ID> (<reason>)` with `<reason>` one of `no release evidence block`, `Ready for Dev unmapped`, `stage already set`, or `<dependency ID> at <status>`
 - `Ready for Dev not recorded: <ID> (description changed during write)`

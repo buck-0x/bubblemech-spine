@@ -353,6 +353,12 @@ class ParentTests(unittest.TestCase):
         self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE.replace(SHA, SHA[:7])), "o/r"))
         self.assertTrue(sa.is_to_spec_parent(issue(description=SPEC_LINE), "O/R"))  # case-insensitive
 
+    def test_spec_repository(self):
+        self.assertEqual(sa.spec_repository(issue(description=SPEC_LINE)), "o/r")
+        self.assertIsNone(sa.spec_repository(issue(description="A parent a human wrote.")))
+        self.assertIsNone(sa.spec_repository(issue(labels=("ready-for-agent",), description=SPEC_LINE)))
+        self.assertIsNone(sa.spec_repository(issue(description=SPEC_LINE + "\n\nMigrated from docs/plans/p.md")))
+
     def test_not_a_to_spec_parent(self):
         cases = {
             "no agent label": dict(labels=("ready-for-agent",), description=SPEC_LINE),
