@@ -256,11 +256,17 @@ def parse_contract(text: str, default_branch: str) -> Contract:
     if integration not in ("true", "false"):
         raise ContractError("'GitHub integration installed' must read `true` or `false`")
 
-    scope = _require_section(text, "## Completion scope and release stages")
-    stages, done_status = _stage_table(scope)
-    label = re.search(r"`([^`]+)`", _bullets(scope).get("Scope label", ""))
-    if not label:
-        raise ContractError("the completion scope section needs a 'Scope label: `<label>`' line")
+    scope = _section(text, "## Completion scope and release stages")
+    if scope is None:
+        # A contract rendered before release tracking existed: no stages, the default label, and Done
+        # as the completed status of a path without a Promotion path section.
+        stages, done_status, scope_label = {}, "Done", "scope:release"
+    else:
+        stages, done_status = _stage_table(scope)
+        label = re.search(r"`([^`]+)`", _bullets(scope).get("Scope label", ""))
+        if not label:
+            raise ContractError("the completion scope section needs a 'Scope label: `<label>`' line")
+        scope_label = label[1]
 
     path = _section(text, "## Promotion path")
     bullets = _bullets(path or [])
@@ -289,7 +295,7 @@ def parse_contract(text: str, default_branch: str) -> Contract:
         also_merged=frozenset(n for n in also_merged if n and n.lower() != "none"),
         roles=_roles(bullets),
         stages=stages,
-        scope_label=label[1],
+        scope_label=scope_label,
         secret_store=secret_store,
     )
 
@@ -538,12 +544,14 @@ def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequ
                 git: Git) -> Reach:
     """Follow a merged evidence PR's carrier commit along the branch steps, in order.
 
-    The carrier starts as the PR's merge commit. A step is reached when the carrier is an ancestor
-    of origin/<branch>, and the carrier stays. Otherwise it is reached when the carrier is an
-    ancestor of the head of a PR merged into that branch (a squash or rebase merge of a promotion,
-    or of a feature branch into the entry branch); the earliest such PR by merge time wins and its
-    merge commit is the carrier from then on. An unreached step does not stop the walk, so a change
-    that enters later (a hotfix merged into `main`) still reaches the later step.
+    The carriers start as the PR's merge commit. A step is reached when any carrier is an ancestor
+    of origin/<branch>. Otherwise it is reached when any carrier is an ancestor of the head of a PR
+    merged into that branch (a squash or rebase merge of a promotion, of a back-merge, or of a
+    feature branch into the entry branch); the earliest such PR by merge time wins and its merge
+    commit joins the carriers. Earlier carriers stay, so a hotfix merged into `main` and squashed
+    back into `staging` still reaches `main` through its own merge commit. An unreached step does
+    not stop the walk, so a change that enters later (a hotfix merged into `main`) still reaches
+    the later step. The reach names the carrier that reached its step.
 
     `steps` are the branch steps; `merged_by_base` maps a branch to the merged PRs into it.
     Raises GitHistoryError when history cannot give a reliable answer: a shallow checkout, a step
@@ -561,23 +569,25 @@ def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequ
             f"PR #{pr.number} merged into {pr.base_ref}, but its merge commit {carrier} is not in "
             f"the checkout; fetch {pr.base_ref} again or its history was rewritten")
 
-    def contains(descendant: str) -> bool:
+    def contains(carrier: str, descendant: str) -> bool:
         # A merge commit on a branch the Action never fetched (merged into a feature branch, then
         # deleted) is absent from the repository, so it cannot be an ancestor of anything in it:
         # off the path unless a promotion PR's head brings it in. That reading holds only for a PR
         # whose base is not a path branch; the guard above rejects the rest.
         return git.has_commit(carrier) and git.is_ancestor(carrier, descendant)
 
+    carriers = [carrier]
     reach = Reach(None, None)
     for index, step in enumerate(steps):
-        if contains(f"refs/remotes/origin/{step.branch}"):
-            reach = Reach(index, carrier)
+        tip = f"refs/remotes/origin/{step.branch}"
+        if found := next((c for c in carriers if contains(c, tip)), None):
+            reach = Reach(index, found)
             continue
         for promotion in sorted(merged_by_base.get(step.branch, ()), key=lambda c: (c.merged_at, c.number)):
             _ensure_head(git, promotion)
-            if contains(promotion.head_sha):
-                carrier = _merge_commit(promotion)
-                reach = Reach(index, carrier)
+            if any(contains(c, promotion.head_sha) for c in carriers):
+                carriers.append(_merge_commit(promotion))
+                reach = Reach(index, carriers[-1])
                 break
     return reach
 
@@ -1197,6 +1207,22 @@ def _ready_line(lines: Sequence[str]) -> tuple[int, re.Match] | None:
     return None
 
 
+_STAGE_LINE = re.compile(r"- \[[xX]\] (" + "|".join(map(re.escape, _STAGES[1:])) + r"):")
+
+
+def _later_stage_ticked(description: str) -> str | None:
+    """The first stage after Ready for Dev whose line in the release evidence block is ticked."""
+    inside = False
+    for line in description.splitlines():
+        if _RELEASE_HEADING.fullmatch(line):
+            inside = True
+        elif inside and _ANY_HEADING.match(line):
+            return None
+        elif inside and (found := _STAGE_LINE.match(line)):
+            return found[1]
+    return None
+
+
 def tick_ready_for_dev(description: str, refs: Sequence[str]) -> str | None:
     """Tick the Ready for Dev line of the description's release evidence block, citing refs.
 
@@ -1236,7 +1262,10 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
 
     The caller passes each dependency with its evidence PRs in this repository. Checks stop at the
     first that fails: no Ready for Dev line in a release evidence block; Ready for Dev unmapped; the
-    issue already at a mapped stage; then the dependencies. A dependency at a status the contract does
+    issue already at a mapped stage; a later stage's line already ticked; then the dependencies;
+    then the issue's own status, which must be not started, In Progress, In Review, or a non-final
+    path status, so Needs Human (a pending human answer) or any status the contract does not place
+    before the stage is reported rather than overwritten. A dependency at a status the contract does
     not recognize is reported (one report each, in identifier order) and nothing is written; an open
     one, or none at all, holds silently. With every dependency merged or canceled the line is ticked
     and the status set; a line a failed earlier run already ticked yields the status alone, finishing
@@ -1252,6 +1281,8 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
         return not_recorded("Ready for Dev unmapped")
     if issue.state.name in contract.stage_statuses:
         return not_recorded("stage already set")
+    if later := _later_stage_ticked(issue.description):
+        return not_recorded(f"{later} already ticked")
     ordered = sorted(dependencies, key=lambda pair: _identifier_order(pair[0].identifier))
     states = [linear_merge_state(dependency.state, contract) for dependency, _ in ordered]
     if "unknown" in states:
@@ -1260,6 +1291,10 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
             for (dependency, _), state in zip(ordered, states) if state == "unknown")
     if not ordered or "open" in states:
         return None, None, ()
+    writable = ({contract.roles["in_progress"], contract.roles["in_review"]}
+                | {step.status for step in contract.steps[:-1]})
+    if issue.state.type not in _NOT_STARTED and issue.state.name not in writable:
+        return not_recorded(f"at {issue.state.name}")
     status = contract.stages["Ready for Dev"]
     refs = [_dependency_ref(dependency, prs, contract) for dependency, prs in ordered]
     return tick_ready_for_dev(issue.description, refs), status, ()
@@ -2261,7 +2296,8 @@ class _Sweep:
         Any other PR attached here is the parent's own work."""
         key = self.contract.team_key
         return (bool(evidence_ids(pr, key) & set(issue.children))
-                or issue.identifier in _ids_after(("part of",), pr.title, key) | _ids_after(("part of",), pr.body, key))
+                or issue.identifier in _ids_after(("part of",), pr.title, key, across_lines=True)
+                                         | _ids_after(("part of",), pr.body, key, across_lines=True))
 
     def _capped(self, issue: Issue, evidence: Evidence, own: Evidence, held: bool,
                 linked: Sequence[LinkedPR] = (), records: Sequence[PathRecord] = (),

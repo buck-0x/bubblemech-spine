@@ -20,7 +20,8 @@ LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
 CONTRACT = "docs/agents/issue-tracker.md"
 PATH_HEADING = re.compile(r"^## Promotion path\s*$", re.M)
 SEPARATOR = re.compile(r"^\|[\s:|-]+\|?\s*$")
-BRANCH_CELL = re.compile(r"^\|\s*`([^`]+)`\s*\|")
+# Backticks optional, as the status Action reads it; the bare word `release` is the release row, not a branch.
+BRANCH_CELL = re.compile(r"^\|\s*(?:`([^`|]+)`|(?!\s*release\s*\|)([^`|]+?))\s*\|", re.I)
 USAGE = "usage: validate-spine.py BASE_SHA HEAD_SHA [--queue|--pull-request] [--base-ref REF --default-branch NAME]"
 
 
@@ -98,7 +99,7 @@ def entry_branch(base, default_branch):
                 rows.append(line)
         # rows[0] is the header; rows[1] is the first data row.
         if len(rows) > 1 and (match := BRANCH_CELL.match(rows[1])):
-            return match.group(1)
+            return match.group(1) or match.group(2)
     return default_branch
 
 

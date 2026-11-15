@@ -152,6 +152,16 @@ class Repo:
         return merged_pr(number, "Promote staging to main", "staging", "main", git(self.work, "rev-parse", "HEAD"),
                          head, merged_at)
 
+    def backmerge(self, number, merged_at):
+        """Squash `main` back into `staging` and push: the back-merge PR."""
+        head = git(self.work, "rev-parse", "main")
+        git(self.work, "checkout", "-q", "staging")
+        git(self.work, "merge", "-q", "--squash", "main")
+        git(self.work, "commit", "-q", "-m", "Back-merge main into staging")
+        self.push("staging")
+        return merged_pr(number, "Back-merge main into staging", "main", "staging",
+                         git(self.work, "rev-parse", "HEAD"), head, merged_at)
+
     def tag(self, name, branch="main"):
         git(self.work, "tag", name, branch)
         git(self.work, "push", "-q", "origin", name)
@@ -378,6 +388,15 @@ class PathTests(RunTestCase):
             [applied("ENG-1", "In Main", "Done", 1)],
         ])
         self.assertEqual([(run.reports, run.failures) for run in runs], [([], [])] * 3)
+
+    def test_hotfix_squashed_back_into_staging_still_reaches_main(self):
+        r = self.repo
+        hotfix = r.feature(1, "Fixes ENG-1", NOW - timedelta(hours=5), base="main")
+        back = r.backmerge(2, NOW - timedelta(hours=3))
+        r.tag("v1.0.1")
+        linear = FakeLinear(issue("ENG-1", "In Review"))
+        result = self.sweep(linear, FakeGitHub([hotfix, back]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Review", "Done", 1)], [], []))
 
     def test_open_second_pr_blocks_and_reports_age(self):
         merged = self.repo.feature(11, "Fixes ENG-1", NOW - timedelta(days=1))
@@ -1271,6 +1290,23 @@ class ReadyForDevTests(RunTestCase):
                                          ("status", "ENG-9", "Ready for Dev")])
         self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Review", "In Staging", 1),
                                                applied("ENG-9", "Backlog", "Ready for Dev")], [], []))
+
+    def test_needs_human_is_reported_not_overwritten(self):
+        dependency = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=5))
+        release = issue("ENG-9", "Needs Human", labels=("scope:release",), description=BLOCK, children=("ENG-1",))
+        linear = FakeLinear(issue("ENG-1", "In Staging"), release, project=["ENG-9"])
+        result = self.sweep(linear, FakeGitHub([dependency]))
+        self.assertEqual(linear.writes, [])
+        self.assertEqual(result.reports, ["Ready for Dev not recorded: ENG-9 (at Needs Human)"])
+
+    def test_later_stage_ticked_is_reported(self):
+        dependency = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=5))
+        text = BLOCK.replace("- [ ] Dev Acceptance", "- [x] Dev Acceptance")
+        release = issue("ENG-9", "In Progress", labels=("scope:release",), description=text, children=("ENG-1",))
+        linear = FakeLinear(issue("ENG-1", "In Staging"), release, project=["ENG-9"])
+        result = self.sweep(linear, FakeGitHub([dependency]))
+        self.assertEqual(linear.writes, [])
+        self.assertEqual(result.reports, ["Ready for Dev not recorded: ENG-9 (Dev Acceptance already ticked)"])
 
 
 if __name__ == "__main__":

@@ -70,6 +70,13 @@ class ParseContractTest(unittest.TestCase):
         self.assertEqual(c.steps, (sa.Step("trunk", "Done"),))
         self.assertEqual((c.driver, c.release, c.entry_branch), ("linear", None, "trunk"))
 
+    def test_contract_without_completion_scope_section_parses(self):
+        text = contract_text(path=None)
+        text = re.sub(r"^%s\n.*?(?=^## )" % re.escape(SCOPE_HEADING), "", text, flags=re.M | re.S)
+        self.assertNotIn(SCOPE_HEADING, text)
+        c = sa.parse_contract(text, "main")
+        self.assertEqual((c.steps, c.stages, c.scope_label), ((sa.Step("main", "Done"),), {}, "scope:release"))
+
     def test_three_row_path(self):
         c = sa.parse_contract(contract_text(path=THREE_ROWS), "main")
         self.assertEqual([s.status for s in c.steps], ["In Staging", "In Main", "Done"])
@@ -197,7 +204,6 @@ class ContractDetailTest(unittest.TestCase):
             "no project id": re.sub(r"\(id `proj-1`\)", "", text),
             "bad integration": text.replace("installed: `true`", "installed: `maybe`"),
             "no Done row": re.sub(r"^\| Done \|.*\n", "", text, flags=re.M),
-            "no completion section": text.replace(SCOPE_HEADING, "## Elsewhere"),
             "no scope label": text.replace("- Scope label:", "- Label:"),
         }
         for name, bad in broken.items():

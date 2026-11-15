@@ -188,6 +188,13 @@ class SpineValidationTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("skipped", result.stdout)
 
+    def test_unbackticked_entry_cell_names_the_entry_branch(self):
+        self.set_base_contract(self.contract("staging", "main").replace("`staging` |", "staging |", 1))
+        self.promotion()
+        result = self.validate("--pull-request", "--base-ref", "main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "skipped: base main is not the entry branch staging")
+
     def test_head_cannot_redefine_entry_branch(self):
         self.set_base_contract("# Tracker\n\nNo path section.\n")
         self.promotion()
