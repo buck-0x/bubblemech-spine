@@ -81,7 +81,7 @@ class Contract:
     also_merged: frozenset[str]
     roles: dict[str, str]  # todo, in_progress, in_review, needs_human -> status name
     stages: dict[str, str]  # mapped release stage -> status; no `none` rows, no Done row
-    scope_label: str
+    scope_label: str  # "" when release tracking is off, so no label set contains it
     secret_store: str
 
     @property
@@ -267,6 +267,9 @@ def parse_contract(text: str, default_branch: str) -> Contract:
         if not label:
             raise ContractError("the completion scope section needs a 'Scope label: `<label>`' line")
         scope_label = label[1]
+        # Release tracking off makes the section inert: no issue is release scope, whatever its labels.
+        if _plain(_bullets(scope).get("Release tracking", "")).lower() == "off":
+            stages, scope_label = {}, ""
 
     path = _section(text, "## Promotion path")
     bullets = _bullets(path or [])
@@ -356,7 +359,8 @@ def _identifiers(text: str, team_key: str) -> set[str]:
     return {m[0].upper() for m in re.finditer(_id_pattern(team_key), text, re.IGNORECASE)}
 
 
-def _ids_after(words: tuple[str, ...], text: str, team_key: str, *, across_lines: bool = False) -> set[str]:
+def _ids_after(words: tuple[str, ...], text: str, team_key: str, *, across_lines: bool = False,
+               next_line: bool = False) -> set[str]:
     """Identifiers of the team that follow one of `words`, including the rest of a list.
 
     An identifier may be bare, a markdown link's text, or the path of a Linear issue URL; a list
@@ -367,7 +371,9 @@ def _ids_after(words: tuple[str, ...], text: str, team_key: str, *, across_lines
     evidence), so by default the gaps after the word and between list items are horizontal
     whitespace only, and a URL stops before trailing punctuation: "Fixes <url>/slug. And ENG-6"
     links only the URL's issue. `across_lines` lets the gaps span line breaks, for the suppressing
-    words, where reaching further is the safe direction.
+    words, where reaching further is the safe direction. `next_line` allows a single line break
+    between the word and the first identifier ("Part of:" then the identifier on the next line),
+    never a blank line, and keeps the list itself on that line.
 
     The text is untrusted, so adjacent quantifiers that can match the same characters (such as
     `\\s*:?\\s*`) are avoided: a long run of whitespace must not backtrack quadratically.
@@ -379,7 +385,8 @@ def _ids_after(words: tuple[str, ...], text: str, team_key: str, *, across_lines
     url = rf"https?://linear\.app/[^/\s]+/issue/({ident})(?:[/?#](?:[^\s,)>\]]*[^\s,)>\].;:!?])?)?"
     item = rf"(?:{link}|{url}|({ident}))"
     separator = rf"(?:{gap}*,{gap}*(?:and{gap}+)?|{gap}+and{gap}+)"
-    run = re.compile(rf"{_words_pattern(words)}{gap}*(?::{gap}*)?({item}(?:{separator}{item})*)", re.IGNORECASE)
+    lead = rf"{gap}*(?::{gap}*)?" + (r"(?:\r?\n[ \t]*)?" if next_line and not across_lines else "")
+    run = re.compile(rf"{_words_pattern(words)}{lead}({item}(?:{separator}{item})*)", re.IGNORECASE)
     found: set[str] = set()
     for m in run.finditer(text):
         found |= {i[i.lastindex].upper() for i in re.finditer(item, m[1], re.IGNORECASE)}
@@ -547,8 +554,9 @@ def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequ
     The carriers start as the PR's merge commit. A step is reached when any carrier is an ancestor
     of origin/<branch>. Otherwise it is reached when any carrier is an ancestor of the head of a PR
     merged into that branch (a squash or rebase merge of a promotion, of a back-merge, or of a
-    feature branch into the entry branch); the earliest such PR by merge time wins and its merge
-    commit joins the carriers. Earlier carriers stay, so a hotfix merged into `main` and squashed
+    feature branch into the entry branch); the earliest such PR by merge time names the reach.
+    Every such PR's merge commit joins the carriers, and at a step the tip already reaches every
+    such PR from another path branch's does too, so a later squash promotion of it still counts. Earlier carriers stay, so a hotfix merged into `main` and squashed
     back into `staging` still reaches `main` through its own merge commit. An unreached step does
     not stop the walk, so a change that enters later (a hotfix merged into `main`) still reaches
     the later step. The reach names the carrier that reached its step.
@@ -576,19 +584,26 @@ def chain_reach(pr: PR, steps: Sequence[Step], merged_by_base: Mapping[str, Sequ
         # whose base is not a path branch; the guard above rejects the rest.
         return git.has_commit(carrier) and git.is_ancestor(carrier, descendant)
 
+    branches = {step.branch for step in steps}
     carriers = [carrier]
     reach = Reach(None, None)
     for index, step in enumerate(steps):
         tip = f"refs/remotes/origin/{step.branch}"
-        if found := next((c for c in carriers if contains(c, tip)), None):
-            reach = Reach(index, found)
-            continue
+        found = next((c for c in carriers if contains(c, tip)), None)
+        # A step the tip already reaches still collects the squash merges of path branches into it
+        # (promotions and back-merges), since a later step may hold the change only through one of
+        # them; feature PRs need no scan there, which keeps the head fetches to the unreached case.
         for promotion in sorted(merged_by_base.get(step.branch, ()), key=lambda c: (c.merged_at, c.number)):
+            if found is not None and promotion.head_ref not in branches:
+                continue
             _ensure_head(git, promotion)
             if any(contains(c, promotion.head_sha) for c in carriers):
-                carriers.append(_merge_commit(promotion))
-                reach = Reach(index, carriers[-1])
-                break
+                merge = _merge_commit(promotion)
+                if merge not in carriers:
+                    carriers.append(merge)
+                found = found or merge
+        if found is not None:
+            reach = Reach(index, found)
     return reach
 
 
@@ -1262,10 +1277,11 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
 
     The caller passes each dependency with its evidence PRs in this repository. Checks stop at the
     first that fails: no Ready for Dev line in a release evidence block; Ready for Dev unmapped; the
-    issue already at a mapped stage; a later stage's line already ticked; then the dependencies;
-    then the issue's own status, which must be not started, In Progress, In Review, or a non-final
-    path status, so Needs Human (a pending human answer) or any status the contract does not place
-    before the stage is reported rather than overwritten. A dependency at a status the contract does
+    issue already at a mapped stage; a later stage's line ticked; then the dependencies; then the
+    issue's own status, which must be not started, In Progress, In Review, or a non-final path
+    status, so Needs Human (a pending human answer) or any status the contract does not place before
+    the stage is never overwritten. The last two are reported only while the Ready for Dev line is
+    unticked; once it is ticked the stage is recorded, and they hold silently. A dependency at a status the contract does
     not recognize is reported (one report each, in identifier order) and nothing is written; an open
     one, or none at all, holds silently. With every dependency merged or canceled the line is ticked
     and the status set; a line a failed earlier run already ticked yields the status alone, finishing
@@ -1281,8 +1297,10 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
         return not_recorded("Ready for Dev unmapped")
     if issue.state.name in contract.stage_statuses:
         return not_recorded("stage already set")
+    ticked = located[1].group(2) != " "
     if later := _later_stage_ticked(issue.description):
-        return not_recorded(f"{later} already ticked")
+        # With Ready for Dev ticked too, the stage is recorded and the rest is a session's to set.
+        return (None, None, ()) if ticked else not_recorded(f"{later} ticked before Ready for Dev")
     ordered = sorted(dependencies, key=lambda pair: _identifier_order(pair[0].identifier))
     states = [linear_merge_state(dependency.state, contract) for dependency, _ in ordered]
     if "unknown" in states:
@@ -1294,7 +1312,7 @@ def ready_for_dev(issue: Issue, dependencies: Sequence[tuple[Issue, Sequence[PR]
     writable = ({contract.roles["in_progress"], contract.roles["in_review"]}
                 | {step.status for step in contract.steps[:-1]})
     if issue.state.type not in _NOT_STARTED and issue.state.name not in writable:
-        return not_recorded(f"at {issue.state.name}")
+        return (None, None, ()) if ticked else not_recorded(f"at {issue.state.name}")
     status = contract.stages["Ready for Dev"]
     refs = [_dependency_ref(dependency, prs, contract) for dependency, prs in ordered]
     return tick_ready_for_dev(issue.description, refs), status, ()
@@ -2296,8 +2314,8 @@ class _Sweep:
         Any other PR attached here is the parent's own work."""
         key = self.contract.team_key
         return (bool(evidence_ids(pr, key) & set(issue.children))
-                or issue.identifier in _ids_after(("part of",), pr.title, key, across_lines=True)
-                                         | _ids_after(("part of",), pr.body, key, across_lines=True))
+                or issue.identifier in _ids_after(("part of",), pr.title, key, next_line=True)
+                                         | _ids_after(("part of",), pr.body, key, next_line=True))
 
     def _capped(self, issue: Issue, evidence: Evidence, own: Evidence, held: bool,
                 linked: Sequence[LinkedPR] = (), records: Sequence[PathRecord] = (),

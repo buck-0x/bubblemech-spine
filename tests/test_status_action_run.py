@@ -796,10 +796,16 @@ class ParentTests(RunTestCase):
     def test_part_of_in_every_list_form_is_a_sub_issues_pr(self):
         for body in ("Update the notes\n\nPart of [ENG-30](https://linear.app/x/issue/ENG-30)",
                      "Update the notes\n\nPart of: ENG-30", "Update the notes\n\nPart of ENG-29, ENG-30",
-                     "Update the notes\n\nPart of https://linear.app/x/issue/ENG-30/slug"):
+                     "Update the notes\n\nPart of https://linear.app/x/issue/ENG-30/slug",
+                     "Update the notes\n\nPart of:\nENG-30"):
             with self.subTest(body=body):
                 linear, result = self._approved_with_attached(body)
                 self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31)], [], []))
+
+    def test_part_of_across_a_blank_line_is_not_a_sub_issues_pr(self):
+        linear, result = self._approved_with_attached("This is the last part of\n\nENG-30, done here")
+        self.assertEqual(result.reports, ["parent not followed: ENG-30 (PR #32)"])
+        self.assertEqual(linear.writes, [])
 
     def test_pr_closing_a_sub_issue_is_a_sub_issues_pr(self):
         linear, result = self._approved_with_attached("Fixes ENG-31 too\n\nRefs ENG-30")
@@ -1306,7 +1312,18 @@ class ReadyForDevTests(RunTestCase):
         linear = FakeLinear(issue("ENG-1", "In Staging"), release, project=["ENG-9"])
         result = self.sweep(linear, FakeGitHub([dependency]))
         self.assertEqual(linear.writes, [])
-        self.assertEqual(result.reports, ["Ready for Dev not recorded: ENG-9 (Dev Acceptance already ticked)"])
+        self.assertEqual(result.reports, ["Ready for Dev not recorded: ENG-9 (Dev Acceptance ticked before Ready for Dev)"])
+
+    def test_a_ticked_line_holds_silently(self):
+        dependency = self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=5))
+        ticked = BLOCK.replace("- [ ] Ready for Dev: ENG-1", "- [x] Ready for Dev: ENG-1 (PR #1)")
+        for status, text in (("Needs Human", ticked),
+                             ("In Progress", ticked.replace("- [ ] Dev Acceptance", "- [x] Dev Acceptance"))):
+            with self.subTest(status=status):
+                release = issue("ENG-9", status, labels=("scope:release",), description=text, children=("ENG-1",))
+                linear = FakeLinear(issue("ENG-1", "In Staging"), release, project=["ENG-9"])
+                result = self.sweep(linear, FakeGitHub([dependency]))
+                self.assertEqual((linear.writes, result.reports), ([], []))
 
 
 if __name__ == "__main__":

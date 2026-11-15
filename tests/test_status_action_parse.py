@@ -77,6 +77,13 @@ class ParseContractTest(unittest.TestCase):
         c = sa.parse_contract(text, "main")
         self.assertEqual((c.steps, c.stages, c.scope_label), ((sa.Step("main", "Done"),), {}, "scope:release"))
 
+    def test_release_tracking_off_makes_no_issue_release_scope(self):
+        off = sa.parse_contract(contract_text(path=None, release_tracking=False), "main")
+        on = sa.parse_contract(contract_text(path=None, release_tracking=True), "main")
+        self.assertEqual((off.scope_label, off.stages), ("", {}))
+        self.assertNotIn(off.scope_label, frozenset({"scope:release", "bug"}))
+        self.assertEqual(on.scope_label, "scope:release")
+
     def test_three_row_path(self):
         c = sa.parse_contract(contract_text(path=THREE_ROWS), "main")
         self.assertEqual([s.status for s in c.steps], ["In Staging", "In Main", "Done"])

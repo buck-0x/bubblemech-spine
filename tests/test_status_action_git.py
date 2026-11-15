@@ -185,6 +185,25 @@ class ChainReachTests(GitTestCase):
                            {"staging": [promote_staging], "main": [promote_main]})
         self.assertEqual(reach, sa.Reach(2, main_merge))
 
+    def test_a_tip_reached_step_still_collects_its_squash_promotions(self):
+        r = self.repo
+        r.checkout("dev", "main")
+        head = r.commit("feature a")
+        dev_merge = r.commit("on dev")
+        r.checkout("staging", "main")
+        staging_merge = r.squash("dev", "staging")
+        main_merge = r.squash("staging", "main")
+        r.checkout("feature/b", "dev")  # cut from dev, so it carries the evidence commit
+        r.commit("feature b")
+        r.merge("feature/b", "staging")  # a merge commit: staging's tip now holds dev_merge itself
+        r.push("main", "dev", "staging")
+        evidence = r.pr(1, "feature/a", "dev", dev_merge, head)
+        promote_staging = r.pr(2, "dev", "staging", staging_merge, r.tip("dev"))
+        promote_main = r.pr(3, "staging", "main", main_merge, staging_merge)
+        reach = self.reach(evidence, DEV_STAGING_MAIN,
+                           {"staging": [promote_staging], "main": [promote_main]})
+        self.assertEqual(reach, sa.Reach(2, main_merge))
+
     def test_rebase_promotion(self):
         r = self.repo
         evidence, carrier = self.staged_evidence()

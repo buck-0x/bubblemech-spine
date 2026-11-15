@@ -91,10 +91,18 @@ def entry_branch(base, default_branch):
         return default_branch
     heading = PATH_HEADING.search(contract)
     if heading:
-        rows = []
+        # Read the section as the status Action does: it ends at the next heading of level 1 or 2,
+        # fenced code is skipped, and a table row may be indented.
+        rows, fenced = [], False
         for line in contract[heading.end():].splitlines():
-            if line.startswith("#"):
+            if line.lstrip().startswith(("```", "~~~")):
+                fenced = not fenced
+                continue
+            if fenced:
+                continue
+            if re.match(r"#{1,2}\s", line):
                 break
+            line = line.strip()
             if line.startswith("|") and not SEPARATOR.match(line):
                 rows.append(line)
         # rows[0] is the header; rows[1] is the first data row.

@@ -195,6 +195,15 @@ class SpineValidationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "skipped: base main is not the entry branch staging")
 
+    def test_indented_table_and_fenced_example_read_as_the_action_does(self):
+        text = self.contract("staging", "main").replace("| Step |", "```\n| `dev` | x | `In dev` |\n```\n\n| Step |", 1)
+        text = "\n".join("  " + line if line.startswith("|") else line for line in text.splitlines()) + "\n"
+        self.set_base_contract(text)
+        self.promotion()
+        result = self.validate("--pull-request", "--base-ref", "main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "skipped: base main is not the entry branch staging")
+
     def test_head_cannot_redefine_entry_branch(self):
         self.set_base_contract("# Tracker\n\nNo path section.\n")
         self.promotion()
