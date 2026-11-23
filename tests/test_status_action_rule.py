@@ -254,6 +254,13 @@ class HoldTests(unittest.TestCase):
         self.assertEqual(self.hold(*back_and_forth, last), last)
         self.assertIsNone(self.hold(*back_and_forth, change(7, "In Progress", "In Review")))
 
+    def test_a_merged_entry_that_ends_where_it_started_holds(self):
+        # Linear merges same-actor changes: In Progress to In Review and back reads In Progress to In Progress.
+        round_trip = change(1, "In Progress", "In Progress")
+        self.assertEqual(self.hold(round_trip), round_trip)
+        self.assertIsNone(self.hold(change(1, "In Main", "In Main")))  # not below the evidence
+        self.assertIsNone(self.hold(round_trip, change(2, "In Progress", "In Review")))
+
     def test_moves_without_a_direction_leave_a_hold(self):
         back = change(1, "In Main", "Todo")
         self.assertEqual(self.hold(back, change(2, "Todo", "Backlog")), back)

@@ -54,3 +54,25 @@ Unit tests cover the script against stubbed Linear and GitHub responses and fixt
 - Phase 2, not built: session-side reconciliation before decisions at Start and Resume, orientation's "Awaiting promotion" and warnings, and the optional link check (scenarios 15 in part, 25 in part, and 27).
 
 Rerun on 2026-11-13 after merging main (#15) and the parent fixes from five reviews: `python3 -m unittest discover -s tests` ran 560 tests, `OK`. Rerun on 2026-11-15 after the sixth review's fixes: ran 565 tests, `OK`. Rerun on 2026-11-15 after the seventh review's fixes: ran 570 tests, `OK`; `git diff --check` clean; all four manifests parse; `claude plugin validate .` passed. No live check has run since the list above.
+
+## Live run, 2026-11-17
+
+Scratch repository `buck-0x/linear-tracking-scratch` with the rendered contract, workflow, and script from this branch at 2da2eba; Linear team PER (private) with a two-row path (`staging` In Staging, `main` In Main) and a `v*` tag release row (Done); release tracking on, Ready for Dev mapped; status driver `action`, GitHub integration off. Issues: PER-26 (`scope:release` parent with a release evidence block), PER-27 (its sub-issue), PER-28 (hotfix).
+
+Confirmed:
+
+- Client-credentials token: issued with scope `issues:create read`, 30 days. `/oauth/revoke` returns `{"success": true}`; the token still works immediately after, and returns 401 `AUTHENTICATION_ERROR` 30 seconds later. Revocation works, with a short propagation delay.
+- Private teams: a client-credentials app sees only public teams until it is installed once through the OAuth consent flow with `actor=app` (no installation is created by minting tokens). Before install, `team(id:)` for PER gave `Entity not found: Team` (classified not found). After install, `team(id:)` accepts both the stored UUID and the key `PER`.
+- Linear's app form requires a redirect URL even for client credentials; the install flow above uses it once and nothing else does.
+- Feature PR #1 (`Fixes PER-27`, squash into `staging`): the push run set PER-27 In Progress to In Staging and recorded PER-26's Ready for Dev (line ticked with `PER-27 (PR #1, merged 2026-11-17)`, status Todo to Ready for Dev; every other description line unchanged). Linear stores the tick as `[X]`, not `[x]`, and strips a trailing space after `Ready for Dev:`; the script's `[xX]` match reads both.
+- Promotion PR #2 (`staging` into `main`, merge commit): PER-27 In Staging to In Main.
+- Tag `v0.1.0-rc1` started no run (`!*-*`); tag `v0.1.0` set PER-27 In Main to Done. PER-26, release scope, was left at Ready for Dev.
+- Hotfix PR #3 (`Fixes PER-28`, squash into `main`): PER-28 In Progress to In Main. Squash back-merge PR #4 (`main` into `staging`): run succeeded with no changes. Tag `v0.1.1`: PER-28 to Done. A `workflow_dispatch` run afterwards succeeded with no changes, as did an earlier dry run.
+- `IssueHistory` gives `createdAt`, `fromState`, and `toState`; the app's changes carry `actor` (the app user, `app: true`) and `botActor: null`.
+- Attachments with `issues:create`: `attachmentCreate` succeeds; creating again with the same URL on the same issue returns the same attachment id with the new subtitle and metadata (replace, not duplicate).
+
+Found:
+
+- Linear merges consecutive status changes by the same actor into one `IssueHistory` entry: PER-27's three app moves over about 90 seconds read as one entry `In Progress -> Done` with `createdAt` at the first move and `updatedAt` at the last. The hold read uses `createdAt`, so a merged entry whose last change falls after the evidence merge is dated before it, and a run of same-actor changes that ends where it started (for example In Progress to In Review and back) reads as no change at all. Fixed: entries are now dated by `updatedAt`, the lookback window starts from `createdAt`, and an entry that ends where it started holds below the evidenced step; a merged entry whose net direction is forward but whose last change was backward still reads as forward. Rerun after the fix: `python3 -m unittest discover -s tests` ran 574 tests, `OK`. The fixed script, run in the scratch repository with PER-29 at In Staging so the lookback window reads its history, succeeded with the `updatedAt` query (2026-11-23).
+
+Not run live: GitHub-integration `botActor.type`, PR attachment fields, `merge_group` and `workflow_run` payloads, Loops fields, the to-spec `Spec:` line form, spanning issues across repositories, and the setup and migration skills.

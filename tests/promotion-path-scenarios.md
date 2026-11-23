@@ -18,7 +18,7 @@ Tags:
 4. Squash-merged promotions over two hops and then a tag, the carrier chain reaches each step: `unit: test_squash_promotions_over_two_hops`, `unit: test_rebase_promotion`, `unit: test_release_record_raises_last_branch_reach`.
 5. Hotfix PR into `main`, the issue enters at In Main and counts as having reached `staging`; a hotfix later squash-merged back into `staging` still reaches `main` and the release: `unit: test_hotfix_into_main_enters_later`, `unit: test_hotfix_squashed_back_into_staging_still_reaches_main`.
 6. Two linked PRs, one still open, not advanced and the open PR reported with its age: `unit: test_open_second_pr_blocks_and_reports_age`, `unit: test_open_pr_blocks_and_reports_age`.
-7. A person moved the issue back after its merge, the hold is preserved and reported, the Action's own earlier repair is not a hold: `unit: test_person_moved_back_is_held_own_repair_is_not`, `unit: test_hold_by_direction`, `unit: test_hold_is_preserved_and_reported`; whether `IssueHistory` `createdAt`, `fromState`, `toState` give each status change is `live`.
+7. A person moved the issue back after its merge, the hold is preserved and reported, the Action's own earlier repair is not a hold: `unit: test_person_moved_back_is_held_own_repair_is_not`, `unit: test_hold_by_direction`, `unit: test_hold_is_preserved_and_reported`, `unit: test_a_merged_entry_that_ends_where_it_started_holds`, `unit: test_a_round_trip_after_the_merge_holds`, `unit: test_a_merged_history_entry_is_dated_by_its_last_change`; `IssueHistory` fields and Linear's merging of same-actor changes confirmed `live` (2026-11-17).
 8. A follow-up PR with `Fixes <ID>` on an issue at In Staging, for both possible Linear behaviors: if Linear moves the issue back it is held and returns once the PR merges, if not it is reported as `path ahead of evidence` and never moved back: `unit: test_hold_is_preserved_and_reported`, `unit: test_path_status_with_an_open_follow_up_pr_is_ahead_of_evidence`; which behavior Linear shows, under each driver, is `live`.
 9. A stacked PR merged into a feature branch that later squash-merges into `staging`, the issue reaches In Staging: `unit: test_stacked_pr_then_squash_into_staging`.
 10. Status ahead of evidence, reported and not moved: `unit: test_status_ahead_of_evidence_is_reported`.
@@ -89,7 +89,7 @@ These rest on a live Linear workspace, a live GitHub repository with the Action 
 - The not-found and forbidden error shapes from `team(id:)` and `issue(id:)`; whether `team(id:)` accepts the id setup stores.
 - The GraphQL variable types in the client's queries and the query complexity of the issue listings.
 - Whether `issues:create` covers creating and updating an attachment by URL, and whether the same URL replaces it.
-- Whether `IssueHistory` `createdAt`, `fromState`, `toState` give each status change, and whether GitHub-driven changes carry `botActor.type = 'github'`.
+- Whether GitHub-driven changes carry `botActor.type = 'github'` (`IssueHistory` fields confirmed live on 2026-11-17; same-actor changes merge into one entry).
 - Whether Linear keeps `- [x] Ready for Dev:` verbatim in a description.
 - Whether repository names in PR attachment URLs match `GITHUB_REPOSITORY`'s case (compared exactly).
 - That `merge_group.base_ref` arrives as `refs/heads/<name>` and `repository.default_branch` is present in the `merge_group` payload.

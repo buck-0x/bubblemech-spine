@@ -730,11 +730,18 @@ class Issue:
 
 @dataclass(frozen=True)
 class Change:
-    """One status change from an issue's history; from_state is None when the history names none."""
+    """One status change from an issue's history; from_state is None when the history names none.
+
+    Linear merges consecutive changes by the same actor into one history entry, from the first
+    change's source to the last change's target. `at` is when the entry last changed (its
+    `updatedAt`), so a merged entry is dated by its last change; `first_at` is when it began (its
+    `createdAt`), or None when that is `at` too.
+    """
 
     at: datetime
     from_state: State | None
     to_state: State
+    first_at: datetime | None = None
 
 
 _NOT_STARTED = ("backlog", "triage", "unstarted")
@@ -855,8 +862,10 @@ def find_hold(history: Sequence[Change], since: datetime, evidenced_rank: int, o
     Only changes after `since`, the latest evidence merge, count, taken in time order, and
     direction alone decides. A change is backward when it lands in the order below the evidenced
     rank, coming from a higher rank or from outside the order (Needs Human, completed, canceled).
-    A forward change, from a lower rank to a higher one, ends any hold before it. The latest
-    backward change that no later forward change ended is the hold.
+    A forward change, from a lower rank to a higher one, ends any hold before it. A change that
+    ends where it started is a merged history entry whose changes went out and back (In Progress to
+    In Review and back, say): its last change was backward, so it holds when it lands below the
+    evidenced rank. The latest backward change that no later forward change ended is the hold.
     """
     hold = None
     for change in sorted((c for c in history if c.at > since), key=lambda c: c.at):
@@ -864,7 +873,8 @@ def find_hold(history: Sequence[Change], since: datetime, evidenced_rank: int, o
         target = order.rank(change.to_state)
         if target is None:
             continue
-        if (source is None or source > target) and target < evidenced_rank:
+        round_trip = change.from_state is not None and change.from_state.id == change.to_state.id
+        if (source is None or source > target or round_trip) and target < evidenced_rank:
             hold = change
         elif source is not None and source < target:
             hold = None
@@ -1600,18 +1610,23 @@ class LinearClient:
     def history(self, issue_id: str) -> list[Change]:
         """The issue's status changes, oldest first; history entries that changed no status are dropped."""
         query = (f"query($id: String!, $after: String) {{ issue(id: $id) {{ history(first: {_FINISH_PAGE}, "
-                 f"after: $after) {{ nodes {{ createdAt fromState {{ {_STATE_FIELDS} }} toState {{ {_STATE_FIELDS} }} }} "
+                 f"after: $after) {{ nodes {{ createdAt updatedAt fromState {{ {_STATE_FIELDS} }} toState {{ {_STATE_FIELDS} }} }} "
                  f"{_PAGE_INFO} }} }} }}")
         nodes = self._pages(query, {"id": issue_id}, lambda d: d["issue"]["history"] if d.get("issue") else None)
         changes = []
         for node in nodes:
             if not node.get("toState"):
                 continue
-            moment = _read_time(node.get("createdAt"))
-            if moment is None:
+            began = _read_time(node.get("createdAt"))
+            if began is None:
                 raise LinearUnavailable("Linear sent a history entry with no usable time")
-            changes.append(Change(moment, _state(node["fromState"]) if node.get("fromState") else None,
-                                  _state(node["toState"])))
+            # A merged entry (see Change) is dated by its last change, so a move back made after the
+            # merge is not read as before it.
+            ended = _read_time(node.get("updatedAt")) if node.get("updatedAt") is not None else began
+            if ended is None:
+                raise LinearUnavailable("Linear sent a history entry with no usable time")
+            changes.append(Change(max(began, ended), _state(node["fromState"]) if node.get("fromState") else None,
+                                  _state(node["toState"]), began if ended > began else None))
         return sorted(changes, key=lambda change: change.at)
 
     @_reply_shape
@@ -2065,7 +2080,8 @@ class _Sweep:
                 history = self._history(issue)
             except _HistoryUnreadable:
                 continue
-            start = min([start, *(change.at for change in history if change.to_state.name in path)])
+            start = min([start, *(change.first_at or change.at for change in history
+                                  if change.to_state.name in path)])
         return start - timedelta(days=lookback_days)
 
     def _list_prs(self, since: datetime) -> None:

@@ -438,6 +438,32 @@ class PathTests(RunTestCase):
         self.assertEqual(github.since, [entered - timedelta(days=30)])  # a full lookback before the oldest entry
         self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Staging", "In Main", 1)], [], []))
 
+    def test_a_merged_entry_extends_lookback_from_its_first_change(self):
+        r = self.repo
+        entered = NOW - timedelta(days=45)
+        old = r.feature(1, "Fixes ENG-1", entered - timedelta(days=2))
+        promotion = r.promote(2, NOW - timedelta(days=1))
+        linear = FakeLinear(issue("ENG-1", "In Staging"))
+        # One merged entry: the move onto the path began 45 days ago and the same actor's last change was later.
+        merged = sa.Change(NOW - timedelta(days=3), S["In Review"], S["In Staging"], entered)
+        linear.history_of["ENG-1"] = [merged]
+        github = FakeGitHub([old, promotion])
+        result = self.sweep(linear, github)
+        self.assertEqual(github.since, [entered - timedelta(days=30)])
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Staging", "In Main", 1)], [], []))
+
+    def test_a_round_trip_after_the_merge_holds(self):
+        r = self.repo
+        merged_at = NOW - timedelta(days=2)
+        one = r.feature(1, "Fixes ENG-1", merged_at)
+        linear = FakeLinear(issue("ENG-1", "In Progress"))
+        # In Progress to In Review before the merge and back after it, by one person: one merged entry.
+        linear.history_of["ENG-1"] = [sa.Change(merged_at + timedelta(hours=1), S["In Progress"], S["In Progress"],
+                                                merged_at - timedelta(minutes=1))]
+        result = self.sweep(linear, FakeGitHub([one]))
+        self.assertEqual(result.reports, ["path held: ENG-1 (moved back to In Progress)"])
+        self.assertEqual(linear.writes, [])
+
     def test_attachment_pr_outside_lookback_counts(self):
         r = self.repo
         entered = NOW - timedelta(days=5)  # a person set In Staging long after Linear missed the merge

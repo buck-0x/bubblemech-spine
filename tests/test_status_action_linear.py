@@ -292,6 +292,22 @@ class ReadTests(unittest.TestCase):
             sa.Change(datetime(2026, 10, 21, 10, tzinfo=timezone.utc), sa.State("b", "In Progress", "started"),
                       sa.State("a", "Todo", "unstarted"))])
 
+    def test_a_merged_history_entry_is_dated_by_its_last_change(self):
+        a = {"id": "a", "name": "In Progress", "type": "started"}
+        b = {"id": "b", "name": "In Main", "type": "started"}
+        nodes = [{"createdAt": "2026-11-17T04:47:27.555Z", "updatedAt": "2026-11-17T04:48:55.445Z",
+                  "fromState": a, "toState": b},
+                 {"createdAt": "2026-11-18T10:00:00.000Z", "updatedAt": "2026-11-18T10:00:00.000Z",
+                  "fromState": b, "toState": a}]
+        linear, _ = client(data({"issue": {"history": page(nodes)}}))
+        merged, single = linear.history("id-1")
+        self.assertEqual(merged.at, datetime(2026, 11, 17, 4, 48, 55, 445000, tzinfo=timezone.utc))
+        self.assertEqual(merged.first_at, datetime(2026, 11, 17, 4, 47, 27, 555000, tzinfo=timezone.utc))
+        self.assertEqual((single.at, single.first_at), (datetime(2026, 11, 18, 10, tzinfo=timezone.utc), None))
+        linear, _ = client(data({"issue": {"history": page([dict(nodes[0], updatedAt="soon")])}}))
+        with self.assertRaises(sa.LinearUnavailable):
+            linear.history("id-1")
+
     def test_attachments_paginate(self):
         one = {"url": "u1", "title": "t", "subtitle": "s", "metadata": {"a": 1}}
         two = {"url": "u2", "title": None, "subtitle": None, "metadata": {}}
