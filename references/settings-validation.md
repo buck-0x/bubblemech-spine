@@ -66,7 +66,7 @@ Failure lines (the run exits non-zero; each is a WARN on the Status Action row):
 - `Linear unavailable: <ID>`
 - `run stopped: <reason>`
 - `Ready for Dev not recorded: <ID> (the team has no status <name>)`
-- `Linear team not readable: <KEY> (grant the status Action's OAuth app access to team <KEY>)`
+- `Linear team not readable: <KEY> (grant the status Action's OAuth app access to team <KEY>)`: for a private team, the app has usually never been installed; install it once through the OAuth consent URL in the README's "Linear OAuth app" section.
 
 Informational reports (the run still succeeds; list them under the row without a result change):
 

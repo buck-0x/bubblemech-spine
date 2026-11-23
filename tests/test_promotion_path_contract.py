@@ -684,8 +684,8 @@ class SetupTest(unittest.TestCase):
 
     def test_walks_through_oauth_app_and_never_creates_it(self):
         body = self.step("### 5d. Walk through the Action's access")
-        for phrase in ("client credentials", "read,issues:create", "grant the configured team",
-                       "public or private"):
+        for phrase in ("client credentials", "read,issues:create", "installs the app once",
+                       "cannot read a private team", "actor=app", "redirect URL"):
             self.assertIn(phrase, body)
         self.assertIn("never creates the OAuth app", body)
         self.assertIn("never stores the secret", body)
