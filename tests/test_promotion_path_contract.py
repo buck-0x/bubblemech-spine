@@ -380,7 +380,7 @@ class MergedReadTest(unittest.TestCase):
         self.assertIn('echo "token received"', body)
         self.assertIn(sa.LinearClient.REVOKE_URL, body)
         self.assertIn("the header `Authorization: Bearer <access_token>`", body)
-        self.assertIn("Whether that endpoint revokes a client-credentials token is unconfirmed", body)
+        self.assertIn("It revokes a client-credentials token (confirmed live", body)
 
     def test_path_record_marks_replacement_unconfirmed(self):
         body = subsection(self.graphql, "### Path record")

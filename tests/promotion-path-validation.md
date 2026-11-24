@@ -2,7 +2,7 @@
 
 Date: 2026-11-04. Release 0.9.0 (the status Action and the promotion path, phase 1). Branch `brad/auto-close-issues-merge-471789`, run from the repository root at the state committed as `chore: release 0.8.0 with the status Action`; the version became 0.9.0 when main's 0.8.0 (#15) was merged in on 2026-11-12, and the checks below were not rerun under that name except where a later line says so. The scenario map is `tests/promotion-path-scenarios.md`; the design is `docs/specs/2026-10-27-promotion-path-design.md`.
 
-Nothing here touched a live Linear workspace, a live GitHub repository, or Codex. Static review and the unit tests do not establish live behavior; the checks that need those are listed at the end.
+Until the live run of 2026-11-17 (the last section), nothing here touched a live Linear workspace or a live GitHub repository, and nothing here has touched Codex. Static review and the unit tests do not establish live behavior; the checks that still need a live workspace, repository, or Codex are listed below.
 
 ## Commands run
 
@@ -36,24 +36,21 @@ Nothing here touched a live Linear workspace, a live GitHub repository, or Codex
 
 ## Needs a live workspace, a live repository, or Codex
 
-Unit tests cover the script against stubbed Linear and GitHub responses and fixture Git repositories, and the contract tests are phrase-level checks. These remain, and are the spec's "Open before building" items plus the carried-over assumptions:
+Unit tests cover the script against stubbed Linear and GitHub responses and fixture Git repositories, and the contract tests are phrase-level checks. These remain of the spec's "Open before building" items and the carried-over assumptions after the live run of 2026-11-17 below, which settled token revocation, `IssueHistory` fields, attachment scope and replacement, `team(id:)` by stored id and key, the GraphQL variable types, the Ready for Dev line, and tag triggers:
 
-- Linear token revocation: whether `/oauth/revoke` revokes a client-credentials token (decides the token budget), and the client-credentials token and revoke request shapes.
-- `IssueHistory`: whether `createdAt`, `fromState`, and `toState` give each status change as the hold read needs, and whether GitHub-driven changes carry `botActor.type = 'github'`.
-- Attachment scope and replacement: whether `issues:create` allows creating and updating an attachment by URL (if not, the app needs `write`, which widens what a leaked secret allows), and whether creating again with the same URL replaces the earlier one.
+- `IssueHistory`: whether GitHub-driven changes carry `botActor.type = 'github'`.
 - PR attachment fields: the field names (`PR_ATTACHMENT_FIELDS` in `templates/status_action.py`: `status`, `mergedAt`), whether each says open, merged, or closed, and whether it closes or only contributes to the issue (the spanning hold cutoff counts every linked PR's merge until one is confirmed).
 - Whether Linear returns the to-spec `Spec:` line as a bare URL or a markdown link (`is_to_spec_parent` matches the bare form).
-- The not-found and forbidden error shapes from `team(id:)` and `issue(id:)`, and whether `team(id:)` accepts the id setup stores.
-- The GraphQL variable types in the client's queries, and the query complexity of the issue listings.
-- Whether Linear keeps `- [x] Ready for Dev:` verbatim in a description.
+- The forbidden error shape from `team(id:)` and `issue(id:)`, and the not-found shape from `issue(id:)`.
+- The query complexity of the issue listings on a large team.
 - Whether repository names in PR attachment URLs match `GITHUB_REPOSITORY`'s case (compared exactly).
 - That `merge_group.base_ref` arrives as `refs/heads/<name>` and `repository.default_branch` is present in the `merge_group` payload.
 - The Loops query fields (`enabled`, `triggerType`, `team`), which are guessed.
-- Live GitHub trigger behavior: `workflow_run`, tag, and release events start runs, and workflow display names match.
-- A live repository with the Action installed: scenarios 2, 3, 18 to 22, 25, 26, 34, 35, 37, and 38 end to end, and the setup and migration skills run in both agents (README acceptance scenario 30, and the Codex packaging checks).
+- Live GitHub trigger behavior: `workflow_run` and release events start runs, and workflow display names match.
+- A live repository with the Action installed: the scenarios beyond the live run below end to end, and the setup and migration skills run in both agents (README acceptance scenario 30, and the Codex packaging checks).
 - Phase 2, not built: session-side reconciliation before decisions at Start and Resume, orientation's "Awaiting promotion" and warnings, and the optional link check (scenarios 15 in part, 25 in part, and 27).
 
-Rerun on 2026-11-13 after merging main (#15) and the parent fixes from five reviews: `python3 -m unittest discover -s tests` ran 560 tests, `OK`. Rerun on 2026-11-15 after the sixth review's fixes: ran 565 tests, `OK`. Rerun on 2026-11-15 after the seventh review's fixes: ran 570 tests, `OK`; `git diff --check` clean; all four manifests parse; `claude plugin validate .` passed. No live check has run since the list above.
+Rerun on 2026-11-13 after merging main (#15) and the parent fixes from five reviews: `python3 -m unittest discover -s tests` ran 560 tests, `OK`. Rerun on 2026-11-15 after the sixth review's fixes: ran 565 tests, `OK`. Rerun on 2026-11-15 after the seventh review's fixes: ran 570 tests, `OK`; `git diff --check` clean; all four manifests parse; `claude plugin validate .` passed. The live run below followed.
 
 ## Live run, 2026-11-17
 
