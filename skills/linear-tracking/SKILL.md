@@ -54,7 +54,7 @@ After a timeout or reconnect, read Linear before retrying. Reuse an existing mat
 | Framework term | Tracking concept |
 |---|---|
 | superpowers feature / plan task | Parent issue / unit-of-work issue |
-| superpowers ledger line `Task N: complete` | Finish boundary for that task's issue; its commit range and test result are the completion evidence. Executors delete the ledger after the final review |
+| superpowers ledger line `Task N: complete` | Finish boundary for that task's issue; its commit range and its test or review result are the completion evidence. Match `N` as a whole task ID (`Task 6` is not `Task 6b`); a line for a nested sub-task (`Task 7a` under `Task 7`) is progress on the enclosing task's issue unless the sub-task has an issue of its own. Executors delete the ledger after the final review |
 | superpowers `Ruling:` that departs from the spec | Deviation to record in the spec per the contract; the ledger does not persist |
 | superpowers stop (destructive, security-sensitive, outside side effect, unworkable plan) | Stop for input |
 | mattpocock source parent ticket / tracer-bullet ticket | Parent issue / unit-of-work issue |
