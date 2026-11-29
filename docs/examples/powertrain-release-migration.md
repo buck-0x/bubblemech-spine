@@ -29,7 +29,7 @@ Read-only inspection is part of the run; the changes themselves are made in Line
 | Parent auto-close | off | Settings > Team PWR > Workflow > Parent auto-close |
 | Sub-issue auto-close | off | Settings > Team PWR > Workflow > Sub-issue auto-close |
 | Inactivity auto-close | off (`autoClosePeriod` null) | Settings > Team PWR > Workflow > Auto-close |
-| Pull request and commit automations | no event (draft, open, review, mergeable, merge) on any target branch lands in a mapped stage status; merge to Done stays | Settings > Team PWR > Workflows & automations > Pull request and commit automations |
+| Pull request and commit automations | no event (draft, open, review, mergeable, merge) on any target branch lands in a mapped stage status; on a one-row path, merge to Done stays | Settings > Team PWR > Workflows & automations > Pull request and commit automations |
 | Release automations (if Linear Releases is used) | none moves issues to Done or a stage; the contract's evidence is the gate | Settings > Team PWR > Workflows & automations > Release automations |
 
 Run `/validate-linear-settings` after the migration commit to confirm the first four with GraphQL evidence; the last is a manual check because the inspected schema exposes no read field.

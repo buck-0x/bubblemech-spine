@@ -89,7 +89,7 @@ query {
 }
 ```
 
-`children` and the outgoing `relations` (type `blocks`, where `relatedIssue` is the blocked issue) let the finish boundary find the release-scope issue this implementation issue feeds and check whether every dependency is closed. The `labels` connection is how the lifecycle reads completion scope: the contract's scope label (default `scope:release`) present means release scope; absent, or release tracking off, means implementation scope.
+`children` and the outgoing `relations` (type `blocks`, where `relatedIssue` is the blocked issue) let the finish boundary find the release-scope issue this implementation issue feeds and check whether every dependency is merged or canceled. The `labels` connection is how the lifecycle reads completion scope: the contract's scope label (default `scope:release`) present means release scope; absent, or release tracking off, means implementation scope.
 
 Spec-parent lookup (project issues whose description mentions a spec path; keep only to-spec parents as the tracker contract defines them):
 
@@ -109,6 +109,8 @@ query($after: String) {
   }
 }
 ```
+
+A blocker is not open when it has merged or been canceled. Read merged from the contract's "Promotion path", not from `state.type` alone: the blocker's `state.type` is `completed` (a completed state counts as merged), `canceled`, or the `state.name` is a non-final status on the path (every row's status except the last) or is listed under "Also merged on this team". Any other status, a mapped release stage included, counts as not merged and is reported with the status named; it is never silently treated as open or merged.
 
 Comments for question/completion deduplication and unknown-outcome recovery:
 
@@ -241,14 +243,17 @@ query {
     }) {
       nodes {
         id identifier title url
-        inverseRelations { nodes { type issue { identifier state { type } } } }
+        inverseRelations(first: 50) {
+          nodes { type issue { identifier state { name type } } }
+          pageInfo { hasNextPage endCursor }
+        }
       }
     }
   }
 }
 ```
 
-Filter client-side: a candidate is on the frontier when every `inverseRelations` node of `type` `blocks` has a blocker whose `state.type` is `completed` or `canceled`. (Relations on the blocker side appear under `relations`; relations pointing at an issue, i.e. its blockers, appear under `inverseRelations`.)
+Filter client-side: a candidate is on the frontier when every `inverseRelations` node of `type` `blocks` has a blocker that is merged or canceled. A blocker is merged when its `state.type` is `completed`, when its `state.name` is a non-final status on the contract's "Promotion path" (every row's status except the last), or when its `state.name` is listed under "Also merged on this team"; it is canceled when its `state.type` is `canceled`. A status the contract does not recognize counts as not merged and is reported. When a candidate's `hasNextPage` is true, finish its blockers with a per-issue query, `issue(id: "<candidate>") { inverseRelations(first: 50, after: $after) { nodes { type issue { identifier state { name type } } } pageInfo { hasNextPage endCursor } } }`, before deciding the candidate has no open blocker. (Relations on the blocker side appear under `relations`; relations pointing at an issue, i.e. its blockers, appear under `inverseRelations`.)
 
 Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assigneeId: null` respectively.
 
@@ -294,11 +299,154 @@ Project URL, description, and latest update (connections come back newest first,
 query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
 ```
 
-Append a line to the project description (read `description` first; send the whole new text; `LINK` is the default-branch link to `docs/agents/spine.md`):
+Append a line to the project description (read `description` first; send the whole new text; `LINK` is the entry-branch link to `docs/agents/spine.md`):
 
 ```graphql
 mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: LINK" }) { success } }
 ```
+
+## Status Action
+
+Recipes for the reads and writes `templates/status_action.py` makes (installed as `.github/scripts/status_action.py`; its Linear section is the source). Each query below is copied from the client, with the same fields, filters, and page sizes, so the reference and the script agree. The Action authenticates with a client-credentials token (see "Client-credentials token"), not a personal API key: send `Authorization: Bearer <token>`.
+
+Every connection pages. Start with variables `{"after": null}` and repeat with the previous page's `endCursor` while `hasNextPage` is true; a page that reports another page without a cursor is a failure, not the end.
+
+### Issue reads
+
+Team states (the path, role, and stage statuses are matched to these by name):
+
+```graphql
+query($id: String!, $after: String) { team(id: $id) { states(first: 100, after: $after) { nodes { id name type } pageInfo { hasNextPage endCursor } } } }
+```
+
+Every issue read selects the same fragment. Its nested connections are fetched 20 at a time; when one reports another page, finish it with a per-issue query for that field (`labels`, `children`, or `inverseRelations`, selecting what the fragment selects for it) at `first: 50`:
+
+```graphql
+fragment IssueFields on Issue {
+  id identifier description
+  team { id }
+  state { id name type }
+  labels(first: 20) { nodes { name } pageInfo { hasNextPage endCursor } }
+  children(first: 20) { nodes { identifier } pageInfo { hasNextPage endCursor } }
+  inverseRelations(first: 20) { nodes { type issue { identifier } } pageInfo { hasNextPage endCursor } }
+}
+```
+
+```graphql
+query($id: String!) { issue(id: $id) { ...IssueFields } }
+```
+
+Issues of a team in given statuses (`$states` is the list of status ids), 25 per page:
+
+```graphql
+query($team: ID!, $states: [ID!], $after: String) { issues(first: 25, after: $after, filter: { team: { id: { eq: $team } }, state: { id: { in: $states } } }) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } }
+```
+
+Issues of a project, 25 per page:
+
+```graphql
+query($id: String!, $after: String) { project(id: $id) { issues(first: 25, after: $after) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } } }
+```
+
+Read whether the app can see the team (a not-found or forbidden error, or a null `team`, means it cannot):
+
+```graphql
+query($id: String!) { team(id: $id) { id } }
+```
+
+### Issue history
+
+The issue's status changes. That `createdAt`, `fromState`, and `toState` on `IssueHistory` give each status change is documented in the schema but unconfirmed: no status change has been read through them on a live team. Entries with a null `toState` changed something else and are dropped; sort the rest oldest first by `createdAt`:
+
+```graphql
+query($id: String!, $after: String) { issue(id: $id) { history(first: 50, after: $after) { nodes { createdAt fromState { id name type } toState { id name type } } pageInfo { hasNextPage endCursor } } } }
+```
+
+### PR attachments
+
+An issue's attachments, which carry Linear's GitHub PR links and the Action's path records alike:
+
+```graphql
+query($id: String!, $after: String) { issue(id: $id) { attachments(first: 50, after: $after) { nodes { url title subtitle metadata } pageInfo { hasNextPage endCursor } } } }
+```
+
+A PR attachment's `url` is the pull request URL (`https://github.com/<owner>/<repo>/pull/<number>`). The client reads the PR's state from `metadata.status` and its merge time from `metadata.mergedAt`. Both keys are unconfirmed: they are the client's `PR_ATTACHMENT_FIELDS`, listed as open in the spec until checked against a live attachment, and nothing else reads those keys. Confirm them against a live attachment before relying on them.
+
+### Client-credentials token
+
+The Action requests its token at the start of each run, and once more after a 401:
+
+```bash
+LINEAR_TOKEN=$(curl -s https://api.linear.app/oauth/token \
+  -d grant_type=client_credentials \
+  -d scope=read,issues:create \
+  -d client_id="$LINEAR_CLIENT_ID" \
+  -d client_secret="$LINEAR_CLIENT_SECRET" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+[ -n "$LINEAR_TOKEN" ] && echo "token received"
+```
+
+The token stays in the shell variable; never echo it or run this where output is logged.
+
+- POST `https://api.linear.app/oauth/token` as `application/x-www-form-urlencoded`, with `grant_type=client_credentials` and the scope exactly `read,issues:create`. The credentials go either as the form parameters `client_id` and `client_secret` (the client sends form parameters) or as HTTP Basic (`-u "$LINEAR_CLIENT_ID:$LINEAR_CLIENT_SECRET"`, which Linear's OAuth documentation allows). The values come from the environment or the secret store; never write a real or example secret into a file, a command line shared with others, or job output.
+- The reply carries `access_token`. The token lasts 30 days and there is no refresh token: request a new one rather than refreshing.
+- The app must be installed once (README, "Linear OAuth app"): a client-credentials app that was never installed cannot read a private team, and `team(id:)` answers `Entity not found: Team`.
+- Revoking at the end of a run uses `https://api.linear.app/oauth/revoke` with the form parameter `token=<access_token>` and the header `Authorization: Bearer <access_token>`, as the client sends it. It revokes a client-credentials token (confirmed live on 2026-11-17: the token kept working for a few seconds, then returned 401); the Action treats a refusal as nothing to do.
+
+### Path record
+
+A repository's part of an issue that spans repositories is kept on the issue as an attachment whose `url` is `https://github.com/<owner>/<repo>/actions/workflows/status-action.yml`. The client relies on writing the same URL on the same issue again replacing the record; that is unconfirmed against a live workspace, as is whether the `issues:create` scope covers attachment create and update. To find every issue that carries a record from one repository, query by that URL, 25 per page:
+
+```graphql
+query($url: String!, $after: String) { attachmentsForURL(url: $url, first: 25, after: $after) { nodes { issue { ...IssueFields } } pageInfo { hasNextPage endCursor } } }
+```
+
+Deduplicate by issue `id`; an attachment with no issue is skipped. To read the records on one issue, use the issue-attachments query under "PR attachments" and keep the nodes whose `url` ends in `/actions/workflows/status-action.yml`. A record's `metadata` is `{ schema, status, atLastStep, noPart, writtenAt }` (`schema` is `1`; `writtenAt` is the writer's UTC run time and the attachment's own `updatedAt` is never used), its `title` is `Promotion path: <owner>/<repo>`, and its `subtitle` is the status, `no step reached`, or `no part`.
+
+### Status Action writes
+
+The Action writes only statuses, path records, and the Ready for Dev line. Every mutation's `success` is checked. A status write is read back, and a status that differs from the target is reported as `status changed during write: <ID> (now <status>)`. A description write is read back, and a description that does not carry the Ready for Dev tick is reported as `Ready for Dev not recorded: <ID> (description changed during write)`. A path record write is checked for `success` only; it is not read back.
+
+Set a status, then read it back:
+
+```graphql
+mutation($id: String!, $state: String!) { issueUpdate(id: $id, input: { stateId: $state }) { success } }
+```
+
+```graphql
+query($id: String!) { issue(id: $id) { state { id name type } } }
+```
+
+Set a description (the Ready for Dev tick), then read it back; send the whole new text:
+
+```graphql
+mutation($id: String!, $description: String!) { issueUpdate(id: $id, input: { description: $description }) { success } }
+```
+
+```graphql
+query($id: String!) { issue(id: $id) { description } }
+```
+
+Write a path record. `input` is `{ "issueId": "<issue id>", "url": ..., "title": ..., "subtitle": ..., "metadata": ... }` as described under "Path record". The client relies on Linear replacing the attachment that already has the same `url` on the issue; that replacement is unconfirmed (see "Path record"). So is whether the `issues:create` scope allows creating and updating an attachment; if it does not, the app needs `write`, which widens what a leaked secret allows. The client checks `success` and reads nothing back:
+
+```graphql
+mutation($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }
+```
+
+A GraphQL error comes back with a 4xx status and an `errors` array. The client reads a missing record as a message containing `entity not found` or the code `ENTITY_NOT_FOUND`, and a refused one as `forbidden` in the message, the code `FORBIDDEN`, or the extension type `forbidden`. These error shapes are unconfirmed against a live workspace.
+
+### Loops
+
+Linear Loops can write issue statuses with no person starting them. Validation lists the loops that might write path statuses, so a human can check them against the promotion path. Read them from the team and from the organization (`Team.loops` and `Organization.loops` return loop `WorkflowDefinition`s, per the 2026-10-30 research note in `docs/research/`):
+
+```graphql
+query($id: String!) { team(id: $id) { loops { nodes { id name enabled triggerType team { id key } } } } }
+```
+
+```graphql
+query { organization { loops { nodes { id name enabled triggerType team { id key } } } } }
+```
+
+The field names `loops` on `Team` and `Organization` come from the schema (`WorkflowTriggerType` lists `chat, cycle, document, initiative, issue, project, pullRequest, release, schedule, team, webhook`). The selection above, `enabled`, `triggerType`, and `team { id key }` beyond `id name`, is unconfirmed: validation needs each loop's triggers, team, and instructions to judge whether it could write path statuses, so check the field names against the schema and add the ones that carry the instructions before relying on this query. The connection arguments and page shape are unconfirmed too. Treat a failed read as "loops unknown", not as "no loops".
 
 ## Notes
 

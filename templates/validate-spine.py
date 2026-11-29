@@ -17,6 +17,14 @@ MARKER = re.compile(r"<!-- spine:begin generated from docs/agents/spine\.md vers
 LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
 
 
+CONTRACT = "docs/agents/issue-tracker.md"
+PATH_HEADING = re.compile(r"^## Promotion path\s*$", re.M)
+SEPARATOR = re.compile(r"^\|[\s:|-]+\|?\s*$")
+# Backticks optional, as the status Action reads it; the bare word `release` is the release row, not a branch.
+BRANCH_CELL = re.compile(r"^\|\s*(?:`([^`|]+)`|(?!\s*release\s*\|)([^`|]+?))\s*\|", re.I)
+USAGE = "usage: validate-spine.py BASE_SHA HEAD_SHA [--queue|--pull-request] [--base-ref REF --default-branch NAME]"
+
+
 class Invalid(Exception):
     pass
 
@@ -73,6 +81,55 @@ def entries(content):
         raise Invalid("missing spine log entries")
     return [(m.group(1), content[m.start():starts[i + 1].start() if i + 1 < len(starts) else len(content)])
             for i, m in enumerate(starts)]
+
+
+def entry_branch(base, default_branch):
+    """The first Promotion path row at base; else the default branch ("" when unknown)."""
+    try:
+        contract = file_at(base, CONTRACT)
+    except Invalid:
+        return default_branch
+    heading = PATH_HEADING.search(contract)
+    if heading:
+        # Read the section as the status Action does: it ends at the next heading of level 1 or 2,
+        # fenced code is skipped, and a table row may be indented.
+        rows, fenced = [], False
+        for line in contract[heading.end():].splitlines():
+            if line.lstrip().startswith(("```", "~~~")):
+                fenced = not fenced
+                continue
+            if fenced:
+                continue
+            if re.match(r"#{1,2}\s", line):
+                break
+            line = line.strip()
+            if line.startswith("|") and not SEPARATOR.match(line):
+                rows.append(line)
+        # rows[0] is the header; rows[1] is the first data row.
+        if len(rows) > 1 and (match := BRANCH_CELL.match(rows[1])):
+            return match.group(1) or match.group(2)
+    return default_branch
+
+
+def parse_args(argv):
+    positional, mode, options, i = [], "amendment", {}, 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("--queue", "--pull-request"):
+            mode = arg[2:]
+        elif arg in ("--base-ref", "--default-branch"):
+            if i + 1 >= len(argv):
+                raise Invalid(USAGE)
+            options[arg] = argv[i + 1]
+            i += 1
+        elif arg.startswith("--"):
+            raise Invalid(USAGE)
+        else:
+            positional.append(arg)
+        i += 1
+    if len(positional) != 2 or ("--default-branch" in options and "--base-ref" not in options):
+        raise Invalid(USAGE)
+    return positional[0], positional[1], mode, options.get("--base-ref"), options.get("--default-branch", "")
 
 
 def check(base, head, mode="amendment"):
@@ -170,9 +227,12 @@ def check(base, head, mode="amendment"):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] not in ("--queue", "--pull-request")):
-            raise Invalid("usage: validate-spine.py BASE_SHA HEAD_SHA [--queue|--pull-request]")
-        check(sys.argv[1], sys.argv[2], sys.argv[3][2:] if len(sys.argv) == 4 else "amendment")
+        base, head, mode, base_ref, default_branch = parse_args(sys.argv[1:])
+        entry = entry_branch(base, default_branch) if base_ref else ""
+        if base_ref and entry and base_ref != entry:
+            print(f"skipped: base {base_ref} is not the entry branch {entry}")
+        else:
+            check(base, head, mode)
     except (Invalid, subprocess.CalledProcessError) as error:
         print(f"spine validation failed: {error}", file=sys.stderr)
         sys.exit(1)

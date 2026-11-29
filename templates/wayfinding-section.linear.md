@@ -18,15 +18,15 @@ How `/wayfinder`'s map, tickets, blocking edges, and frontier queries are expres
 ### Blocking and the frontier
 
 - Blocking uses Linear's native `blocks` relation: the blocker issue blocks the blocked issue. When the wayfinder skill says ticket A is "blocked by" ticket B, create the relation with B as the blocker. Wire edges in a second pass after the tickets exist, since relations need real ids. Write cross-references between tickets in that same pass, with real issue URLs, never placeholders.
-- A ticket is closed when its state type is `completed` or `canceled`. A ticket is unblocked when every issue blocking it is closed. The **frontier** is the map's open, unblocked, unassigned children.
-- Query the frontier with MCP tools by listing the map's sub-issues and filtering: state type not `completed`/`canceled`, no assignee, and every `blocks` relation pointing at the ticket resolved (blocker closed). Without MCP, use the frontier recipes in `docs/agents/linear-graphql.md` (section: Wayfinding).
+- A ticket is closed when its state type is `completed` or `canceled`. A ticket is unblocked when every issue blocking it is merged or canceled, read per the contract's "Promotion path": a blocker is merged when its status is a completed state, a non-final status on that path, or a status listed under "Also merged on this team". A status the contract does not recognize counts as not merged and is reported. Wayfinding tickets close by comment, so they normally sit at a completed or canceled state; the rule matters when a ticket is blocked by implementation work. The **frontier** is the map's open, unblocked, unassigned children.
+- Query the frontier with MCP tools by listing the map's sub-issues and filtering: state type not `completed`/`canceled`, no assignee, and every `blocks` relation pointing at the ticket resolved (blocker merged or canceled, as above). Without MCP, use the frontier recipes in `docs/agents/linear-graphql.md` (section: Wayfinding).
 - The frontier renders visually in Linear: blocked sub-issues show the blocked-by icon on the map's sub-issue list, so the human sees what is takeable without opening the map.
 
 ### Claim, resolve, release
 
 - **Claim:** assign the ticket to the authenticated Linear user before any work. An open, unassigned ticket is unclaimed; unassign to release a claim you will not finish.
 - **Resolve:** post the answer as a comment on the ticket, set its state to Done, then append the context-pointer line to the map's Decisions so far. Assets (research notes, prototypes) are linked from the ticket, not pasted in.
-- **Out of scope:** when a ticket is ruled past the destination, set it to Canceled (not Done) and add the one-line gist to the map's Out of scope section, linking the ticket. Both state types count as closed for unblocking.
+- **Out of scope:** when a ticket is ruled past the destination, set it to Canceled (not Done) and add the one-line gist to the map's Out of scope section, linking the ticket. Both state types clear a blocker for the tickets it blocks (a canceled blocker counts as canceled; a completed one counts as merged).
 - **Research branches:** a research ticket's findings go on a throwaway branch named `research/<ID>-<slug>`, carrying the ticket's identifier per the branch convention. Push it, open no PR, and never merge it; link the branch from the ticket as its asset, then resolve the ticket as above.
 - Set these states manually even when the GitHub integration is installed: decision tickets resolve by comment and close, not by PR magic words.
 - The Needs Human convention above applies unchanged: a claimed HITL ticket waiting on the human goes to Needs Human with a comment stating the exact question, and stays assigned (the claim holds).

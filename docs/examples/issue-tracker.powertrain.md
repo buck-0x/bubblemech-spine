@@ -56,4 +56,4 @@ As in the template. Applied to the kind of tree such a repository has:
 
 ### Team settings while release tracking is on
 
-Required, changed by a human, never by a skill: parent auto-close off, sub-issue auto-close off, inactivity auto-close off, and no pull request or commit automation event landing in `Ready for Dev`, `Dev Acceptance`, `Ready for Production`, or `Production Acceptance` on any target branch. The default merge-to-Done rule stays for implementation issues.
+Required, changed by a human, never by a skill: parent auto-close off, sub-issue auto-close off, inactivity auto-close off, and no pull request or commit automation event landing in `Ready for Dev`, `Dev Acceptance`, `Ready for Production`, or `Production Acceptance` on any target branch. On a one-row path, the default merge-to-Done rule stays for implementation issues; a multi-row path replaces it with the rule in "Promotion path".
