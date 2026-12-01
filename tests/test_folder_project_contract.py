@@ -248,5 +248,54 @@ class OrientationTest(unittest.TestCase):
         self.assertIn("Writes nothing", self.text)
 
 
+ROWS = ("| Folder projects / local |", "| Folder projects / entry branch |", "| Folder projects / team |",
+        "| Folder projects / contract text |", "| Shared line / local |", "| Shared line / project |")
+
+
+class ValidationTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/settings-validation.md")
+
+    def row(self, name):
+        return next(line for line in self.text.splitlines() if line.startswith(name))
+
+    def test_rows_exist(self):
+        for name in ROWS:
+            self.assertIn(name, self.text)
+
+    def test_results(self):
+        self.assertIn("`N/A`", self.row(ROWS[0]))
+        self.assertIn("`FAIL`", self.row(ROWS[0]))
+        self.assertIn("listed as ignored", self.row(ROWS[0]))
+        self.assertIn("`WARN`", self.row(ROWS[1]))
+        self.assertIn("`FAIL`", self.row(ROWS[2]))
+        self.assertIn("**Which project a new item goes to.**", self.row(ROWS[3]))
+        self.assertIn("`FAIL`", self.row(ROWS[3]))
+        self.assertIn("read as `no`", self.row(ROWS[4]))
+        self.assertIn("nothing verifies it", self.row(ROWS[5]))
+
+    def test_action_failure_lines_are_listed(self):
+        body = section(self.text, "## Status Action reports")
+        for line in ("folder project ignored: <path> (<reason>)", "folder project not found: <path>",
+                     "run stopped: home project not found"):
+            self.assertIn(line, body)
+
+    def test_glossary_follows_the_new_rules(self):
+        body = section(self.text, "## Status Action reports")
+        self.assertNotIn("parent in the configured project", body)
+        self.assertIn("neither followed nor reported", body)
+
+    def test_skill_lists_the_rows_and_asks_for_its_repository(self):
+        skill = read("skills/validate-linear-settings/SKILL.md")
+        self.assertIn("Folder projects", skill)
+        self.assertIn("Shared line", skill)
+        self.assertIn("whether another repository was meant", skill)
+
+    def test_scenarios_cover_each_row(self):
+        scenarios = read("tests/settings-validation-scenarios.md")
+        for name in ROWS:
+            self.assertIn(name.strip("| "), scenarios)
+
+
 if __name__ == "__main__":
     unittest.main()
