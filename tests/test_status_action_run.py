@@ -1510,5 +1510,107 @@ class FolderProjectRunTests(RunTestCase):
         self.assertEqual(collected(dataclasses.replace(THREE_ROWS, project_shared=True))._shared, {"ENG-1", "ENG-2"})
 
 
+SHARED = dataclasses.replace(THREE_ROWS, project_shared=True)
+
+
+class SharedProjectRunTests(RunTestCase):
+    """In a project marked shared with other repositories, an approved parent is followed only when the
+    run sees this repository in its work, and `spec in another repository` needs a merge here."""
+
+    FOLLOWED = applied("ENG-30", "In Staging", "In Main")
+
+    def human(self, *sub_issues, **linear_options):
+        """A parent a person wrote and approved at In Staging, in the home project with its sub-issues."""
+        listed = {"project": ["ENG-30", *(i.identifier for i in sub_issues)]} if not linear_options else {}
+        approved = issue("ENG-30", "In Staging", description="A parent a human wrote.",
+                         children=tuple(i.identifier for i in sub_issues))
+        return FakeLinear(approved, *sub_issues, **listed, **linear_options)
+
+    def test_untied_approved_parent_in_a_shared_project_is_neither_followed_nor_reported(self):
+        linear = self.human(issue("ENG-31", "In Main"))
+        result = self.sweep(linear, FakeGitHub(), SHARED)
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
+
+    def test_the_same_parent_in_an_unshared_project_is_followed(self):
+        linear = self.human(issue("ENG-31", "In Main"))
+        result = self.sweep(linear, FakeGitHub(), THREE_ROWS)
+        self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def test_untied_approved_parent_in_a_shared_folder_project_is_not_followed(self):
+        linear = self.human(issue("ENG-31", "In Main"), folder_projects={"proj-ds": ["ENG-30", "ENG-31"]})
+        self.repo.folder_file("ui/linear-project.md", DS.replace("`no`", "`yes`"))
+        result = self.sweep(linear, FakeGitHub(), THREE_ROWS)
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
+
+    def test_approved_parent_tied_by_a_sub_issue_pr_in_the_listing(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        linear = self.human(issue("ENG-31", "In Staging"))
+        result = self.sweep(linear, FakeGitHub([first, promotion]), SHARED)
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31),
+                                               applied("ENG-31", "In Staging", "In Main", 31)], [], []))
+
+    def test_a_release_scope_sub_issues_pr_does_not_tie_the_parent(self):
+        release = self.repo.feature(32, "Fixes ENG-32", NOW - timedelta(hours=4))
+        linear = self.human(issue("ENG-31", "In Main"), issue("ENG-32", "In Progress", labels=("scope:release",)),
+                            project=["ENG-30", "ENG-31"])
+        result = self.sweep(linear, FakeGitHub([release]), SHARED)
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
+
+    def test_approved_parent_tied_by_a_part_of_pr_attached_to_it(self):
+        # The PR merged before the listing's start; Linear still attaches it to the parent.
+        merged_at = NOW - timedelta(days=60)
+        notes = merged_pr(32, "Part of ENG-30", "feature/32", "staging", UNKNOWN, UNKNOWN, merged_at)
+        linear = self.human(issue("ENG-31", "In Main"))
+        linear.attached["ENG-30"] = [pr_attachment(32, merged_at=merged_at)]
+        result = self.sweep(linear, FakeGitHub(elsewhere=[notes]), SHARED)
+        self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def test_approved_parent_tied_by_this_repositorys_path_record(self):
+        for carrier in ("ENG-30", "ENG-31"):
+            with self.subTest(carrier=carrier):
+                linear = self.human(issue("ENG-31", "In Main"))
+                linear.attached[carrier] = [record(REPO, "In Main", NOW - timedelta(hours=2))]
+                result = self.sweep(linear, FakeGitHub(), SHARED)
+                self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def test_to_spec_parent_in_a_shared_project_is_followed_without_a_tie(self):
+        linear = FakeLinear(parent("ENG-30", "In Staging", ("ENG-31",)), issue("ENG-31", "In Main"),
+                            project=["ENG-30", "ENG-31"])
+        result = self.sweep(linear, FakeGitHub(), SHARED)
+        self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def foreign(self, status):
+        """Another repository's to-spec parent in this repository's home project, with one sub-issue."""
+        spec = SPEC.replace("/org/a/", "/org/b/")
+        other = issue("ENG-40", "In Progress", labels=("agent",), description=spec, children=("ENG-41",))
+        return FakeLinear(other, issue("ENG-41", status), project=["ENG-40"])
+
+    def test_foreign_spec_line_in_a_shared_project_needs_a_merge_here(self):
+        # test_foreign_spec_report_reads_a_sub_issue_outside_the_project's arrangement, which reports.
+        self.assertEqual(self.sweep(self.foreign("Done"), FakeGitHub(), THREE_ROWS).reports,
+                         ["spec in another repository: ENG-40"])
+        self.assertEqual(self.sweep(self.foreign("Done"), FakeGitHub(), SHARED), sa.RunResult([], [], []))
+
+    def test_foreign_spec_line_in_a_shared_project_after_a_merge_here(self):
+        merged = self.repo.feature(41, "Fixes ENG-41", NOW - timedelta(hours=2))
+        result = self.sweep(self.foreign("In Review"), FakeGitHub([merged]), SHARED)
+        self.assertEqual(result, sa.RunResult([applied("ENG-41", "In Review", "In Staging", 41)],
+                                              ["spec in another repository: ENG-40"], []))
+
+    def test_ready_for_dev_is_unchanged_in_a_shared_project(self):
+        dependency = self.repo.feature(1, "Fixes ENG-1", datetime(2026, 11, 3, 9, 0, tzinfo=timezone.utc))
+
+        def swept(contract):
+            release = issue("ENG-9", "Backlog", labels=("scope:release",), description=BLOCK, children=("ENG-1",))
+            linear = FakeLinear(issue("ENG-1", "In Review"), release, project=["ENG-9"])
+            return self.sweep(linear, FakeGitHub([dependency]), contract), linear.writes
+
+        shared, unshared = swept(SHARED), swept(THREE_ROWS)
+        self.assertEqual(shared, unshared)
+        self.assertIn(applied("ENG-9", "Backlog", "Ready for Dev"), shared[0].changes)
+
+
 if __name__ == "__main__":
     unittest.main()

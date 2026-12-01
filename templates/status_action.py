@@ -1037,7 +1037,7 @@ def is_to_spec_parent(issue: Issue, repository: str) -> bool:
     line starting `Spec: ` with a commit-pinned permalink to a file under docs/specs/ of this
     repository (`owner/name`, compared case-insensitively), and no `Migrated from` provenance line. A
     permalink into another repository makes it that repository's to-spec parent, not this one's. The
-    caller keeps to the configured project's issues."""
+    caller keeps to issues on the configured team; the project does not matter."""
     if "agent" not in issue.labels or _PROVENANCE_LINE.search(issue.description):
         return False
     return any(match.group(1).casefold() == repository.casefold()
@@ -2061,6 +2061,7 @@ class _Sweep:
         self._known: dict[str, Issue | None] = {}
         self._histories: dict[str, list[Change]] = {}
         self._approved: set[str] = set()  # approved parents (`_approved_parent`) decided this run
+        self._ties: dict[str, bool] = {}  # `_tied`, by parent
         self._reaches: dict[int, Reach] = {}
         self._fetched: dict[int, PR] = {}
         self._planned: dict[str, State] = {}  # a dry run's status targets, which Ready for Dev reads
@@ -2186,7 +2187,12 @@ class _Sweep:
         repository, or a completed one), is not reported. A sub-issue counts as merged by its Linear
         status or by a merged PR here into a path branch. The line names the issue only, since job
         summaries can be public. A Linear read that fails leaves the parent unreported; this
-        informational line never fails the run."""
+        informational line never fails the run.
+
+        In a project marked shared with other repositories (`_shared`), another repository's parent
+        is expected, so the line is printed only when a sub-issue merged by a PR here: the rename or
+        transfer the line exists for. The limit: a sub-issue whose PR here merged before the listing's
+        start does not count, and nothing says so."""
         if (spec_repository(issue) is None or is_to_spec_parent(issue, self.repository) or not issue.children
                 or self.contract.scope_label in issue.labels or not self._open_on_team(issue)
                 or linear_merge_state(issue.state, self.contract) == "merged"):
@@ -2206,7 +2212,7 @@ class _Sweep:
             if linear_merge_state(child.state, self.contract) != "merged" and not here:
                 return
             merged, merged_here = True, merged_here or here
-        if not merged:
+        if not merged or (not merged_here and issue.identifier in self._shared):
             return
         if not merged_here:
             owner = spec_repository(issue).casefold()
@@ -2459,14 +2465,47 @@ class _Sweep:
 
         "No PR of its own" is read from what Linear shows. An issue another repository's Action moved
         onto the path with neither an attachment nor a record here looks approved, so on a team
-        shared by several repositories keep the GitHub integration on (spec Deviations, 2026-11-13)."""
+        shared by several repositories keep the GitHub integration on (spec Deviations, 2026-11-13).
+
+        In a project marked shared with other repositories (`_shared`), another repository's approved
+        parent is expected, so one is followed only when the run sees this repository in its work
+        (`_tied`). An untied one is not followed and not reported: a person sets its status, as they
+        set the first one. The limit: sub-issues whose PRs here all merged before the listing's start,
+        with nothing attached to the parent and no record, do not tie it, and nothing says so. A
+        to-spec parent of this repository needs no tie (`_follows_sub_issues`)."""
         if not issue.children or own.prs or own.open_prs or self.order.step_index(issue.state) is None:
             return False
         if any(r.repository != self.repository and not r.no_part for r in records):
             return False
         if any(pr.repository != self.repository and pr.state in ("open", "merged") for pr in linked):
             return False
-        return self._own_attached_pr(issue, linked) is None
+        if self._own_attached_pr(issue, linked) is not None:
+            return False
+        return issue.identifier not in self._shared or self._tied(issue, linked)
+
+    def _tied(self, issue: Issue, linked: Sequence[LinkedPR]) -> bool:
+        """Whether the run sees this repository in a parent's work, which a shared project asks for
+        before an approved parent is followed. Any of: this repository's path record on the parent or
+        on a sub-issue; a sub-issue's PR of this repository, open or merged, that Linear attaches to
+        the parent (`_sub_issue_pr`); an open or merged evidence PR of this repository, in the run's
+        listing, for one of its implementation-scope sub-issues. Decided once per parent, since
+        `_approved_parent` is asked before and after the cap."""
+        identifier = issue.identifier
+        if identifier not in self._ties:
+            self._ties[identifier] = (
+                not self._recorded.isdisjoint((identifier, *issue.children))
+                or any(pr.repository == self.repository and pr.state in ("open", "merged")
+                       and self._sub_issue_pr(self._pr(pr.number), issue) for pr in linked)
+                or any(self._works_sub_issue(child_id) for child_id in issue.children))
+        return self._ties[identifier]
+
+    def _works_sub_issue(self, child_id: str) -> bool:
+        """A listed PR of this repository, open or merged, closes this implementation-scope sub-issue.
+        The sub-issue is read only when such a PR exists; one gone from Linear does not count."""
+        if child_id not in self._merged_by_id and child_id not in self._open_by_id:
+            return False
+        child = self._lookup(child_id)
+        return child is not None and self.contract.scope_label not in child.labels
 
     def _own_attached_pr(self, issue: Issue, linked: Sequence[LinkedPR]) -> int | None:
         """The first open or merged PR attached here that is the parent's own work: not a sub-issue's
