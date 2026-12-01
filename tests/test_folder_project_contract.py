@@ -39,6 +39,19 @@ def section(text, heading):
     return "".join(out)
 
 
+def subsection(text, heading):
+    """Body of a level-3 section of a reference, ignoring headings inside fenced code."""
+    start = text.index("\n" + heading + "\n") + len(heading) + 1
+    out, fenced = [], False
+    for line in text[start:].splitlines(keepends=True):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and line.startswith(("## ", "### ")):
+            break
+        out.append(line)
+    return "".join(out)
+
+
 class FolderTemplateTest(unittest.TestCase):
     def setUp(self):
         self.text = FOLDER_TEMPLATE.read_text()
@@ -295,6 +308,34 @@ class ValidationTest(unittest.TestCase):
         scenarios = read("tests/settings-validation-scenarios.md")
         for name in ROWS:
             self.assertIn(name.strip("| "), scenarios)
+
+
+class SetupTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/setup-linear-tracking/SKILL.md")
+
+    def test_step_one_confirms_the_target(self):
+        body = subsection(self.text, "### 1. Verify Linear access")
+        self.assertIn("references/target-repo.md", body)
+        self.assertIn("gets a yes before it provisions anything", body)
+
+    def test_folder_step_follows_extra_projects(self):
+        self.assertLess(self.text.index("### 5b. Offer extra work projects"),
+                        self.text.index("### 5e. Offer folder projects"))
+        body = subsection(self.text, "### 5e. Offer folder projects")
+        for phrase in ("Default none", "same team", "references/folder-projects.md", "never infers",
+                       "Shared with other repositories"):
+            self.assertIn(phrase, body)
+
+    def test_step_six_stages_and_lands_the_folder_files(self):
+        body = subsection(self.text, "### 6. Write the config files")
+        self.assertIn("{{PROJECT_SHARED}}", body)
+        self.assertIn("linear-project.md", body)
+        self.assertIn("contract-only PR", body)
+        self.assertIn("any folder file", body)
+
+    def test_common_mistakes_tells_extras_from_folder_projects(self):
+        self.assertIn("a folder file is for creating", self.text.lower())
 
 
 if __name__ == "__main__":
