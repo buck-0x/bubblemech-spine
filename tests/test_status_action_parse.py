@@ -1,5 +1,6 @@
 """Contract parsing for the status Action (templates/status_action.py)."""
 
+import dataclasses
 import pathlib
 import re
 import sys
@@ -216,6 +217,29 @@ class ContractDetailTest(unittest.TestCase):
         for name, bad in broken.items():
             with self.subTest(name), self.assertRaises(sa.ContractError):
                 sa.parse_contract(bad, "main")
+
+
+class SharedLineTest(unittest.TestCase):
+    LINE = "- Shared with other repositories:"
+
+    def shared(self, line):
+        kept = [l for l in contract_text(None).splitlines() if not l.startswith(self.LINE)]
+        if line is not None:
+            kept.insert(next(i for i, l in enumerate(kept) if l.startswith("- Project:")) + 1, line)
+        return sa.parse_contract("\n".join(kept) + "\n", "main").project_shared
+
+    def test_yes_in_any_case_with_or_without_backticks_is_shared(self):
+        for value in ("`yes`", "yes", "`YES`", "Yes"):
+            self.assertTrue(self.shared(f"{self.LINE} {value}"), value)
+
+    def test_anything_else_is_not_shared(self):
+        for line in (None, f"{self.LINE} `no`", f"{self.LINE} `{{{{PROJECT_SHARED}}}}`",
+                     f"{self.LINE} `sometimes`", self.LINE):
+            self.assertFalse(self.shared(line), line)
+
+    def test_field_is_last_and_defaults_to_false(self):
+        field = dataclasses.fields(sa.Contract)[-1]
+        self.assertEqual((field.name, field.default), ("project_shared", False))
 
 
 if __name__ == "__main__":

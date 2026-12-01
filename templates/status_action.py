@@ -83,6 +83,7 @@ class Contract:
     stages: dict[str, str]  # mapped release stage -> status; no `none` rows, no Done row
     scope_label: str  # "" when release tracking is off, so no label set contains it
     secret_store: str
+    project_shared: bool = False  # other repositories use the home project too
 
     @property
     def entry_branch(self) -> str:
@@ -255,6 +256,8 @@ def parse_contract(text: str, default_branch: str) -> Contract:
     integration = _plain(issues.get("GitHub integration installed", ""))
     if integration not in ("true", "false"):
         raise ContractError("'GitHub integration installed' must read `true` or `false`")
+    # Never an error: an absent line, an unexpanded placeholder, and any other value read as not shared.
+    project_shared = _plain(issues.get("Shared with other repositories", "")).lower() == "yes"
 
     scope = _section(text, "## Completion scope and release stages")
     if scope is None:
@@ -300,6 +303,7 @@ def parse_contract(text: str, default_branch: str) -> Contract:
         stages=stages,
         scope_label=scope_label,
         secret_store=secret_store,
+        project_shared=project_shared,
     )
 
 
