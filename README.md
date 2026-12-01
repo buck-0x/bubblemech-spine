@@ -99,7 +99,7 @@ For a local checkout, point the marketplace at the directory instead: `/plugin m
 
 ### Prerequisites
 
-Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. This plugin packages skills, templates, and references; configure Linear access separately. Install any framework skills you want to use (such as `to-tickets` or `wayfinder`) separately as well. The mattpocock-skills binding was last checked against mattpocock-skills 1.3.1 plus the unreleased changes on its `main` branch through 2026-10-09.
+Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. This plugin packages skills, templates, and references; configure Linear access separately. Install any framework skills you want to use (such as `to-tickets` or `wayfinder`) separately as well. The mattpocock-skills binding was last checked against mattpocock-skills 1.3.2 plus the unreleased changes on its `main` branch through 2026-11-27.
 
 Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
 
