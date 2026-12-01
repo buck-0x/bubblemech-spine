@@ -47,6 +47,7 @@ def contract_text(path, release_tracking=False, default_branch="main"):
         "TEAM_ID": "team-1",
         "PROJECT_NAME": "Proj",
         "PROJECT_ID": "proj-1",
+        "PROJECT_SHARED": "no",
         "GITHUB_INTEGRATION": "true",
         "DEFAULT_BRANCH": default_branch,
         "RELEASE_TRACKING": "on" if release_tracking else "off",

@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "templates"))
 import status_action as sa  # noqa: E402
 
 FOLDER_TEMPLATE = ROOT / "templates/folder-project.md"
+TRACKER = ROOT / "templates/issue-tracker.linear.md"
 DASHES = (chr(0x2014), chr(0x2013))
 
 
@@ -121,6 +122,69 @@ class FolderReferenceTest(unittest.TestCase):
         for path in ("references/folder-projects.md", "templates/folder-project.md"):
             for dash in DASHES:
                 self.assertNotIn(dash, read(path), path)
+
+
+class ContractTemplateTest(unittest.TestCase):
+    def setUp(self):
+        self.text = TRACKER.read_text()
+        self.where = section(self.text, "## Where issues live")
+
+    def test_opening_paragraph_names_this_repository(self):
+        opening = self.text[:self.text.index("## Where issues live")]
+        self.assertIn("relative to this repository's root", opening)
+        self.assertIn("whatever directory the session started in", opening)
+
+    def test_shared_line_follows_the_project_line(self):
+        lines = self.where.splitlines()
+        index = next(i for i, l in enumerate(lines) if l.startswith("- Project:"))
+        self.assertEqual(lines[index + 1], "- Shared with other repositories: `{{PROJECT_SHARED}}`")
+
+    def test_routing_paragraph(self):
+        self.assertIn("unless a folder project receives it or it follows this repository's to-spec parent", self.where)
+        lead = "**Which project a new item goes to.**"
+        self.assertIn(lead, self.where)
+        routing = self.where[self.where.index(lead):]
+        for phrase in ("with no question", "linear-project.md", "# Linear project for this folder",
+                       "git ls-files ':(glob)**/linear-project.md'",
+                       "git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
+                       "An existing issue keeps its project", "one question before the write",
+                       "SYNC-TODO: confirm project for <ID>", "same team"):
+            self.assertIn(phrase, routing)
+        self.assertLess(routing.index("with no question"), routing.index("linear-project.md"))
+
+    def test_parent_is_defined_by_team_and_permalink(self):
+        body = section(self.text, "## Publishing specs (to-spec)")
+        self.assertIn("an issue on the configured team", body)
+        self.assertNotIn("an issue in the configured project", body)
+        self.assertIn("without regard to case", body)
+
+    def test_no_sentence_says_the_configured_project(self):
+        self.assertNotIn("the configured project", self.text)
+
+    def test_creation_and_search_wording(self):
+        self.assertIn('the project the rules under "Where issues live" give', self.text)
+        self.assertIn("this repository's projects", self.text)
+
+    def test_fallback_is_in_this_repository(self):
+        body = section(self.text, "## How to talk to Linear")
+        self.assertIn("this repository's `.scratch/", body)
+
+    def test_retry_check_matches_title_and_parent(self):
+        body = section(self.text, "## Retiring specs and plans")
+        self.assertIn("whose preface names this parent issue's URL", body)
+        self.assertNotIn("caught by title dedup", body)
+
+    def test_inserted_sections(self):
+        spine = read("templates/spine-section.linear.md")
+        self.assertGreaterEqual(spine.count("for this repository"), 2)
+        wayfinding = read("templates/wayfinding-section.linear.md")
+        self.assertIn("this repository's projects", wayfinding)
+        self.assertIn("confirmed with your human partner", wayfinding)
+        self.assertNotIn("the configured project", wayfinding)
+
+    def test_examples_carry_the_shared_line(self):
+        for path in ("docs/examples/issue-tracker.simple.md", "docs/examples/issue-tracker.powertrain.md"):
+            self.assertRegex(read(path), r"(?m)^- Shared with other repositories: `(yes|no)`$", path)
 
 
 if __name__ == "__main__":

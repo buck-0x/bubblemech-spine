@@ -4,13 +4,13 @@ How `/wayfinder`'s map, tickets, blocking edges, and frontier queries are expres
 
 ### The map
 
-- The map is one Linear issue on the configured team, labelled `wayfinder:map`, in the configured project. Its body carries the wayfinder skill's map sections (Destination, Notes, Decisions so far, Not yet specified, Out of scope).
-- Find a live map by label: open issues in the configured project labelled `wayfinder:map`. More than one open map is legitimate (one per effort); ask which one when the human has not named it.
+- The map is one Linear issue on the configured team, labelled `wayfinder:map`, created in the project the rules under "Where issues live" give: a map names no paths, so with any folder file it takes one question unless your human partner has named the project. Its body carries the wayfinder skill's map sections (Destination, Notes, Decisions so far, Not yet specified, Out of scope).
+- Find a live map by label: open issues labelled `wayfinder:map` in this repository's projects. More than one open map is legitimate (one per effort); ask which one when your human partner has not named it. A map found in a project shared with other repositories is confirmed with your human partner before it is worked, even when it is the only one.
 - Updating the map body (appending to Decisions so far, editing the fog sections) is an issue description update. Re-read the map immediately before updating it; other sessions edit it concurrently.
 
 ### Tickets
 
-- Each ticket is a sub-issue of the map (`parentId` = the map issue). The Linear identifier is its identity; refer to it by title with the Linear URL wrapped in the name, never by a bare identifier.
+- Each ticket is a sub-issue of the map (`parentId` = the map issue), created in the project the rules under "Where issues live" give for children. The Linear identifier is its identity; refer to it by title with the Linear URL wrapped in the name, never by a bare identifier.
 - Each ticket carries exactly one `wayfinder:<type>` label: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, or `wayfinder:task`. Create these labels (and `wayfinder:map`) on the team on demand if missing; never rename existing wayfinder labels.
 - The map and every ticket also carry the `agent` label, the provenance label this tracker contract requires on agent-created issues. It is this binding's one addition to the wayfinder skill's rule that `wayfinder:` labels are the only labels: never add a triage label such as `ready-for-agent`, since decision tickets are not implementation work.
 - **Create map children unassigned.** The publishing convention above (self-assign at creation) does not apply to wayfinder tickets: the assignee is the claim, and pre-assigning would make every ticket read as claimed and empty the frontier.

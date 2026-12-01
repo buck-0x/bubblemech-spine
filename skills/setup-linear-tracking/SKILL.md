@@ -83,6 +83,7 @@ This skill never creates the OAuth app, never stores the secret, and never chang
 1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting every placeholder; none may remain:
    - `{{TEAM_KEY}}`, `{{TEAM_ID}}`: the team derived in step 2
    - `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`: the project confirmed in step 2
+   - `{{PROJECT_SHARED}}`: `yes` when your human partner says other repositories also create in the home project, otherwise `no`
    - `{{EXTRA_PROJECTS}}`: step 5b's picks as `` `<name>` (id `<id>`) `` entries separated by commas, or `none`
    - `{{GITHUB_INTEGRATION}}`: step 4's `true` or `false`
    - `{{TEAM_PROPERTY}}`, `{{PROJECT_PROPERTY}}`: the property names recorded in step 1a, or `none`

@@ -51,7 +51,7 @@ class TemplateTest(unittest.TestCase):
 
     def test_placeholders(self):
         found = set(re.findall(r"\{\{([A-Z_]+)\}\}", self.text))
-        self.assertLessEqual({"TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID",
+        self.assertLessEqual({"TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID", "PROJECT_SHARED",
                               "GITHUB_INTEGRATION", "RELEASE_TRACKING", "DEFAULT_BRANCH"}, found)
         setup = read("skills/setup-linear-tracking/SKILL.md")
         step6 = setup[setup.index("### 6. Write the config files"):setup.index("### 7.")]
