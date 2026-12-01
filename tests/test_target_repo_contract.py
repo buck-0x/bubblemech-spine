@@ -6,6 +6,7 @@ exercise Linear or GitHub, or run an agent.
 """
 
 import pathlib
+import re
 import unittest
 
 
@@ -119,6 +120,34 @@ class PointerTest(unittest.TestCase):
                      "templates/tracking-block.agents.md"):
             for dash in DASHES:
                 self.assertNotIn(dash, read(path), path)
+
+
+class FundamentalsTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/fundamentals.md")
+
+    def test_config_as_flag_is_per_repository(self):
+        body = section(self.text, "## Config-as-flag")
+        for phrase in ("when work first belongs to it", "a repository without one is untracked",
+                       "one home project", "another project of the same team",
+                       "except what a folder project receives or what follows this repository's to-spec parent"):
+            self.assertIn(phrase, body)
+        self.assertNotIn("one repo binds to exactly one project", self.text)
+
+    def test_retired_spec_document_follows_its_parent(self):
+        row = next(line for line in section(self.text, "## Entity mapping").splitlines()
+                   if line.startswith("| Retired spec"))
+        self.assertIn("its parent issue's project", row)
+        self.assertIn("otherwise in the home project", row)
+        self.assertNotIn("in the project,", row)
+
+    def test_pointers(self):
+        for heading in ("## Lifecycle skill and activation", "## Escalation criteria"):
+            self.assertIn("home pointer", section(self.text, heading), heading)
+
+    def test_counts_do_not_change(self):
+        self.assertIn("ten invariants", self.text)
+        self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 11)
 
 
 if __name__ == "__main__":
