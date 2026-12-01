@@ -218,5 +218,35 @@ class GraphqlTest(unittest.TestCase):
         self.assertIn("this repository's projects", self.text)
 
 
+class OrientationTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/orient-spine/SKILL.md")
+
+    def test_opening_step_and_question(self):
+        self.assertIn("references/target-repo.md", self.text)
+        self.assertIn("whether another repository was meant", self.text)
+
+    def test_reads_every_project(self):
+        for phrase in ("git ls-files ':(glob)**/linear-project.md'", "this repository's projects",
+                       "`Project` column", "folder project not on entry branch: <path>",
+                       "folder project missing here: <path>"):
+            self.assertIn(phrase, self.text)
+        self.assertNotIn("scoped to the home project", self.text)
+
+    def test_claim_check_in_a_shared_project(self):
+        body = self.text[self.text.index("### 3. Claim check"):self.text.index("### 4.")]
+        for phrase in ("claimed, no branch here", "/pull/", "path record", "`Spec:` permalink",
+                       "team id"):
+            self.assertIn(phrase, body)
+        self.assertNotIn("assigned to the viewer", body)
+
+    def test_offer_skips_the_neutral_class(self):
+        body = self.text[self.text.index("### 6. Offers, after the briefing"):]
+        self.assertIn("claimed, no branch here", body)
+
+    def test_writes_nothing(self):
+        self.assertIn("Writes nothing", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()
