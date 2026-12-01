@@ -186,5 +186,23 @@ class LifecycleSkillTest(unittest.TestCase):
         self.assertIn("-R <owner>/<name>", read("references/pr-review.md"))
 
 
+class SpineSkillsTest(unittest.TestCase):
+    def test_opening_step_and_back_link(self):
+        for path in ("skills/setup-spine/SKILL.md", "skills/amend-spine/SKILL.md"):
+            text = read(path)
+            self.assertIn("references/target-repo.md", text, path)
+            self.assertIn("whether another repository was meant", text, path)
+            self.assertIn("Project spine (<owner>/<name>): <link>", text, path)
+
+    def test_an_old_line_counts_or_is_left_alone(self):
+        for path in ("skills/setup-spine/SKILL.md", "skills/amend-spine/SKILL.md"):
+            text = read(path)
+            self.assertIn("counts as present", text, path)
+            self.assertIn("left alone", text, path)
+
+    def test_back_link_goes_on_the_home_project_only(self):
+        self.assertIn("home project only", read("skills/setup-spine/SKILL.md"))
+
+
 if __name__ == "__main__":
     unittest.main()
