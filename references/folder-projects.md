@@ -70,7 +70,7 @@ The project is always passed explicitly at creation.
 
 ## Shared projects
 
-The contract's "Where issues live" and each folder file carry `Shared with other repositories: yes` or `no`. An absent line, or any other value, reads as `no`. The line is your human partner's statement: nothing is stored per issue, no list of the other repositories is kept, and no other repository is read. In a project marked `yes`:
+The contract's "Where issues live" and each folder file carry `Shared with other repositories: yes` or `no`. `yes` is read without regard to case, with or without backticks. An absent line, or any other value, reads as `no`. The line is your human partner's statement: nothing is stored per issue, no list of the other repositories is kept, and no other repository is read. In a project marked `yes`:
 
 **Orientation.** An In Progress or Needs Human issue is tied to this repository when any of these holds:
 
