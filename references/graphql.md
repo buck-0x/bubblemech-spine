@@ -342,10 +342,10 @@ Issues of a team in given statuses (`$states` is the list of status ids), 25 per
 query($team: ID!, $states: [ID!], $after: String) { issues(first: 25, after: $after, filter: { team: { id: { eq: $team } }, state: { id: { in: $states } } }) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } }
 ```
 
-Issues of a project, 25 per page:
+Issues of a project, 25 per page. A not-found error, a null `project`, or `trashed: true` (Linear keeps a deleted project in the trash for 30 days) means Linear has no such project, which is not an outage:
 
 ```graphql
-query($id: String!, $after: String) { project(id: $id) { issues(first: 25, after: $after) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } } }
+query($id: String!, $after: String) { project(id: $id) { trashed issues(first: 25, after: $after) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } } }
 ```
 
 Read whether the app can see the team (a not-found or forbidden error, or a null `team`, means it cannot):

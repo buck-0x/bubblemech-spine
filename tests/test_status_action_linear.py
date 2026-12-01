@@ -279,6 +279,42 @@ class ReadTests(unittest.TestCase):
                            data({"project": {"issues": page([issue_node("ENG-2")])}}))
         self.assertEqual([i.identifier for i in linear.project_issues("proj")], ["ENG-1", "ENG-2"])
 
+    def test_project_issues_tells_a_missing_project_from_an_outage(self):
+        for reply in (data({"project": None}), {"errors": [{"message": "Entity not found: Project"}]},
+                      data({"project": {"trashed": True, "issues": page([issue_node("ENG-1")])}})):
+            linear, _ = client(reply)
+            with self.assertRaises(sa.ProjectNotFound):
+                linear.project_issues("gone")
+        linear, _ = client({"errors": [{"message": "Internal server error"}]})
+        with self.assertRaises(sa.LinearUnavailable) as caught:
+            linear.project_issues("proj")
+        self.assertNotIsInstance(caught.exception, sa.ProjectNotFound)
+
+    def test_project_issues_lists_a_project_that_is_not_trashed(self):
+        linear, opener = client(data({"project": {"trashed": False, "issues": page([issue_node("ENG-1")])}}))
+        self.assertEqual([i.identifier for i in linear.project_issues("proj")], ["ENG-1"])
+        self.assertIn("project(id: $id) { trashed issues(", opener.body(1)["query"])
+
+    def test_a_project_trashed_between_pages_is_not_found(self):
+        linear, _ = client(data({"project": {"trashed": False, "issues": page([issue_node("ENG-1")], "p")}}),
+                           data({"project": {"trashed": True, "issues": page([issue_node("ENG-2")])}}))
+        with self.assertRaises(sa.ProjectNotFound):
+            linear.project_issues("proj")
+
+    def test_project_not_found_is_still_a_linear_failure(self):
+        self.assertTrue(issubclass(sa.ProjectNotFound, sa.LinearUnavailable))
+
+    def test_spec_parents_filters_by_team_id_open_state_and_permalink_prefix(self):
+        linear, opener = client(data({"issues": page([issue_node("ENG-1")], "p1")}),
+                                data({"issues": page([issue_node("ENG-2")])}))
+        self.assertEqual([i.identifier for i in linear.spec_parents("team-1", "Org/A")], ["ENG-1", "ENG-2"])
+        body = opener.body(1)
+        for fragment in ("containsIgnoreCase", "nin", "team"):
+            self.assertIn(fragment, body["query"])
+        self.assertEqual(body["variables"]["team"], "team-1")
+        self.assertEqual(body["variables"]["needle"], "Spec: https://github.com/Org/A/blob/")
+        self.assertEqual(opener.body(2)["variables"]["after"], "p1")
+
     def test_history_maps_states_and_time(self):
         a = {"id": "a", "name": "Todo", "type": "unstarted"}
         b = {"id": "b", "name": "In Progress", "type": "started"}

@@ -1427,6 +1427,11 @@ class _Rejected(LinearUnavailable):
         self.kind = kind
 
 
+class ProjectNotFound(LinearUnavailable):
+    """Linear answered, and it has no such project: a not-found error, a null project, or a project
+    in the trash. Not an outage, so a caller can go on without this one project."""
+
+
 def _reply_shape(method):
     """Make a LinearClient method raise LinearUnavailable for a reply of an unexpected shape: a missing
     key (team, nodes, pageInfo, state, a field), or a null or wrong type where an object or a list
@@ -1680,9 +1685,38 @@ class LinearClient:
 
     @_reply_shape
     def project_issues(self, project_id: str) -> list[Issue]:
-        query = ("query($id: String!, $after: String) { project(id: $id) { issues(first: %d, after: $after) "
+        """Every issue of a project. Raises ProjectNotFound when Linear has no such project: a
+        not-found error, a null project, or one in the trash, where Linear keeps a deleted project
+        for 30 days and may still return it."""
+        query = ("query($id: String!, $after: String) { project(id: $id) { trashed issues(first: %d, after: $after) "
                  "{ nodes { ...IssueFields } %s } } }\n%s" % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
-        nodes = self._pages(query, {"id": project_id}, lambda d: d["project"]["issues"] if d.get("project") else None)
+        missing = "Linear returned no such project"
+
+        def issues(reply: dict) -> dict:
+            project = reply.get("project")
+            if project is None or project.get("trashed"):
+                raise ProjectNotFound(missing)
+            return project["issues"]
+
+        try:
+            nodes = self._pages(query, {"id": project_id}, issues)
+        except _Rejected as error:
+            if error.kind == "not_found":
+                raise ProjectNotFound(missing) from None
+            raise
+        return self._issues(nodes)
+
+    @_reply_shape
+    def spec_parents(self, team_id: str, repository: str) -> list[Issue]:
+        """Every open issue on the team whose description contains a `Spec:` permalink prefix for
+        `repository` (`owner/name`), matched without regard to case, whatever project it is in. The
+        filter is a substring match, so the caller still applies is_to_spec_parent."""
+        query = ("query($team: ID!, $needle: String!, $after: String) { issues(first: %d, after: $after, filter: "
+                 '{ team: { id: { eq: $team } }, state: { type: { nin: ["completed", "canceled"] } }, '
+                 "description: { containsIgnoreCase: $needle } }) { nodes { ...IssueFields } %s } }\n%s"
+                 % (_ISSUE_PAGE, _PAGE_INFO, _ISSUE_FIELDS))
+        needle = f"Spec: https://github.com/{repository}/blob/"
+        nodes = self._pages(query, {"team": team_id, "needle": needle}, lambda d: d["issues"])
         return self._issues(nodes)
 
     @_reply_shape
