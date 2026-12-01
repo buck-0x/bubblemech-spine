@@ -288,14 +288,15 @@ git commit -m "feat(status-action): parse folder project files and list tracked 
 **Interfaces:**
 - Consumes: Task 1 items 1 and 2.
 - Produces:
-  - `class ProjectNotFound(LinearUnavailable)`, raised by `project_issues` when Linear answers `project: null` or rejects with kind `not_found`;
+  - `class ProjectNotFound(LinearUnavailable)`, raised by `project_issues` when Linear answers `project: null`, rejects with kind `not_found`, or returns a project whose `trashed` is true (Task 1 item 2: a deleted project stays in the trash for 30 days and may still be returned);
   - `LinearClient.spec_parents(team_id: str, repository: str) -> list[Issue]`: every open issue on the team whose description contains `Spec: https://github.com/<repository>/blob/` without regard to case. The prefix is the one `_SPEC_PERMALINK_LINE` matches; callers still apply `is_to_spec_parent`.
 
 - [ ] **Step 1: Write the failing tests** in class `ReadTests`
 
 ```python
     def test_project_issues_tells_a_missing_project_from_an_outage(self):
-        for reply in (data({"project": None}), {"errors": [{"message": "Entity not found: Project"}]}):
+        for reply in (data({"project": None}), {"errors": [{"message": "Entity not found: Project"}]},
+                      data({"project": {"trashed": True, "issues": page([issue_node("ENG-1")])}})):
             linear, _ = client(reply)
             with self.assertRaises(sa.ProjectNotFound):
                 linear.project_issues("gone")
@@ -321,7 +322,7 @@ git commit -m "feat(status-action): parse folder project files and list tracked 
 
 - [ ] **Step 2: Run to verify failure:** `python3 -m unittest tests.test_status_action_linear -v`. Expected: `AttributeError: module 'status_action' has no attribute 'ProjectNotFound'`.
 
-- [ ] **Step 3: Implement.** In `project_issues`, catch `_Rejected` with kind `not_found` and a null `project` on any page, raising `ProjectNotFound("Linear returned no such project")`; every other failure propagates unchanged. `spec_parents` follows `issues_in_states`: one paged `issues` query with `$team: ID!`, `$needle: String!`, `$after: String`, the filter `{ team: { id: { eq: $team } }, state: { type: { nin: ["completed", "canceled"] } }, description: { containsIgnoreCase: $needle } }`, the `IssueFields` fragment, and `@_reply_shape`.
+- [ ] **Step 3: Implement.** In `project_issues`, add `trashed` to the project's selection, and catch `_Rejected` with kind `not_found`, a null `project` on any page, and a project whose `trashed` is true, raising `ProjectNotFound("Linear returned no such project")`; every other failure propagates unchanged. A reply without `trashed`, or with it null or false, is a live project, so the existing fixtures need no change. `spec_parents` follows `issues_in_states`: one paged `issues` query with `$team: ID!`, `$needle: String!`, `$after: String`, the filter `{ team: { id: { eq: $team } }, state: { type: { nin: ["completed", "canceled"] } }, description: { containsIgnoreCase: $needle } }`, the `IssueFields` fragment, and `@_reply_shape`.
 
 - [ ] **Step 4: Run to verify pass:** the same command, then the whole suite. `test_project_issues_paginates` must still pass.
 
