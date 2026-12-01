@@ -9,4 +9,6 @@ Read from setup or migration before proposing or editing the repository's `AGENT
 
 The pointer asks agents to use the skill; it is not a runtime hook or a guarantee of automatic invocation. Existing repositories obtain it by re-running migration, even when their tracker contract otherwise needs no change.
 
-In Claude Code, verify AGENTS.md is loaded (`/memory`); an existing CLAUDE.md or instruction-file setting can suppress it. If it is absent from context, report the README prerequisite and use explicit lifecycle invocation until loading is configured. Installing the block alone is not evidence that the app loaded it.
+In Claude Code, verify AGENTS.md is loaded (`/memory`) in a session that started in that repository; an existing CLAUDE.md or instruction-file setting can suppress it. If it is absent from context, report the README prerequisite and use explicit lifecycle invocation until loading is configured. Installing the block alone is not evidence that the app loaded it.
+
+A session that started in another repository, such as a home repository that reaches this one, is not expected to have this block in context. Routing there rests on the lifecycle skill's description and on the optional `templates/home-block.agents.md`, which your human partner copies into the home repository's `AGENTS.md`; setup and migration do not install it.

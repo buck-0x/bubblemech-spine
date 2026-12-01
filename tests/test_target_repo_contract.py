@@ -1,0 +1,125 @@
+"""Phrase-level consistency checks for the target-repository surfaces.
+
+These catch a renamed section, a dropped rule, a command form that changed, or a
+pointer that lost its markers. They do not read the instructions for meaning,
+exercise Linear or GitHub, or run an agent.
+"""
+
+import pathlib
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+DASHES = (chr(0x2014), chr(0x2013))
+
+
+def read(path):
+    return (ROOT / path).read_text()
+
+
+def section(text, heading):
+    """Body of a level-2 section, ignoring headings inside fenced code."""
+    start = text.index(heading)
+    lines = text[start + len(heading):].splitlines(keepends=True)
+    out, fenced = [], False
+    for line in lines:
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and line.startswith("## "):
+            break
+        out.append(line)
+    return "".join(out)
+
+
+class ReferenceTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/target-repo.md")
+
+    def test_headings(self):
+        for heading in ("## Resolve the target", "## Run against the target", "## Check where writes land",
+                        "## Per session and per target", "## One issue in several repositories",
+                        "## Ids Linear does not return", "## Each skill's opening step"):
+            self.assertIn(heading, self.text)
+
+    def test_commands(self):
+        for command in ("git -C <directory> rev-parse --show-toplevel",
+                        "git rev-parse --path-format=absolute --git-common-dir",
+                        "git -C <target root> diff --cached --name-only", "git check-ignore -q",
+                        "-R <owner>/<name>", "repos/<owner>/<name>/", "--hostname <host>"):
+            self.assertIn(command, self.text)
+
+    def test_a_cd_is_not_one_of_the_forms(self):
+        body = section(self.text, "## Run against the target")
+        self.assertIn("A `cd` is not one of the forms", body)
+        self.assertNotRegex(self.text, r"(?m)^\s*cd \S")
+
+    def test_event_without_a_path_and_the_question(self):
+        body = section(self.text, "## Resolve the target")
+        for phrase in ("nearest existing ancestor", "the target already used for that issue in this session",
+                       "asks which repository the issue is being worked in", "never matched by similarity"):
+            self.assertIn(phrase, body)
+
+    def test_span_check_reads_every_contract(self):
+        body = section(self.text, "## One issue in several repositories")
+        for phrase in ("GitHub integration installed: true", "one issue per repository",
+                       "spans repositories: <ID> (no record from <repository>)"):
+            self.assertIn(phrase, body)
+
+    def test_id_rules_and_both_next_steps(self):
+        body = section(self.text, "## Ids Linear does not return")
+        for phrase in ("team *id*", "never a key or a name", "the identifier Linear returns",
+                       "sign in there", "validate-linear-settings", "migrate-linear-tracking"):
+            self.assertIn(phrase, body)
+
+    def test_every_skill_has_an_opening_step(self):
+        body = section(self.text, "## Each skill's opening step")
+        for skill in ("linear-tracking", "orient-spine", "setup-linear-tracking", "migrate-linear-tracking",
+                      "validate-linear-settings", "setup-spine", "amend-spine"):
+            self.assertIn("`%s`" % skill, body)
+        self.assertIn("whether another repository was meant", body)
+
+    def test_fallback_is_under_the_target(self):
+        body = section(self.text, "## Per session and per target")
+        for phrase in ("<target>/.scratch/<feature-slug>/issues/", "stage nothing", "SYNC-TODO:"):
+            self.assertIn(phrase, body)
+
+    def test_a_target_outside_the_session_is_granted_first(self):
+        body = section(self.text, "## Run against the target")
+        for phrase in ("--add-dir", "never worked around", "may ask for approval where plain `git` does not"):
+            self.assertIn(phrase, body)
+
+    def test_a_linked_worktree_takes_its_fallback_files_with_it(self):
+        body = section(self.text, "## Per session and per target")
+        self.assertIn("before the worktree is removed", body)
+
+
+class PointerTest(unittest.TestCase):
+    def test_home_block(self):
+        text = read("templates/home-block.agents.md")
+        self.assertTrue(text.startswith("<!-- linear-tracking-home:begin -->"))
+        self.assertTrue(text.rstrip().endswith("<!-- linear-tracking-home:end -->"))
+        for phrase in ("docs/agents/issue-tracker.md", "names Linear", "name that repository"):
+            self.assertIn(phrase, text)
+        self.assertNotIn("{{", text)
+        self.assertLessEqual(len(text.splitlines()), 8)
+
+    def test_tracking_block(self):
+        text = read("templates/tracking-block.agents.md")
+        self.assertTrue(text.startswith("<!-- linear-tracking:begin -->\n"))
+        self.assertTrue(text.endswith("<!-- linear-tracking:end -->\n"))
+        self.assertIn("this repository's `docs/agents/issue-tracker.md`", text)
+        self.assertIn("from whatever directory the session started in", text)
+
+    def test_install_pointer_scopes_its_load_check(self):
+        text = read("references/install-tracking-pointer.md")
+        self.assertIn("a session that started in that repository", text)
+
+    def test_no_dashes(self):
+        for path in ("references/target-repo.md", "templates/home-block.agents.md",
+                     "templates/tracking-block.agents.md"):
+            for dash in DASHES:
+                self.assertNotIn(dash, read(path), path)
+
+
+if __name__ == "__main__":
+    unittest.main()
