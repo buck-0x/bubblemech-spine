@@ -189,12 +189,21 @@ def _table_rows(lines: list[str]) -> list[list[str]]:
     return [r for r in rows if not all(_SEPARATOR_CELL.fullmatch(c) for c in r)]
 
 
+_ID_PAIR = re.compile(r"`([^`]+)`\s*\(id\s*`([^`]+)`\)")
+
+
 def _id_pair(bullets: dict[str, str], label: str) -> tuple[str, str]:
     """`Name` (id `value`) from a "Where issues live" bullet."""
-    m = re.match(r"`([^`]+)`\s*\(id\s*`([^`]+)`\)", bullets.get(label, ""))
+    m = _ID_PAIR.match(bullets.get(label, ""))
     if not m:
         raise ContractError(f"'Where issues live' needs a '{label}: `<name>` (id `<id>`)' line")
     return m[1], m[2]
+
+
+def _shared(bullets: dict[str, str]) -> bool:
+    """Whether the `Shared with other repositories` line reads yes. Never an error: an absent line,
+    an unexpanded placeholder, and any other value all read as not shared."""
+    return _plain(bullets.get("Shared with other repositories", "")).lower() == "yes"
 
 
 def _stage_table(lines: list[str]) -> tuple[dict[str, str], str]:
@@ -256,8 +265,6 @@ def parse_contract(text: str, default_branch: str) -> Contract:
     integration = _plain(issues.get("GitHub integration installed", ""))
     if integration not in ("true", "false"):
         raise ContractError("'GitHub integration installed' must read `true` or `false`")
-    # Never an error: an absent line, an unexpanded placeholder, and any other value read as not shared.
-    project_shared = _plain(issues.get("Shared with other repositories", "")).lower() == "yes"
 
     scope = _section(text, "## Completion scope and release stages")
     if scope is None:
@@ -303,8 +310,64 @@ def parse_contract(text: str, default_branch: str) -> Contract:
         stages=stages,
         scope_label=scope_label,
         secret_store=secret_store,
-        project_shared=project_shared,
+        project_shared=_shared(issues),
     )
+
+
+# ---------------------------------------------------------------------------
+# Folder projects: tracked linear-project.md files that name another project of the team
+# ---------------------------------------------------------------------------
+
+FOLDER_PATHSPEC = ":(glob)**/linear-project.md"
+FOLDER_HEADING = "# Linear project for this folder"
+
+
+@dataclass(frozen=True)
+class FolderProject:
+    """A usable folder file: its path from the repository root, and the project it names."""
+
+    path: str
+    project_id: str
+    shared: bool
+
+
+def _opens_with_folder_heading(text: str) -> bool:
+    first = next((line for line in text.splitlines() if line.strip()), "")
+    return first.rstrip() == FOLDER_HEADING
+
+
+def folder_projects(files: Mapping[str, str]) -> tuple[list[FolderProject], list[str]]:
+    """The usable folder files and a failure line for each unusable one, both in path order.
+
+    `files` maps each tracked linear-project.md, by its path from the repository root with `/`
+    separators, to its text. A file that does not open with the heading is somebody else's: it is
+    neither usable nor a failure. A file at the root is invalid and nests nothing; nesting is judged
+    against every other file with the heading, usable or not. A failure line names the path and the
+    reason, never the file's text.
+    """
+    kept = sorted(path for path, text in files.items() if _opens_with_folder_heading(text))
+    folders = {path: path.rpartition("/")[0] for path in kept}
+    found: list[FolderProject] = []
+    lines: list[str] = []
+    for path in kept:
+        folder = folders[path]
+        outer = max((o for o in kept if folders[o] and folder.startswith(folders[o] + "/")),
+                    key=lambda o: len(folders[o]), default=None)
+        bullets = _bullets(files[path].splitlines())
+        pair = _ID_PAIR.match(bullets.get("Project", ""))
+        if not folder:
+            reason = "at the repository root"
+        elif outer:
+            reason = f"nested under {outer}"
+        elif not pair:
+            reason = "no project line"
+        elif "{{" in pair[1] or "{{" in pair[2]:
+            reason = "placeholder values"
+        else:
+            found.append(FolderProject(path, pair[2], _shared(bullets)))
+            continue
+        lines.append(f"folder project ignored: {path} ({reason})")
+    return found, lines
 
 
 # ---------------------------------------------------------------------------
@@ -525,6 +588,18 @@ class Git:
 
     def tags_containing(self, sha: str) -> list[str]:
         return self._output("tag", "--contains", sha).splitlines()
+
+    def tracked(self, pathspec: str) -> list[str]:
+        """The paths Git tracks under `cwd` that match `pathspec`, sorted. A staged file counts; an
+        untracked one does not."""
+        return sorted(path for path in self._output("ls-files", "-z", "--", pathspec).split(chr(0)) if path)
+
+    def read(self, path: str) -> str:
+        """The work tree's text of `path`, which is relative to `cwd`."""
+        try:
+            return (self.cwd / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise GitHistoryError(f"cannot read {path}") from None
 
 
 @dataclass(frozen=True)
