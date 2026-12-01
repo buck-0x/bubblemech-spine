@@ -1994,9 +1994,12 @@ CAUSE_MERGE_RULE = "Linear did not apply its merge rule"
 # the listing): every status change in the history counts, so a person's backward move still holds.
 _EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 
-# The failure that stops a run, by the exception that stopped it.
-_STOPPED = ((LinearAuthError, "Linear token unavailable"), (LinearUnavailable, "Linear unavailable"),
-            (GitHubUnavailable, "GitHub unavailable"), (GitHistoryError, "git history unavailable"))
+# The failure that stops a run, by the exception that stopped it. The first matching kind wins, so
+# ProjectNotFound comes before LinearUnavailable, which it extends. Only the home project's listing
+# lets one through: a folder project Linear does not return is a failure line, and the run goes on.
+_STOPPED = ((LinearAuthError, "Linear token unavailable"), (ProjectNotFound, "home project not found"),
+            (LinearUnavailable, "Linear unavailable"), (GitHubUnavailable, "GitHub unavailable"),
+            (GitHistoryError, "git history unavailable"))
 
 
 class _HistoryUnreadable(Exception):
@@ -2052,6 +2055,9 @@ class _Sweep:
         self.plans: list[_Plan] = []
         self._reports: dict[str, list[str]] = {}  # from the writes, by issue
         self._failed: set[str] = set()
+        self._project: set[str] = set()  # the issues of this repository's projects, home and folder
+        self._shared: set[str] = set()  # those listed from a project marked shared with other repositories
+        self._recorded: set[str] = set()  # the issues carrying this repository's path record
         self._known: dict[str, Issue | None] = {}
         self._histories: dict[str, list[Change]] = {}
         self._approved: set[str] = set()  # approved parents (`_approved_parent`) decided this run
@@ -2094,8 +2100,10 @@ class _Sweep:
         Reads, in order: the team's statuses; the issues at a non-final path status and their histories,
         which extend the lookback; this repository's PR listings, before the fetch, so a PR merged after
         the listing is absent from this run rather than missing locally; the fetch; the issues carrying
-        this repository's path record; the project's issues; then each issue a listed merged PR links
-        that is not read yet.
+        this repository's path record; the home project's issues; the tracked folder files, and each
+        folder project's issues (`_list_projects`); the open issues on the team whose description holds
+        this repository's `Spec:` permalink prefix, so a to-spec parent is in scope whatever its
+        project; then each issue a listed merged PR links that is not read yet.
         """
         team = self.contract.team_id
         states = self.linear.team_states(team)
@@ -2106,13 +2114,14 @@ class _Sweep:
         self._list_prs(self._lookback(at_path, lookback_days))
         self.git.fetch([step.branch for step in self.contract.branch_steps])
         recorded = self.linear.issues_with_attachment(record_url(self.repository))
-        project = self.linear.project_issues(self.contract.project_id)
-        self._project = {issue.identifier for issue in project}
-        for issue in [*at_path, *recorded, *project]:
+        self._recorded = {issue.identifier for issue in recorded}
+        project = self._list_projects()
+        permalinked = self.linear.spec_parents(team, self.repository)
+        for issue in [*at_path, *recorded, *project, *permalinked]:
             self._known.setdefault(issue.identifier, issue)
 
-        scope = {i.identifier: i for i in [*at_path, *recorded,
-                                            *(i for i in project if is_to_spec_parent(i, self.repository))]}
+        parents = [i for i in [*permalinked, *project] if is_to_spec_parent(i, self.repository)]
+        scope = {i.identifier: i for i in [*at_path, *recorded, *parents]}
         for identifier in sorted(set(self._merged_by_id) - set(scope), key=_identifier_order):
             try:
                 if (issue := self._lookup(identifier)) is not None:
@@ -2125,6 +2134,45 @@ class _Sweep:
                     and self.contract.scope_label not in i.labels]
         ready = [i for i in project if self._awaiting_ready(i)]
         return sorted(statuses, key=_by_identifier), sorted(ready, key=_by_identifier)
+
+    def _list_projects(self) -> list[Issue]:
+        """The issues of every project this repository creates in: the home project, then each folder
+        project a tracked `linear-project.md` names, in path order, each project listed once. Sets
+        `_project` (those issues) and `_shared` (the ones listed from a project marked shared: the home
+        project by the contract's line, any project by a folder file for it that says yes).
+
+        A home project Linear does not return stops the run (ProjectNotFound, which `stop` names), as
+        do an outage on any listing and a failed read of the tracked files: without that list the run
+        does not know its projects. A folder file the run cannot use, and a folder project Linear does
+        not return, are each a failure line naming the file, and the run goes on; a missing project is
+        asked for once and named for each file."""
+        home = self.contract.project_id
+        listings = {home: self.linear.project_issues(home)}
+        files = {path: self.git.read(path) for path in self.git.tracked(FOLDER_PATHSPEC)}
+        folders, unusable = folder_projects(files)
+        for line in unusable:
+            self.fail(line)
+        missing: set[str] = set()
+        for folder in folders:
+            if folder.project_id not in listings and folder.project_id not in missing:
+                try:
+                    listings[folder.project_id] = self.linear.project_issues(folder.project_id)
+                except ProjectNotFound:
+                    missing.add(folder.project_id)
+            if folder.project_id in missing:
+                self.fail(f"folder project not found: {folder.path}")
+        shared = {folder.project_id for folder in folders if folder.shared}
+        if self.contract.project_shared:
+            shared.add(home)
+        project = {issue.identifier: issue for listing in listings.values() for issue in listing}
+        self._project = set(project)
+        self._shared = {issue.identifier for key, listing in listings.items() if key in shared for issue in listing}
+        return list(project.values())
+
+    def _member(self, issue: Issue) -> bool:
+        """Whether the issue is this repository's to follow as a parent: listed from one of its
+        projects, or its to-spec parent, which the `Spec:` permalink identifies whatever its project."""
+        return issue.identifier in self._project or is_to_spec_parent(issue, self.repository)
 
     def _report_foreign_spec(self, issue: Issue) -> None:
         """Report a to-spec-shaped parent whose `Spec:` permalink names another repository, before the
@@ -2260,7 +2308,7 @@ class _Sweep:
                 evidence = self._spanning_evidence(issue, evidence, status, linked)
                 notes = (note,) if note else ()
             evidence, pr, parent_notes = self._capped(issue, evidence, own, held, linked, records)
-            in_project = identifier in self._project
+            in_project = self._member(issue)
             if (in_project and not own.prs and not own.open_prs
                     and self._follows_sub_issues(issue, own, linked, records)):
                 self._approved.add(identifier)
@@ -2463,7 +2511,7 @@ class _Sweep:
         were all canceled is reported and not moved.
         """
         pr = _latest_pr(own.prs)
-        if not (issue.children and issue.identifier in self._project
+        if not (issue.children and self._member(issue)
                 and self._follows_sub_issues(issue, own, linked, records)):
             return evidence, pr, ()
         indexes: dict[str, int | None] = {}
@@ -2632,8 +2680,11 @@ def run(contract: Contract, linear: LinearClient, github: GitHubClient, git: Git
     writes nothing, and lists every status it would write.
 
     An issue whose history, evidence, or Linear data cannot be read becomes a failure line naming it,
-    and the run goes on. A failure while collecting (a listing, the fetch) or a refused token stops the
-    run with one failure line, keeping what it already wrote. A ContractError (the team's statuses break
+    and the run goes on. So does a folder file the run cannot use, or a folder project Linear does not
+    return: a failure line naming the file, with every other issue moved as usual. A failure while
+    collecting (a listing, the fetch, the tracked folder files, a home project Linear does not return)
+    or a refused token stops the run with one failure line, keeping what it already wrote.
+    A ContractError (the team's statuses break
     the contract) propagates before any write. `now` must carry a time zone.
     """
     if now.tzinfo is None:
