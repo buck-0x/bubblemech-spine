@@ -150,5 +150,41 @@ class FundamentalsTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 11)
 
 
+class LifecycleSkillTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/linear-tracking/SKILL.md")
+        self.front = self.text.split("---")[1]
+
+    def test_description_reaches_outside_the_working_directory(self):
+        self.assertIn("including one outside the working directory", self.front)
+        self.assertNotIn("in a repository whose docs/agents/issue-tracker.md names Linear", self.front)
+
+    def test_cites_both_references(self):
+        self.assertIn("references/target-repo.md", self.text)
+        self.assertIn("references/folder-projects.md", self.text)
+
+    def test_step_one_and_three(self):
+        for phrase in ("ends tracking for that repository only", "SYNC-TODO: folder project text not installed",
+                       "team id", "one of this repository's projects", "GitHub integration installed"):
+            self.assertIn(phrase, self.text)
+        self.assertNotIn("Everything you create still goes in the home project", self.text)
+
+    def test_guards_for_older_contracts(self):
+        paragraph = next(p for p in self.text.split("\n\n") if p.startswith("Whatever the contract's version"))
+        self.assertIn("the project does not matter", paragraph)
+        self.assertIn("whose preface names this parent issue's URL", paragraph)
+
+    def test_failure_and_recovery_is_under_the_target(self):
+        body = section(self.text, "## Failure and recovery")
+        for phrase in ("git check-ignore -q", "Project: <name> (id <id>)", "names the target"):
+            self.assertIn(phrase, body)
+
+    def test_finish_once_spans_repositories(self):
+        self.assertIn("each repository's commits", section(self.text, "## Finish once"))
+
+    def test_pr_review_names_the_target(self):
+        self.assertIn("-R <owner>/<name>", read("references/pr-review.md"))
+
+
 if __name__ == "__main__":
     unittest.main()
