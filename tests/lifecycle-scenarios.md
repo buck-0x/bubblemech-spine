@@ -67,4 +67,4 @@ Fresh setup must render the PR review section with every template placeholder re
 
 ## Packaging
 
-Parse both plugin manifests and both marketplace manifests. Compare discovered skill directories to Claude Code's explicit list; each must contain SKILL.md. All release version fields must match. Setup, migration, and spine setup remain explicit-only in their Codex policies; lifecycle permits implicit invocation. Confirm six skills in fresh Codex and Claude Code sessions. Keep live installation results separate from these static checks.
+Parse both plugin manifests and both marketplace manifests. Compare discovered skill directories to Claude Code's explicit list; each must contain SKILL.md. All release version fields must match. Setup, migration, spine setup, and settings validation remain explicit-only in their Codex policies; lifecycle permits implicit invocation. Confirm seven skills in fresh Codex and Claude Code sessions. Keep live installation results separate from these static checks.
