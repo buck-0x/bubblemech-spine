@@ -338,5 +338,47 @@ class SetupTest(unittest.TestCase):
         self.assertIn("a folder file is for creating", self.text.lower())
 
 
+class MigrationTest(unittest.TestCase):
+    def setUp(self):
+        self.skill = read("skills/migrate-linear-tracking/SKILL.md")
+        self.retrofit = read("references/migrate-retrofit.md")
+        self.detection = section(self.retrofit, "## Detection")
+
+    def test_two_named_edit_sets(self):
+        for phrase in ("**Target-repository text.**", "**Folder project text.**",
+                       "SYNC-TODO: target repository text not installed",
+                       "SYNC-TODO: folder project text not installed",
+                       "**Which project a new item goes to.**"):
+            self.assertIn(phrase, self.detection)
+
+    def test_extras_edit_carries_the_line_alone(self):
+        line = next(l for l in self.detection.splitlines() if "Also works issues from" in l and l.startswith("- "))
+        self.assertNotIn("home-project paragraph", line)
+        self.assertIn("the line alone", line)
+
+    def test_never_a_folder_file_without_its_edit_set(self):
+        self.assertIn("never writes a folder file unless the folder-project edit set", self.retrofit)
+        self.assertIn("never moves an issue", self.retrofit)
+
+    def test_landing_order_and_inventory(self):
+        landing = next(l for l in self.detection.splitlines() if l.startswith("- Landing order:"))
+        self.assertIn("any folder file", landing)
+        inventory = section(self.retrofit, "## Inventory")
+        for phrase in ("folder project", "team's id", "this repository's projects"):
+            self.assertIn(phrase, inventory)
+
+    def test_skill(self):
+        for phrase in ("references/target-repo.md", "{{PROJECT_SHARED}}", "linear-project.md",
+                       "any folder file", "contract-only PR"):
+            self.assertIn(phrase, self.skill)
+        self.assertNotIn("issues created in the configured project", self.skill)
+
+    def test_import_lanes_follow_the_routing_rule(self):
+        for path in ("references/migrate-scratch.md", "references/migrate-superpowers.md"):
+            text = read(path)
+            self.assertNotIn("n the configured project", text, path)
+        self.assertIn("Project: <name> (id <id>)", read("references/migrate-scratch.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -35,10 +35,18 @@ A `.scratch/<effort>/` directory that holds a `map.md` is a local `/wayfinder` m
 
 | Ticket element | Linear entity |
 |---|---|
-| Ticket file | Issue, created in the configured project (`projectId`) in dependency order (blockers first); sub-issue when a parent issue is named in the ticket files or by your human partner at the confirm gate, standalone otherwise |
+| Ticket file | Issue, created in dependency order (blockers first) in the project the routing rule gives (`references/folder-projects.md`, "Where a new item is created"), passed as `projectId` and named in the manifest per item; sub-issue when a parent issue is named in the ticket files or by your human partner at the confirm gate, standalone otherwise |
 | Blocked-by entry | Native `blocks` relation, blocker blocks blocked |
 | Acceptance criteria | Markdown checklist in the issue description |
 | Status triage role | Linear label (plus the `agent` label on every created issue; self-assign, and treat assignment failure as non-fatal) |
+
+## Destination project
+
+A destination is always one of this repository's projects: the home project plus every folder project (`references/folder-projects.md`). Inventory proposes one destination per ticket file and lists it in the manifest; nothing is created until the gate approves it.
+
+- **A fallback file's `Project:` line.** A file the lifecycle's local fallback wrote records its intended project as a `Project: <name> (id <id>)` line. When that id is still one of this repository's projects, the file is created there. When it is not (the folder file was deleted, the project was archived, or the id belongs to another repository's project), ask at the confirm gate which of this repository's projects applies; never fall back to the home project silently.
+- **A sub-issue follows its parent** when the parent sits in one of this repository's projects, or is this repository's to-spec parent wherever it sits. Under any other parent it goes to the home project. A ticket whose destination departs from its parent's, because your human partner named another of this repository's projects for it, is named as such in the manifest.
+- **A standalone ticket with no `Project:` line** goes by the routing rule for new top-level work: the project your human partner names; otherwise the paths the ticket says it will change (all under folders of one project: that project; all outside every folder: the home project); otherwise, mixed or none, one question at the confirm gate. A repository with no folder file proposes the home project for every such ticket, with no question.
 
 ## Provenance and annotation
 
