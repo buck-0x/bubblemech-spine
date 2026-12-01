@@ -92,3 +92,23 @@ Unverified:
 
 - The shape of the returned `team`, `project`, and `attachments` values, and how `query` matches (substring or full text, and whether case matters). Check: in a scratch workspace, call `get_issue` with `fields: ["teamId", "parentId", "description", "attachments"]` on an issue with a PR attachment, and `list_issues` with a `query` of a spec path in another case.
 - Another MCP server, or an older version of this one, may select different fields. The contract already says to fall back to GraphQL when a call lacks what a rule needs.
+
+## GraphQL recipes (plan task 11)
+
+Checked 2026-12-01 without a Linear token and without a new introspection call. Each changed document in `references/graphql.md` was checked against the schema facts recorded above and against fields an existing recipe or the status Action's client already selects. None has been run against a live workspace.
+
+| Recipe | Filter and fields | Evidence |
+|---|---|---|
+| Spec-parent lookup (Lifecycle reads) | `team: { id: { eq } }`, `description: { containsIgnoreCase }`, `project { id }` | Item 1's introspection; `project { id }` is selected by the Spine recipes |
+| Live maps (Wayfinding) | `team: { id: { eq } }`, `project: { id: { in } }` | Items 1 and 3 |
+| Open parents, In Progress and Needs Human, release scope (Spine) | `team: { id: { eq } }`, `project: { id: { in } }`, `project { id }` | Items 1 and 3 |
+| In Progress and Needs Human (Spine) | `description`, `parent { identifier description }`, `attachments(first: 20) { nodes { url } pageInfo { hasNextPage endCursor } }` | `parent` and `description` are selected by the Lifecycle context query; the attachments connection and `url` are the client's `attachments` query |
+| Extra projects, issues by number (Spine) | `team: { id: { eq } }` | Item 1 |
+| Back-link mutation (Spine) | the literal `Project spine (OWNER/NAME): LINK` in `description` | text only; `projectUpdate` is unchanged |
+| Issues of a project, permalink listing (Status Action) | copied from `LinearClient.project_issues` and `LinearClient.spec_parents` | the text each recipe shows was compared with the query the client sends, captured by replacing `_pages` in a scratch script |
+
+Unverified, each needing a live workspace:
+
+- Every recipe in the table, run once with `LINEAR_API_KEY`. Check: run each with the scratch team's id and two project ids, one of them a random UUID, and confirm the real project's issues come back with no error (item 3's check covers the `in` form).
+- The complexity of the In Progress recipe, which selects `children` at the default page size and `attachments(first: 20)` for 100 issues. Check: run it on the scratch team and record the `X-Complexity` response header; if it exceeds Linear's limit of 10,000 points, lower `first` and page.
+- The back-link line as Linear stores it. Check: append it to a scratch project's description with the mutation and read the description back.

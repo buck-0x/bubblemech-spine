@@ -91,10 +91,10 @@ query {
 
 `children` and the outgoing `relations` (type `blocks`, where `relatedIssue` is the blocked issue) let the finish boundary find the release-scope issue this implementation issue feeds and check whether every dependency is merged or canceled. The `labels` connection is how the lifecycle reads completion scope: the contract's scope label (default `scope:release`) present means release scope; absent, or release tracking off, means implementation scope.
 
-Spec-parent lookup (project issues whose description mentions a spec path; keep only to-spec parents as the tracker contract defines them):
+Spec-parent lookup (issues on the team whose description mentions a spec path, matched without regard to case, in whatever project they sit; a to-spec parent is found by its permalink, never by its project, so the filter names the team and no project. Keep only to-spec parents as the tracker contract defines them, whose `Spec:` permalink names this repository; the same path in another repository's spec is dropped by that test. `project` says where a parent sits, which is where its children are created):
 
 ```graphql
-query { issues(filter: { project: { id: { eq: "PROJECT_ID" } }, description: { contains: "docs/specs/2026-10-14-retry-policy.md" } }) { nodes { id identifier title description labels { nodes { name } } state { name type } } } }
+query { issues(filter: { team: { id: { eq: "TEAM_ID" } }, description: { containsIgnoreCase: "docs/specs/2026-10-14-retry-policy.md" } }) { nodes { id identifier title description labels { nodes { name } } state { name type } project { id } } } }
 ```
 
 Incoming dependencies; only `type: blocks` entries are blockers, and `issue` is the blocker:
@@ -129,7 +129,7 @@ Start each connection with variables `{"after": null}`; while its `hasNextPage` 
 
 ## Mutations
 
-Create an issue: include `projectId`, `labelIds`, `assigneeId`. For a sub-issue add `parentId`.
+Create an issue: include `projectId`, `labelIds`, `assigneeId`. For a sub-issue add `parentId`. `projectId` is always passed, never left for Linear to choose: it is the project the contract's routing rule gives (the rules under "Where issues live"), which is one of this repository's projects (the home project or a folder project) or the project of this repository's to-spec parent wherever that parent sits.
 
 ```graphql
 mutation {
@@ -181,7 +181,7 @@ mutation {
 }
 ```
 
-Create a document in a project (long-form spec):
+Create a document in a project (long-form spec). `projectId` is always passed: the project the contract's routing rule gives, which for a retired spec's Document is the parent issue's project when that is one of this repository's projects or the parent is this repository's to-spec parent, and otherwise the home project:
 
 ```graphql
 mutation {
@@ -217,20 +217,20 @@ mutation {
 
 Only relevant when the tracker file carries a "Wayfinding operations" section.
 
-Find the live map(s) in the configured project:
+Find the live map(s) in this repository's projects (the home project and every folder project, one `in` filter for all of them; with no folder file the list holds the home project alone). A map found in a project marked `Shared with other repositories: yes` is confirmed with your human partner before it is worked, even when it is the only one:
 
 ```graphql
 query {
   issues(filter: {
-    team: { key: { eq: "TEAM_KEY" } },
-    project: { id: { eq: "PROJECT_ID" } },
+    team: { id: { eq: "TEAM_ID" } },
+    project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } },
     labels: { name: { eq: "wayfinder:map" } },
     state: { type: { nin: ["completed", "canceled"] } }
   }) { nodes { id identifier title url project { id archivedAt } } }
 }
 ```
 
-The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project; it then keeps only the maps that reference names as this repo's, since a team can hold other repositories' maps. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
+A project id that Linear does not return matches nothing in `in`, so this view cannot tell a missing project from an empty one; the status Action and `validate-linear-settings` report a missing project, not this view. The retrofit lane's candidate sweep (`references/migrate-retrofit.md`, Inventory step 2) drops the `project` line from this filter, because a legacy repo's map is not yet in any project; it then keeps only the maps that reference names as this repo's, since a team can hold other repositories' maps. This recipe, the sub-issues recipe, and the issue-by-identifier recipe (Lookups) all return `project { id archivedAt }` for that sweep: a null `project` means the candidate has none, and a non-null `archivedAt` means it sits in an archived project.
 
 Frontier candidates (open, unassigned children of the map, with their blockers):
 
@@ -261,10 +261,12 @@ Claim and release are `issueUpdate` with `assigneeId: "VIEWER_ID"` and `assignee
 
 Recipes `orient-spine` and `setup-spine` need. Filter client-side where noted.
 
-Open parent issues in the configured project (issues with at least one sub-issue, not completed or canceled), filtered server-side:
+The project-scoped views below run across this repository's projects: the home project and every folder project, in one `in` filter (`["PROJECT_ID", "FOLDER_PROJECT_ID"]`; with no folder file the list holds the home project alone). A project id that Linear does not return matches nothing in `in`, so these views cannot tell a missing project from an empty one; the status Action and `validate-linear-settings` report it. `project { id }` says which of them an issue sits in, for the briefing's `Project` column.
+
+Open parent issues in this repository's projects (issues with at least one sub-issue, not completed or canceled), filtered server-side:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
 ```
 
 Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
@@ -272,37 +274,37 @@ Count open sub-issues client-side: children whose `state.type` is not `completed
 Open issues in a declared extra project (the contract's `Also works issues from` line) that are assigned to the viewer or whose number appears in this repo's branch names; run once per extra project, drop the `number` clause when no branch carries an identifier, and label each number match by whether its branch is active or stale:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "EXTRA_PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, or: [{ assignee: { isMe: { eq: true } } }, { number: { in: [60, 61] } }] }) { nodes { identifier title branchName state { name type } assignee { name isMe } } } }
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { eq: "EXTRA_PROJECT_ID" } }, state: { type: { nin: ["completed", "canceled"] } }, or: [{ assignee: { isMe: { eq: true } } }, { number: { in: [60, 61] } }] }) { nodes { identifier title branchName state { name type } assignee { name isMe } } } }
 ```
 
-Issues in a named state (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`):
+Issues in a named state in this repository's projects (run once for `In Progress`, once for the state the contract maps to Needs Human; default `Needs Human`). In a project marked `Shared with other repositories: yes`, orientation's tie test reads three things from this one query: the issue's `description` and its parent's `description` (a `Spec:` permalink naming this repository), and its attachments' `url`s (a PR under `https://github.com/<owner>/<name>/pull/`, or this repository's path record ending in `/actions/workflows/status-action.yml`). When an issue's `attachments` reports another page, finish it with the issue-attachments query under "PR attachments" before deciding the issue is not tied:
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title branchName assignee { name } state { name } children { nodes { identifier } } } } }
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, state: { name: { eq: "In Progress" } } }) { nodes { identifier title description branchName assignee { name } state { name } project { id } parent { identifier description } attachments(first: 20) { nodes { url } pageInfo { hasNextPage endCursor } } children { nodes { identifier } } } } }
 ```
 
-Release-scope issues in the configured project, for the Release obligations table (run only when the contract's release tracking is `on`; substitute the configured scope label; keep open ones, and completed or canceled ones whose `completedAt` or `canceledAt` is within the staleness window for the closed-without-evidence check; read the `## Release evidence` block from `description` client-side):
+Release-scope issues in this repository's projects, for the Release obligations table (run only when the contract's release tracking is `on`; substitute the configured scope label; keep open ones, and completed or canceled ones whose `completedAt` or `canceledAt` is within the staleness window for the closed-without-evidence check; read the `## Release evidence` block from `description` client-side):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, project: { id: { eq: "PROJECT_ID" } }, labels: { name: { eq: "scope:release" } } }) { nodes { identifier title description completedAt canceledAt assignee { name } state { name type } children { nodes { identifier state { type } } } inverseRelations(first: 50) { nodes { type issue { identifier state { type } } } } } } }
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, labels: { name: { eq: "scope:release" } } }) { nodes { identifier title description completedAt canceledAt assignee { name } state { name type } project { id } children { nodes { identifier state { type } } } inverseRelations(first: 50) { nodes { type issue { identifier state { type } } } } } } }
 ```
 
-Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`):
+Issues by number, for the `branch without claim` check (one call for every identifier found in branch names; the numbers are the part after `TEAM_KEY-`, which is text matching, and they are resolved on the team id; `project { id }` is compared with this repository's projects):
 
 ```graphql
-query { issues(first: 100, filter: { team: { key: { eq: "TEAM_KEY" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } project { id } } } }
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } project { id } } } }
 ```
 
-Project URL, description, and latest update (connections come back newest first, so the single node is the latest; if a live run ever shows the oldest instead, use `last: 1`):
+Project URL, description, and latest update, read for the home project (the briefing's latest project update stays the home project's, and the spine back-link goes on the home project only; connections come back newest first, so the single node is the latest; if a live run ever shows the oldest instead, use `last: 1`):
 
 ```graphql
 query { project(id: "PROJECT_ID") { url description projectUpdates(first: 1, orderBy: createdAt) { nodes { health body createdAt } } } }
 ```
 
-Append a line to the project description (read `description` first; send the whole new text; `LINK` is the entry-branch link to `docs/agents/spine.md`):
+Append a line to the project description (read `description` first; send the whole new text; `LINK` is the entry-branch link to `docs/agents/spine.md`, and `OWNER/NAME` is this repository's GitHub owner and name, so two repositories' lines can sit in one description). An old `Project spine: <link>` line whose link is this repository's counts as present: send nothing. An old line whose link is another repository's is left as it is, and the new line is appended:
 
 ```graphql
-mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine: LINK" }) { success } }
+mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\n\nProject spine (OWNER/NAME): LINK" }) { success } }
 ```
 
 ## Status Action
@@ -342,10 +344,16 @@ Issues of a team in given statuses (`$states` is the list of status ids), 25 per
 query($team: ID!, $states: [ID!], $after: String) { issues(first: 25, after: $after, filter: { team: { id: { eq: $team } }, state: { id: { in: $states } } }) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } }
 ```
 
-Issues of a project, 25 per page. A not-found error, a null `project`, or `trashed: true` (Linear keeps a deleted project in the trash for 30 days) means Linear has no such project, which is not an outage:
+Issues of a project, 25 per page. The Action runs it once per project of this repository: the home project, then each folder project named by a usable folder file tracked in its checkout (listed with `git ls-files ':(glob)**/linear-project.md'`), each id listed once, and it uses the union of the listings. It does not use one `in` filter, because an id that Linear does not return matches nothing there, and the Action has to tell a missing project from an empty one. A not-found error, a null `project`, or `trashed: true` (Linear keeps a deleted project in the trash for 30 days) means Linear has no such project, which is not an outage: for a folder project the run records `folder project not found: <path>` and goes on, and for the home project it stops with `run stopped: home project not found`:
 
 ```graphql
 query($id: String!, $after: String) { project(id: $id) { trashed issues(first: 25, after: $after) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } } }
+```
+
+This repository's open to-spec parents on the team, wherever they sit, 25 per page. `$needle` is this repository's `Spec:` permalink prefix, `Spec: https://github.com/<owner>/<name>/blob/`, matched without regard to case as the to-spec parent test compares it. The match is a substring test, so the Action still applies the full to-spec parent test to each issue returned:
+
+```graphql
+query($team: ID!, $needle: String!, $after: String) { issues(first: 25, after: $after, filter: { team: { id: { eq: $team } }, state: { type: { nin: ["completed", "canceled"] } }, description: { containsIgnoreCase: $needle } }) { nodes { ...IssueFields } pageInfo { hasNextPage endCursor } } }
 ```
 
 Read whether the app can see the team (a not-found or forbidden error, or a null `team`, means it cannot):

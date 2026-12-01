@@ -187,5 +187,36 @@ class ContractTemplateTest(unittest.TestCase):
             self.assertRegex(read(path), r"(?m)^- Shared with other repositories: `(yes|no)`$", path)
 
 
+class GraphqlTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/graphql.md")
+
+    def test_no_recipe_filters_by_team_key(self):
+        self.assertNotIn('team: { key: { eq: "TEAM_KEY" } }', self.text)
+        self.assertGreaterEqual(self.text.count('team: { id: { eq: "TEAM_ID" } }'), 6)
+
+    def test_spec_parent_lookup_searches_the_team(self):
+        body = section(self.text, "## Lifecycle reads")
+        self.assertIn("containsIgnoreCase", body)
+        self.assertNotIn('project: { id: { eq: "PROJECT_ID" } }, description:', body)
+
+    def test_back_link_format(self):
+        self.assertIn("Project spine (OWNER/NAME): LINK", self.text)
+        self.assertNotIn("\\n\\nProject spine: LINK", self.text)
+
+    def test_orientation_reads_what_the_tie_test_needs(self):
+        body = section(self.text, "## Spine")
+        for field in ("description", "parent { ", "attachments"):
+            self.assertIn(field, body)
+
+    def test_status_action_section_lists_the_new_reads(self):
+        body = section(self.text, "## Status Action")
+        self.assertIn("containsIgnoreCase", body)
+        self.assertIn("once per project", body)
+
+    def test_create_notes_pass_the_project(self):
+        self.assertIn("this repository's projects", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()
