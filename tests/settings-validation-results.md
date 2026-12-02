@@ -64,3 +64,18 @@ Simulated: an isolated agent applied the skill and reference to cases 15 to 21 o
 Pending live acceptance: run cases 15 to 21 against a scratch Linear project and a scratch organization repository with `linear-team` set, in fresh Codex and Claude Code sessions, and confirm the audit's trace holds only GET requests.
 
 Follow-up, 2026-10-26: when `Team / project` fails, the audit now says its team-scoped rows describe the contract's stale team and, for a single-team project, repeats them on the project's team as split rows, so a simulated team move surfaced the missing stage status, scope label, and override before migration. Simulated only.
+
+## Folder project and shared line rows, 2026-12-01
+
+Scope: the six rows `Folder projects / local`, `Folder projects / entry branch`, `Folder projects / team`, `Folder projects / contract text`, `Shared line / local`, and `Shared line / project`, the `AuditSpecPermalinks` query, the three status Action failure lines in "Status Action reports", and the skill's question about which repository was meant (cases 34 to 39 of `tests/settings-validation-scenarios.md`). No Linear calls were made (no Linear token and no Linear MCP use in this run), and no GitHub call reached a real repository.
+
+Actually executed:
+
+- `python3 -m unittest discover -s tests`: 700 tests, `OK`. Among them `ValidationTest` in `tests/test_folder_project_contract.py`: `test_rows_exist`, `test_results`, `test_action_failure_lines_are_listed`, `test_glossary_follows_the_new_rules`, `test_skill_lists_the_rows_and_asks_for_its_repository`, and `test_scenarios_cover_each_row`. These pin the row text, not an audit's behavior.
+- Case 34's local judgment, in part: the status script's `folder_projects` on a scratch repository gave the root, nested (naming the outer file), placeholder, and no-project-line failures with the reasons the row tells the audit to use, ignored a same-named file without the heading, and `Git.tracked` left out an untracked file. The row's `WARN` cases (a file naming the home project, an extra, differing shared lines) are the audit's own and were not run.
+- Case 35's command, in part: `git diff --name-status origin/main -- ':(glob)**/linear-project.md'` gave `A` and `M` as the row reads them, and `fatal: bad revision` with exit 128 when the ref is missing, which the row maps to `UNVERIFIED`. One file on each side at once (one deleted, one added) came out as a single `R057` line, which the row does not read; see "Defect" in `tests/folder-project-validation.md`. Case 35 changes one file at a time, so it does not meet this.
+- Case 38's reading: the status script read `yes`, `` `YES` ``, and `Yes` as shared and `sometimes`, an unexpanded placeholder, and an absent line as not shared, which is how the row says the audit compares the value.
+
+Simulated: none of cases 34 to 39 was run as an agent applying the skill. No GraphQL document was validated against a schema in this run; the 2026-10-26 validation covered the documents that existed then, not `AuditSpecPermalinks` or the changed recipes.
+
+Pending live acceptance: cases 34 to 39 in fresh Codex and Claude Code sessions against a scratch Linear team with two projects, one archived or moved project, and a scratch organization repository; `AuditSpecPermalinks` run once with `LINEAR_API_KEY` against a project holding an issue whose permalink names another repository, with its page size and complexity recorded; and the audit's trace confirmed to hold only reads.

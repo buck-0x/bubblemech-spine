@@ -352,3 +352,42 @@ Runs against scratch repositories with supplied Linear responses are labelled si
 - How migration's Scratch lane tells a lifecycle fallback record from a ticket file; that is today's behavior and is not changed here.
 - Updating installed contracts or installed Action scripts; `migrate-linear-tracking` is the path.
 - Rewriting earlier specs or plans beyond the Status annotations.
+
+## Deviations
+
+Departures from the design above, recorded at release (0.10.0, 2026-12-01) on branch `brad/home-repo-target-resolution`, with the strings the plan chose where this spec names none. Each entry names what the spec said, what was built, and why.
+
+### Strings and names the plan chose
+
+- **Chosen: the routing paragraph's lead.** Spec: decision 27 and the `Folder projects / contract text` row need a way to tell whether the installed contract carries the routing paragraph, and name none. Built: the paragraph opens with `**Which project a new item goes to.**`, and the audit row, the lifecycle skill's half-installed check, and migration's "already installed" test look for that lead. Why: a fixed lead is a test a session can run on any installed contract.
+- **Chosen: two `SYNC-TODO:` lines.** Spec: none for a declined edit set. Built: `SYNC-TODO: folder project text not installed` (migration's folder-project set declined, or the lifecycle skill reading a folder file under a contract without the lead) and `SYNC-TODO: target repository text not installed` (migration's target-repository set declined). Why: a declined set must leave a line the next session can find, as the completion-scope set does.
+- **Chosen: the nesting rule's details.** Spec: decision 18 makes the inner file invalid and the outer one stand. Built: in `nested under <path>` the path is the outer file's (`ui/linear-project.md`); a file at the repository root is invalid and nests nothing; nesting is judged against every other file with the heading, usable or not, and the nearest outer folder is named. Why: the spec does not say which outer file is named or whether an invalid one counts.
+- **Chosen: one `folder project not found` line per file.** Spec: decision 23 dedupes project ids. Built: a project named by two folder files is asked for once, and each file whose project Linear does not return gets its own line. Why: the line names a path, and each file needs fixing.
+- **Chosen: script names.** Built: `Contract.project_shared`, `FolderProject`, `folder_projects`, `FOLDER_PATHSPEC`, `Git.tracked`, `Git.read`, `ProjectNotFound`, and `LinearClient.spec_parents`, as the plan named them, and beside them `FOLDER_HEADING`, `_opens_with_folder_heading`, `_shared`, and `_Sweep._list_projects`. Why: the spec names the sites, not the identifiers.
+
+### Status script
+
+- **Changed: the heading test.** Spec: a folder file "opening with the heading". Built: the heading is the file's first non-blank line, in the script, `references/folder-projects.md`, migration, and the audit. Why: a file that starts with a blank line is still plainly a folder file, and one rule serves every reader.
+- **Added: a trashed project is not found.** Spec: decision 23 tells a project Linear answers with null, or rejects as not found, from an outage. Built: `project_issues` also selects `trashed` and raises `ProjectNotFound` when it is true, on any page. Why: Linear keeps a deleted project for 30 days as trashed rather than answering not found (`tests/folder-project-validation.md`, item 2).
+
+### Target repository reference
+
+- **Changed: the landing check names one commit.** Spec: decision 3, "every path the run wrote appears in" the staged set. Built: "every path the run wrote for that commit". Why: a run that commits more than once would otherwise fail a later commit on paths an earlier commit already took.
+
+### GraphQL recipes
+
+- **Chosen: the In Progress and Needs Human recipe pages attachments by 20.** Spec: the Spine queries read attachments for the tie test, with no page size. Built: `attachments(first: 20)` with `pageInfo`, where the status Action's client reads 50. Why: the recipe also selects children and parents for 100 issues, and a smaller nested page keeps the query further under Linear's complexity limit; its cost is still unmeasured.
+
+### Orientation
+
+- **Chosen: which string each diff status queues.** Spec: decision 22 names `folder project not on entry branch: <path>` and `folder project missing here: <path>` for three diff statuses. Built: `A` and `M` queue the first and `D` the second; only a path whose file carries the heading on either side gets a line; a failed fetch skips the folder comparison along with the spine comparison; an invalid folder file gets no orientation line, since the audit and the Action report it. Why: the spec gives two strings for three statuses and does not say what an unrelated `linear-project.md` or a failed fetch does.
+
+### Audit
+
+- **Changed: the shared line's valid values.** Spec: the `Shared line / local` row warns on any value but `yes` or `no`. Built: the value is compared without regard to case and with or without backticks, as the status Action and orientation read it, so `YES` passes. Why: the row would otherwise warn about a value every reader takes as `yes`.
+- **Added: the Action's three failure lines in the report section.** Spec: the glossary changes name `parent not followed` and `spec in another repository` only. Built: `folder project ignored: <path> (<reason>)`, `folder project not found: <path>`, and `run stopped: home project not found` are explained there too. Why: they are new lines a person reads in a job summary and asks the audit about.
+
+### Setup and migration
+
+- **Changed: where setup's folder step sits.** Spec: "a new step after 5b". Built: step `5e`, after the existing 5c and 5d, opens with the home project's shared question and then offers folder projects. Why: the step letters already used stay as they are, and the home project's shared question belongs beside the folder ones.
+- **Changed: a full merge carries both edit sets.** Spec: decision 28, each edit set is one approved set. Built: a hand-rolled adapter, rebuilt from the template skeleton in a `merge`, gets both sets through that skeleton, so approving the merge approves them; they are separately declinable only as edits to a conformant adapter. Why: the merge writes the whole template, and a set left out of it would leave half a set.

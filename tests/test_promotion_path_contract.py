@@ -922,7 +922,7 @@ class PackagingTest(unittest.TestCase):
                         walk(child)
 
             walk(data)
-            self.assertEqual(versions, ["0.9.0"] * (2 if name.endswith("marketplace.json") else 1), name)
+            self.assertEqual(versions, ["0.10.0"] * (2 if name.endswith("marketplace.json") else 1), name)
 
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())

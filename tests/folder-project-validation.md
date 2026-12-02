@@ -112,3 +112,58 @@ Unverified, each needing a live workspace:
 - Every recipe in the table, run once with `LINEAR_API_KEY`. Check: run each with the scratch team's id and two project ids, one of them a random UUID, and confirm the real project's issues come back with no error (item 3's check covers the `in` form).
 - The complexity of the In Progress recipe, which selects `children` at the default page size and `attachments(first: 20)` for 100 issues. Check: run it on the scratch team and record the `X-Complexity` response header; if it exceeds Linear's limit of 10,000 points, lower `first` and page.
 - The back-link line as Linear stores it. Check: append it to a scratch project's description with the mutation and read the description back.
+
+## Release checks (plan task 19), 2026-12-01
+
+Run on branch `brad/home-repo-target-resolution` for release 0.10.0, with Git 2.56.1 and Python 3.12.10. No Linear or GitHub call was made and nothing was created, changed, or deleted in any Linear workspace. The labels are those of `tests/target-repo-validation.md`, "Release checks": `unit` (a named test that ran and passed), `simulated` (a part run here as Git commands or calls into the status script, with stubbed Linear answers), and `needs live`. No scenario was run as an agent session.
+
+### Commands and results
+
+The same run as `tests/target-repo-validation.md` records: `git diff --check main...HEAD` exit 0 with no output; `python3 -m json.tool` exit 0 on all four manifests; `python3 -m unittest discover -s tests` ran 700 tests, `OK`; `claude plugin validate .` passed with one `ICON_MISSING` warning; the placeholder grep listed only the expected sets, the three folder placeholders appearing in `templates/folder-project.md` and `references/folder-projects.md` only.
+
+### The status script, simulated
+
+A scratch script imported `templates/status_action.py`, blocked every socket connection after the import, and ran these against scratch repositories:
+
+- **Rendering.** `templates/issue-tracker.linear.md` rendered with every placeholder left no `{{`; `parse_contract` read the team key and id, the project id, the integration, a one-row path, and `project_shared` false for `no`. The rendered text carries the lead `**Which project a new item goes to.**`. The shared line read true for `yes`, `` `YES` ``, and `Yes`, and false for `{{PROJECT_SHARED}}`, `sometimes`, and an absent line. `templates/folder-project.md` rendered left no `{{` and gave a usable `FolderProject`; the unrendered template gave `placeholder values`.
+- **Tracked files.** `Git.tracked(FOLDER_PATHSPEC)` listed committed files and a staged one, and not an untracked `tools/linear-project.md`.
+- **`folder_projects`.** Usable: a file naming the home project, a file with blank lines before the heading whose shared line reads `YES`, two files naming one project with `no` and `yes`, and the staged file. Failures: `folder project ignored: api/linear-project.md (placeholder values)`, `folder project ignored: linear-project.md (at the repository root)`, `folder project ignored: ui/kit/linear-project.md (nested under ui/linear-project.md)`, and `folder project ignored: web/linear-project.md (no project line)`. `docs/vendor/linear-project.md`, without the heading, gave nothing.
+- **`_Sweep._list_projects`** with a stub client: the home project first and each other id once (the home project's id named by a folder file was not asked for twice); a missing folder project gave `folder project not found: mobile/linear-project.md` and the run went on; a missing home project gave `run stopped: home project not found`; a repository with no folder file asked for the home project only, with no failure.
+
+### Git commands, simulated
+
+- `git ls-files ':(glob)**/linear-project.md'` lists committed and staged files, a root file once it is staged, and no untracked file. It does not list the files of a submodule or of a nested clone; run inside either, it lists that repository's own.
+- `git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'` gave `M` for an edited file and `A` for an added one, staged or committed; it compares against the work tree, so an uncommitted edit counts. With no remote-tracking ref it fails with `fatal: bad revision` and exit 128. `git symbolic-ref refs/remotes/origin/HEAD` gave `refs/remotes/origin/main` once `git remote set-head` had run.
+
+### Defect: the stale-copy check pairs a deleted and an added folder file as a rename
+
+With `docs/old/linear-project.md` deleted and `api/linear-project.md` added on the same branch, the command printed one line, `R057	docs/old/linear-project.md	api/linear-project.md`, instead of a `D` line and an `A` line, before and after committing. Git's rename detection is on by default for `git diff`, and two folder files rendered from one template are similar enough to pair. With `--no-renames` the same diff printed `A api/linear-project.md`, `D docs/old/linear-project.md`, and the other lines. Every place that states the command reads only `A`, `M`, and `D`: `references/folder-projects.md` ("Which copy applies"), `templates/issue-tracker.linear.md` (the routing paragraph), `skills/orient-spine/SKILL.md` (section 1 step 1), and `references/settings-validation.md` (the `Folder projects / entry branch` row and its procedure), as do the spec and the plan. A session can then miss the `D` that should make it ask, and orientation queues neither line; folder-project scenario 26 sets up exactly this pair. Not fixed in this release: the fix is a behavior change (add `--no-renames` to the command, or say that `R` reads as `D` of the old path and `A` of the new) and is left for your human partner.
+
+### Scenarios in `tests/folder-project-scenarios.md`
+
+Every named unit test exists and passed. None of the 51 scenarios was run as an agent session.
+
+| Scenarios | Unit tests (passed) | Simulated here | Not run |
+|---|---|---|---|
+| 1 to 15, 18, 21 to 25, 35, 37 to 41, 43, 45, 47 to 51 | as each scenario names them | nothing | the agent session |
+| 16, 19 | `test_stale_copy_check_asks_on_d_and_m_not_a` | the `A`, `M`, and `D` lines, and the rename defect above | the agent session |
+| 17 | `test_stale_copy_check_asks_on_d_and_m_not_a` | `bad revision` with no ref | the agent session |
+| 20 | `test_routing_paragraph`, `test_no_folder_file_lists_only_the_home_project` | the sweep asks for the home project only | the agent session |
+| 26 | `test_reads_every_project` | the command on this scenario's setup gives an `R` line (defect above) | the agent session |
+| 27 | none named | nothing | the agent session |
+| 28 to 32 | as each scenario names them | each failure line, the file without the heading, and the untracked file | the agent session and the audit run |
+| 34 | `test_folder_project_linear_does_not_return`, `test_home_project_not_returned_stops_the_run` | both lines with a stub client | the Action on a real repository |
+| 36 | the four shared-line tests the scenario names | the shared line's readings | the agent session |
+| 46 | the three setup tests the scenario names | the rendered file is usable | the agent session |
+| 33, 42, 44 | as each scenario names them | nothing | needs live |
+
+Counts: 50 scenarios carry unit tests, all passed (27 names none); 13 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46); 3 need live (33, 42, 44); all 51 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
+
+### Still unverified
+
+- Every recipe changed in `references/graphql.md` (the table under "GraphQL recipes" above) and the audit's new `AuditSpecPermalinks` query in `references/settings-validation.md`: none has been run against a live workspace, and none was validated against a schema in this release, since fetching the schema was outside this run.
+- The query complexity of the In Progress and Needs Human recipe and of the release-scope recipe, both of which read nested connections across several projects.
+- The status Action on a real repository with folder files: the tracked-files read in a workflow checkout, a trashed or deleted project, the permalink listing's cost on a large team, and the shared-project rules (scenarios 34, 42, 43, 44).
+- A folder on another team, and an archived or renamed folder project, as the audit sees them (scenario 33; settings case 36).
+- The Linear MCP's `get_issue` and `list_issues` fields and how `query` matches (item 4).
+- Every agent-session part of the scenarios above and of README scenarios 33 to 35, in Codex and in Claude Code.

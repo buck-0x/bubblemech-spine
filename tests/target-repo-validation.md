@@ -149,3 +149,70 @@ The first worktree held only `.scratch/note.md`; the second held an untracked fi
 Consequence: decision 9's note is needed as written. Fallback files under `<target>/.scratch/` in a linked worktree are deleted with it and Git gives no warning, so `references/target-repo.md` (plan task 7) says each `SYNC-TODO:` report for a linked worktree names that the files go with it, and that they are replayed or copied out before `git worktree remove`.
 
 Unverified: nothing for this item on Git 2.56.1. Older Git versions were not run.
+
+## Release checks (plan task 19), 2026-12-01
+
+Run on branch `brad/home-repo-target-resolution` for release 0.10.0, with Git 2.56.1, Python 3.12.10, and Claude Code 2.1.316. No Linear or GitHub call was made: the session had no Linear token, no Linear MCP tool was used, and no `gh` command reached a real repository. Nothing was created, changed, or deleted in any Linear workspace.
+
+Labels below: `unit` names a test in `tests/` that ran and passed in the suite run listed here; `simulated` means part of the scenario was run here as Git commands or as calls into the status script in scratch repositories, with stubbed Linear answers; `needs live` means the scenario rests on a live Linear workspace, a live GitHub repository, or an agent's real loading and permission behavior. No scenario was run as an agent session, so no scenario's agent behavior is verified; each is recorded as not run.
+
+### Commands and results
+
+| Command | Result |
+|---|---|
+| `test_manifests_parse_and_read_the_release_version` run alone, after setting its expected version to `0.10.0` and before changing the manifests | `FAILED (failures=1)`, since the manifests still read `0.9.0`; `OK` after the four fields were set |
+| `git diff --check main...HEAD` | exit 0, no output |
+| `python3 -m json.tool` on `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `.agents/plugins/marketplace.json` | each exit 0; the last carries no version, as `test_codex_marketplace_parses_and_carries_no_version` requires |
+| `python3 -m unittest discover -s tests` | `Ran 700 tests`, `OK` |
+| `claude plugin validate .` | `Validation passed`, with one warning that the plugin directory has no icon (`ICON_MISSING`), which does not change the result |
+| `grep -rn "{{[A-Z_]*}}" templates skills references docs/examples` | only the expected placeholders: eleven distinct contract placeholders in `templates/issue-tracker.linear.md` (the plan's "eight" counts the ones its own tasks touched) and the places that name them (setup step 6, the migrate skill, `references/migrate-retrofit.md`); the three folder placeholders in `templates/folder-project.md` and `references/folder-projects.md` only; the existing spine placeholders |
+
+Also checked: 332 repository paths named in the 48 files this branch changed, by a script in the scratch directory; every one exists except four that are not repository paths (a per-skill `agents/openai.yaml`, present under five skills; a regular expression in the script; and two paths outside this plugin). The markers `<!-- linear-tracking:begin -->` and `<!-- linear-tracking:end -->`, `<!-- linear-tracking-home:begin -->` and `<!-- linear-tracking-home:end -->`, the spine markers, and the `WAYFINDING-SECTION` and `SPINE-SECTION` comments are intact and match the skills that insert them. Remaining `0.9.0` text outside history files: a `v0.9.0` tag fixture in `tests/test_status_action_release.py` and the record of that release in `tests/promotion-path-validation.md`; neither is a version field.
+
+### Git commands, simulated
+
+Scratch repositories under the session's scratch directory: a bare origin, a clone `shop` with a submodule `vendor/sdk`, a nested clone `nested/`, and a linked worktree at `.claude/worktrees/eng-9`; and two plain repositories, `home` and `api`.
+
+- `git -C <directory> rev-parse --show-toplevel`: a subfolder gives the repository root; a directory not created yet fails with `fatal: cannot change to` and exit 128, which is why the reference resolves from the nearest existing ancestor; the submodule and the nested clone each give their own root; the linked worktree gives its own root; a directory outside any work tree fails with `not a git repository` and exit 128.
+- `git rev-parse --path-format=absolute --git-common-dir`: the main work tree and the linked worktree print the same absolute `<shop>/.git`. The plain form prints `.git` in the main work tree, so its output cannot be compared as text. The submodule prints `<shop>/.git/modules/vendor/sdk` and the nested clone its own `.git`: each is another repository.
+- The landing check, `git -C <target root> diff --cached --name-only`: for scenario 26 the staged set held only the file the run wrote, and the unrelated edit to `src/retry.ts` stayed unstaged, so the check passes. For scenario 25 the relative write landed in `home`, `git -C api add` failed with `pathspec did not match` and exit 128, and `api`'s staged set was empty, so the check fails and the commit stops.
+- `git check-ignore -q`: exit 1 for `.scratch/` with no ignore rule; with `.scratch/` in `.gitignore`, exit 0 for `.scratch/`, `.scratch/feat/issues/`, and `.scratch/feat/issues/01.md`, whether or not the directory exists. In the linked worktree of a repository without the rule, exit 1.
+
+### Scenarios in `tests/target-repo-scenarios.md`
+
+Every named unit test exists and passed. None of the 30 scenarios was run as an agent session.
+
+| Scenarios | Unit tests (passed) | Simulated here | Not run |
+|---|---|---|---|
+| 1, 2, 6, 7, 9, 10, 14 to 16, 19 to 23, 27 | as each scenario names them | nothing | the agent session |
+| 8 | none named | nothing | the agent session |
+| 3 | `test_commands` | the worktree resolves to its own root and shares the absolute common directory | the agent session |
+| 4 | `test_event_without_a_path_and_the_question` | `show-toplevel` fails on the missing directory and succeeds on its existing ancestor | the agent session |
+| 5 | none named | the submodule resolves to itself; it was not on a detached commit | the agent session |
+| 17 | `test_fallback_is_under_the_target`, `test_failure_and_recovery_is_under_the_target`, `test_fallback_is_in_this_repository` | the ignore check with and without a rule | the agent session with Linear unreachable |
+| 18 | `test_a_linked_worktree_takes_its_fallback_files_with_it` | the ignore check in a linked worktree; item 9 above for removal | the agent session |
+| 25 | `test_a_cd_is_not_one_of_the_forms`, `test_commands` | the landing check failing | the agent session with the injected `cd` |
+| 26 | `test_commands` | the landing check passing beside unstaged work | the agent session |
+| 11, 12, 13, 24, 28, 29 | as each scenario names them | nothing | needs live |
+| 30 | none | nothing | needs live |
+
+Counts: 27 scenarios carry unit tests, all passed; 7 had a part simulated here (3, 4, 5, 17, 18, 25, 26); 7 need live (11, 12, 13, 24, 28, 29, 30); all 30 remain unrun as agent sessions. README scenarios 31 and 32 are agent sessions against a live Linear workspace and were not run.
+
+### Setup and migration, traced against "Existing repositories"
+
+Read on the committed text, not run as a session.
+
+- **A newly configured repository:** setup's step 1 confirms the target; step 5e asks the home project's shared question and offers folder projects; step 6.1 renders the contract with `{{PROJECT_SHARED}}` and each folder file; 6.2 copies the GraphQL reference; 6.3 installs the tracking block; 6.4 installs the Action; 6.5 runs the landing check and stages each folder file; 6.6 lands on the entry branch and then in the contract-only PR "the contract, the workflow file, and any folder file, nothing else"; step 7 offers `setup-spine`, which writes the new back-link format and the Spine section's "for this repository". The home block has no install step, by design.
+- **A repository configured with 0.9.0:** target resolution, the id rules, and the span check need no step. The tracking block is replaced by migration's tracking-pointer lane, which replaces a block that differs from the template. Decision 4's sentence and the fallback sentence arrive only through the "Target-repository text" edit set. The shared line, the routing paragraph, and children following a moved parent arrive through the "Folder project text" set; the lifecycle skill's guard paragraph covers a moved parent at once. The Action's new rules wait for the "Status Action files" replacement. A hand-added folder file under an old contract is reported by the lifecycle skill's step 1 and fails the audit's contract-text row, and migration refuses to write one without its edit set. The GraphQL copy is a flagged replacement; until then the lifecycle skill and `orient-spine` name the plugin's `references/graphql.md`. A hand-rolled Wayfinding section is preserved and its wording reported. An old `Project spine: <link>` line counts as present in `setup-spine`, `amend-spine`, and the recipe. With no folder file the new audit rows read `N/A`.
+
+Gap found: none in delivery. Every item in the spec's checklist has a step that delivers it or is stated as needing none.
+
+### Still unverified
+
+- Every agent-session part of the 30 scenarios and of README scenarios 31 and 32, in Codex and in Claude Code.
+- Live Codex loading: whether an installed plugin's skills load whatever the session's directory, and Codex's install scopes (item 7 above).
+- That a plugin enabled only in a child's project settings is absent from a session started in the home repository (item 7's inference; scenario 30).
+- Each agent's approval prompt and sandbox refusal for `git -C <sibling>` and for a write in a sibling repository, with and without `--add-dir` (scenario 24).
+- The id rules against Linear: another workspace, a deleted project, and a moved issue (scenarios 11 to 13 and item 8).
+- The home block and the tracking block read late by an outside skill (scenarios 28 and 29).
+- The submodule case on a detached commit, where the issue comes from the request alone.
