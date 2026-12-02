@@ -19,7 +19,7 @@ A session reads the folder files tracked in the work tree it changes, as it read
 
 **A to-spec parent and everything under it are safe.** The parent is found by its permalink and its children follow it wherever it sits, so a work tree without the folder file neither publishes a second parent nor misplaces that parent's tickets or its retired-spec Document.
 
-**The stale-copy check.** Before creating top-level work, a map, or a sub-issue under a parent that is not a to-spec parent, compare the folder files with the entry branch's remote-tracking ref when the work tree has one: `git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'`. It is one local read with no fetch. The entry branch is the first row of the contract's Promotion path; for a contract without that section it is the remote's default branch as the local `refs/remotes/<remote>/HEAD` names it, and with neither there is no check.
+**The stale-copy check.** Before creating top-level work, a map, or a sub-issue under a parent that is not a to-spec parent, compare the folder files with the entry branch's remote-tracking ref when the work tree has one: `git diff --no-renames --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'`. It is one local read with no fetch, and `--no-renames` makes a folder file removed in one place and added in another print as a `D` line and an `A` line. The entry branch is the first row of the contract's Promotion path; for a contract without that section it is the remote's default branch as the local `refs/remotes/<remote>/HEAD` names it, and with neither there is no check.
 
 | Line | Meaning | What to do |
 |---|---|---|

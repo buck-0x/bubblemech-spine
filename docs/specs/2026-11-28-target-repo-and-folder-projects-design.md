@@ -374,6 +374,10 @@ Departures from the design above, recorded at release (0.10.0, 2026-12-01) on br
 
 - **Changed: the landing check names one commit.** Spec: decision 3, "every path the run wrote appears in" the staged set. Built: "every path the run wrote for that commit". Why: a run that commits more than once would otherwise fail a later commit on paths an earlier commit already took.
 
+### Stale-copy check
+
+- **Changed: the comparison runs without rename detection.** Spec: the stale-copy check, orientation's folder comparison, and the `Folder projects / entry branch` row run `git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'` and read `A`, `M`, and `D`. Built: the same command with `--no-renames`. Why: Git pairs a folder file deleted in one folder with one added in another as a single `R` line, since two files rendered from one template are alike, and no reader handles `R`; the `D` that should make a session ask was lost (`tests/folder-project-validation.md`, "Defect, fixed").
+
 ### GraphQL recipes
 
 - **Chosen: the In Progress and Needs Human recipe pages attachments by 20.** Spec: the Spine queries read attachments for the tie test, with no page size. Built: `attachments(first: 20)` with `pageInfo`, where the status Action's client reads 50. Why: the recipe also selects children and parents for 100 issues, and a smaller nested page keeps the query further under Linear's complexity limit; its cost is still unmeasured.

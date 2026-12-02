@@ -92,7 +92,7 @@ class FolderReferenceTest(unittest.TestCase):
 
     def test_commands_and_strings(self):
         for phrase in ("git ls-files ':(glob)**/linear-project.md'",
-                       "git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
+                       "git diff --no-renames --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
                        "# Linear project for this folder", "SYNC-TODO: confirm project for <ID>",
                        "Project: <name> (id <id>)", "SYNC-TODO: folder project text not installed"):
             self.assertIn(phrase, self.text)
@@ -159,7 +159,7 @@ class ContractTemplateTest(unittest.TestCase):
         routing = self.where[self.where.index(lead):]
         for phrase in ("with no question", "linear-project.md", "# Linear project for this folder",
                        "git ls-files ':(glob)**/linear-project.md'",
-                       "git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
+                       "git diff --no-renames --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
                        "An existing issue keeps its project", "one question before the write",
                        "SYNC-TODO: confirm project for <ID>", "same team"):
             self.assertIn(phrase, routing)
