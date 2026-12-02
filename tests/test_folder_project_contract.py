@@ -19,6 +19,8 @@ import status_action as sa  # noqa: E402
 FOLDER_TEMPLATE = ROOT / "templates/folder-project.md"
 TRACKER = ROOT / "templates/issue-tracker.linear.md"
 DASHES = (chr(0x2014), chr(0x2013))
+# The stale-copy check's second command, for an `A` line: only commits the entry branch has that HEAD lacks.
+HISTORY_CHECK = "git log --oneline -1 --full-history HEAD..<remote>/<entry branch> -- <path>"
 
 
 def read(path):
@@ -92,7 +94,8 @@ class FolderReferenceTest(unittest.TestCase):
 
     def test_commands_and_strings(self):
         for phrase in ("git ls-files ':(glob)**/linear-project.md'",
-                       "git diff --no-renames --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
+                       "git -c core.quotePath=false diff --no-renames --name-status <remote>/<entry branch> "
+                       "-- ':(glob)**/linear-project.md'",
                        "# Linear project for this folder", "SYNC-TODO: confirm project for <ID>",
                        "Project: <name> (id <id>)", "SYNC-TODO: folder project text not installed"):
             self.assertIn(phrase, self.text)
@@ -104,9 +107,30 @@ class FolderReferenceTest(unittest.TestCase):
 
     def test_an_a_line_the_entry_branch_removed_is_asked_about(self):
         body = section(self.text, "## Which copy applies")
-        for phrase in ("git log --oneline -1 <remote>/<entry branch> -- <path>", "removed it",
-                       "the remote this repository's PRs are opened against"):
+        for phrase in (HISTORY_CHECK, "removed it", "the remote this repository's PRs are opened against"):
             self.assertIn(phrase, body)
+
+    def test_history_check_reads_only_what_the_entry_branch_gained(self):
+        # `HEAD..` keeps a removal from before the branch was cut out of the answer.
+        body = section(self.text, "## Which copy applies")
+        self.assertNotIn("git log --oneline -1 <remote>/<entry branch> -- <path>", self.text)
+        for phrase in ("adds back one removed before the branch was cut", "core.quotePath=false"):
+            self.assertIn(phrase, body)
+
+    def test_stale_copy_questions_have_an_unattended_answer(self):
+        body = section(self.text, "## Which copy applies")
+        for phrase in ("**When nobody is there to answer.**", "SYNC-TODO: confirm project for <ID>",
+                       "each remote that has the entry branch's ref"):
+            self.assertIn(phrase, body)
+
+    def test_no_remote_means_no_check(self):
+        body = section(self.text, "## Which copy applies")
+        self.assertIn("A repository with no remote has no check", body)
+        self.assertNotIn("when no remote or more than one fits", body)
+
+    def test_spec_parent_lookup_reads_every_page(self):
+        body = section(self.text, "## Where a new item is created")
+        self.assertIn("reads every page of results", body)
 
     def test_creation_rules(self):
         body = section(self.text, "## Where a new item is created")
@@ -165,7 +189,8 @@ class ContractTemplateTest(unittest.TestCase):
         routing = self.where[self.where.index(lead):]
         for phrase in ("with no question", "linear-project.md", "# Linear project for this folder",
                        "git ls-files ':(glob)**/linear-project.md'",
-                       "git diff --no-renames --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'",
+                       "git -c core.quotePath=false diff --no-renames --name-status <remote>/<entry branch> "
+                       "-- ':(glob)**/linear-project.md'",
                        "An existing issue keeps its project", "one question before the write",
                        "SYNC-TODO: confirm project for <ID>", "same team"):
             self.assertIn(phrase, routing)
@@ -174,9 +199,27 @@ class ContractTemplateTest(unittest.TestCase):
     def test_stale_copy_check_tells_an_added_file_from_a_removed_one(self):
         lead = "- **Stale-copy check:**"
         bullet = self.where[self.where.index(lead):].split("\n\n")[0]
-        for phrase in ("git log --oneline -1 <remote>/<entry branch> -- <path>", "the entry branch removed it",
+        for phrase in (HISTORY_CHECK, "the entry branch has since removed it",
                        "the remote this repository's PRs are opened against"):
             self.assertIn(phrase, bullet)
+
+    def test_stale_copy_check_names_the_remote_as_the_reference_does(self):
+        bullet = self.where[self.where.index("- **Stale-copy check:**"):].split("\n\n")[0]
+        for phrase in ("by its URL", "the upstream one in a clone of a fork", "With no remote, skip the check"):
+            self.assertIn(phrase, bullet)
+        self.assertNotIn("when no remote or more than one fits", bullet)
+
+    def test_stale_copy_check_has_an_unattended_answer(self):
+        bullet = self.where[self.where.index("- **Stale-copy check:**"):].split("\n\n")[0]
+        for phrase in ("With nobody there to answer", "SYNC-TODO: confirm project for <ID>",
+                       "each remote that has the ref"):
+            self.assertIn(phrase, bullet)
+
+    def test_spec_parent_search_reads_every_page(self):
+        body = section(self.text, "## Publishing specs (to-spec)")
+        bullet = next(l for l in body.splitlines() if l.startswith("- **Finding and reading a spec parent:**"))
+        self.assertIn("read every page of results", bullet)
+        self.assertLess(bullet.index("read every page of results"), bullet.index("When no parent exists"))
 
     def test_parent_is_defined_by_team_and_permalink(self):
         body = section(self.text, "## Publishing specs (to-spec)")
@@ -266,6 +309,11 @@ class OrientationTest(unittest.TestCase):
             self.assertIn(phrase, self.text)
         self.assertNotIn("scoped to the home project", self.text)
 
+    def test_a_removed_folder_file_gets_its_own_line(self):
+        for phrase in (HISTORY_CHECK, "folder project removed on entry branch: <path>",
+                       "git -c core.quotePath=false diff --no-renames --name-status"):
+            self.assertIn(phrase, self.text)
+
     def test_claim_check_in_a_shared_project(self):
         body = self.text[self.text.index("### 3. Claim check"):self.text.index("### 4.")]
         for phrase in ("claimed, no branch here", "/pull/", "path record", "`Spec:` permalink",
@@ -332,8 +380,23 @@ class ValidationTest(unittest.TestCase):
         self.assertIn('the fetch under "Path checks"', proc)
 
     def test_entry_branch_row_tells_a_removed_file_from_an_added_one(self):
-        self.assertIn("git log --oneline -1 <remote>/<entry branch> -- <path>", self.row(ROWS[1]))
+        self.assertIn(HISTORY_CHECK, self.row(ROWS[1]))
         self.assertIn("removed there", self.row(ROWS[1]))
+        self.assertIn("nothing is waiting to land", self.row(ROWS[1]))
+        self.assertNotIn("until it lands", self.row(ROWS[1]))
+
+    def test_audit_reports_an_unclear_remote_and_asks_nothing(self):
+        self.assertIn("a remote the audit cannot name: `UNVERIFIED`", self.row(ROWS[1]))
+        proc = subsection(self.text, "### Folder projects and shared lines")
+        self.assertIn("the audit asks nothing", proc)
+        self.assertIn("Unknown remote/target scope remains unverified",
+                      read("skills/validate-linear-settings/SKILL.md"))
+
+    def test_entry_branch_scenario_covers_a_removed_file(self):
+        case = next(l for l in read("tests/settings-validation-scenarios.md").splitlines()
+                    if l.startswith("| 35. Folder projects / entry branch |"))
+        for phrase in ("removed there", "more than one remote"):
+            self.assertIn(phrase, case)
 
     def test_scenarios_cover_each_row(self):
         scenarios = read("tests/settings-validation-scenarios.md")

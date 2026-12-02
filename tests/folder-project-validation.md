@@ -150,15 +150,33 @@ An independent review of the pull request (2026-12-02) found four things, all fi
 - **The spec-parent lookup recipe had no paging.** It now takes `first: 50` and `after`, selects `pageInfo`, and says to page to the end before concluding the spec has no parent. Not run against Linear.
 - **The audit skill said an audit needs no fetch** while the reference fetches under "Path checks" and the new entry-branch row relies on it. The skill now names that one fetch, and the folder-project procedure says it runs whether or not the Action rows apply, with a failed fetch leaving the row `UNVERIFIED`.
 
+### Second review of the pull request, fixed
+
+A second independent review (2026-12-02), of the fixes above, found nine things, all fixed before release. No Linear call was made for any of them. The commands below ran on scratch repositories with Git 2.56.
+
+- **The history check asked about a file the branch adds back.** `git log --oneline -1 <remote>/<entry branch> -- <path>` reads the entry branch's whole history, so a removal from before the branch was cut also printed, and a branch re-adding a retired folder file was asked about. The check is now `git log --oneline -1 --full-history HEAD..<remote>/<entry branch> -- <path>`, which reads only the commits the entry branch has that the work tree's commit lacks. It printed nothing for a file added back after the removal and for a new file, staged or committed, and the removing commit for a work tree cut before the removal, also when the removal arrived through a `--no-ff` merge.
+- **A file that only ever lived on a merged side branch read as added.** Without `--full-history`, Git's history simplification skipped the side branch's removal; with it the removing commit printed. One false question remains and is listed in the reference: a branch that adds a removed file back is asked when the entry branch later merges an older branch that still carried the file (the merge commit prints, with or without the flag).
+- **A non-ASCII folder name defeated the history check.** `git diff --name-status` printed `"caf\303\251/linear-project.md"`, and that quoted form passed to `git log` printed nothing, which read as an added file. Every statement of the comparison is now `git -c core.quotePath=false diff --no-renames --name-status ...`, which printed `A café/linear-project.md`; the history check on that path printed the removing commit. The `A`, `M`, and `D` lines and `fatal: bad revision` with exit 128 for a missing ref were the same with the option.
+- **The check's questions had no answer for a run with nobody there.** A line that asks now gets the mixed-paths answer (the home project and `SYNC-TODO: confirm project for <ID>`); an unclear remote runs the check against each remote that has the ref. Not run as a session.
+- **"No remote fits" asked a repository with no remote which remote to read.** No remote is now no check; the question is for several remotes.
+- **The contract's bullet named the remote more loosely than the reference.** It now carries "by its URL" and the fork case too.
+- **The spec-parent search paged only in the GraphQL recipe.** The contract's "Finding and reading a spec parent" bullet and the reference now say to read every page of results whichever tool runs the search. How many results the Linear MCP's issue search returns per call is unverified.
+- **Orientation reported a file the entry branch removed as `folder project not on entry branch`.** It runs the same history check and queues `folder project removed on entry branch: <path>` for that case.
+- **The audit row said a one-sided file disagrees "until it lands", and the audit had two answers for an unclear remote.** The row now says a removed file means the work tree is behind, and the row is `UNVERIFIED` where the session rule would ask which remote; settings case 35 covers both.
+
 ### Scenarios in `tests/folder-project-scenarios.md`
 
-Every named unit test exists and passed. None of the 52 scenarios was run as an agent session.
+Every named unit test exists and passed. None of the 58 scenarios was run as an agent session.
 
 | Scenarios | Unit tests (passed) | Simulated here | Not run |
 |---|---|---|---|
 | 1 to 15, 18, 21 to 25, 35, 37 to 41, 43, 45, 47 to 51 | as each scenario names them | nothing | the agent session |
-| 16, 19 | `test_stale_copy_check_asks_on_d_and_m_not_a`, and for 19 `test_an_a_line_the_entry_branch_removed_is_asked_about` | the `A`, `M`, and `D` lines, with the fixed command; for 19, the history check prints nothing | the agent session |
+| 16, 19 | `test_stale_copy_check_asks_on_d_and_m_not_a`, and for 19 `test_an_a_line_the_entry_branch_removed_is_asked_about` | the `A`, `M`, and `D` lines, with the command as it now stands; for 19, the history check prints nothing | the agent session |
 | 52 | `test_an_a_line_the_entry_branch_removed_is_asked_about`, `test_stale_copy_check_tells_an_added_file_from_a_removed_one` | the `A` line and the removing commit from the history check | the agent session |
+| 53, 54 | `test_history_check_reads_only_what_the_entry_branch_gained` | for 53, the `A` line and nothing from the history check; for 54, the unquoted path and the removing commit | the agent session |
+| 55, 56 | as each scenario names them | nothing | the agent session |
+| 57 | `test_a_removed_folder_file_gets_its_own_line` | the `A` line and the removing commit, as for 52 | the agent session |
+| 58 | `test_spec_parent_search_reads_every_page`, `test_spec_parent_lookup_pages_to_the_end` | nothing | needs live |
 | 17 | `test_stale_copy_check_asks_on_d_and_m_not_a` | `bad revision` with no ref | the agent session |
 | 20 | `test_routing_paragraph`, `test_no_folder_file_lists_only_the_home_project` | the sweep asks for the home project only | the agent session |
 | 26 | `test_reads_every_project` | the fixed command on this scenario's setup gives the `A` line and the `D` line (it gave one `R` line before the fix above) | the agent session |
@@ -169,7 +187,7 @@ Every named unit test exists and passed. None of the 52 scenarios was run as an 
 | 46 | the three setup tests the scenario names | the rendered file is usable | the agent session |
 | 33, 42, 44 | as each scenario names them | nothing | needs live |
 
-Counts: 51 scenarios carry unit tests, all passed (27 names none); 14 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46, 52); 3 need live (33, 42, 44); all 52 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
+Counts: 57 scenarios carry unit tests, all passed (27 names none); 17 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46, 52 to 54, 57); 4 need live (33, 42, 44, 58); all 58 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
 
 ### Still unverified
 
@@ -177,5 +195,5 @@ Counts: 51 scenarios carry unit tests, all passed (27 names none); 14 had a part
 - The query complexity of the In Progress and Needs Human recipe and of the release-scope recipe, both of which read nested connections across several projects.
 - The status Action on a real repository with folder files: the tracked-files read in a workflow checkout, a trashed or deleted project, the permalink listing's cost on a large team, and the shared-project rules (scenarios 34, 42, 43, 44).
 - A folder on another team, and an archived or renamed folder project, as the audit sees them (scenario 33; settings case 36).
-- The Linear MCP's `get_issue` and `list_issues` fields and how `query` matches (item 4).
+- The Linear MCP's `get_issue` and `list_issues` fields, how `query` matches (item 4), and how many results one call returns before the spec-parent search must page (scenario 58).
 - Every agent-session part of the scenarios above and of README scenarios 33 to 35, in Codex and in Claude Code.
