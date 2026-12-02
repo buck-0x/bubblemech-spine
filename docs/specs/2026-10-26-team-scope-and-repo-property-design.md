@@ -1,7 +1,7 @@
 # Team Scope, a Derived Team, and an Optional Repository Property
 
 **Date:** 2026-10-26
-**Status:** Implemented on `feature/team-scope-and-repo-property`; live acceptance pending
+**Status:** Implemented on `feature/team-scope-and-repo-property`; live acceptance pending; superseded in part by `docs/specs/2026-11-28-target-repo-and-folder-projects-design.md` (decision 10's "every issue, retired-spec Document, wayfinder map, and spine back-link the plugin creates goes there": a folder project receives its folder's new work, and children and a retired spec's Document follow this repository's to-spec parent wherever it sits; decision 12's open-parent view that "stays scoped to the home project": orientation's views run across this repository's projects; the boundary review's "that definition stays home-scoped on purpose": a to-spec parent is an issue on the configured team whose permalink names this repository; Out of scope's "Creating anything in a non-home project" and "a per-issue choice of project at publish time": a repository creates in its home project or a folder project, and new top-level work goes to the project your human partner names or the one its paths give; decision 11 stands for projects this repository only works from)
 
 ## Problem
 

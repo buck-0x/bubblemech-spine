@@ -1,7 +1,7 @@
 # Promotion path and the status Action
 
 Date: 2026-10-27
-Status: Approved 2026-11-02 (revised after review on 2026-10-28, after research on 2026-11-02, and after a second review on 2026-11-02)
+Status: Approved 2026-11-02 (revised after review on 2026-10-28, after research on 2026-11-02, and after a second review on 2026-11-02); superseded in part by `docs/specs/2026-11-28-target-repo-and-folder-projects-design.md` (section 5's one contract supplying the project: the Action also reads the folder files in its checkout and lists every project of this repository; "to-spec parents and release-scope issues awaiting Ready for Dev in the configured project": in this repository's projects, with this repository's to-spec parents also found by permalink across the team; the Deviations entry "Approved parents are followed only in the configured project, like to-spec parents": approved parents are followed in this repository's projects, narrowed by the shared line, and this repository's to-spec parents wherever they sit)
 
 ## Problem
 

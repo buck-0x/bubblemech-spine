@@ -1,7 +1,7 @@
 # Require a Linear Project: Retiring Team-Level Tracking
 
 **Date:** 2026-09-20
-**Status:** Approved for planning; superseded in part by `docs/specs/2026-10-26-team-scope-and-repo-property-design.md` (Out of scope's "a primary-plus-extras list": an `Also works issues from` list now exists, but only as a scope declaration for working and auditing, never as a choice of where to create; decision 10's implicit project-scoped work rule: a session may work any issue in the configured team, while everything it creates stays in the one home project)
+**Status:** Approved for planning; superseded in part by `docs/specs/2026-10-26-team-scope-and-repo-property-design.md` (Out of scope's "a primary-plus-extras list": an `Also works issues from` list now exists, but only as a scope declaration for working and auditing, never as a choice of where to create; decision 10's implicit project-scoped work rule: a session may work any issue in the configured team, while everything it creates stays in the one home project); superseded in part by `docs/specs/2026-11-28-target-repo-and-folder-projects-design.md` (Out of scope's "Multiple projects per repo, a primary-plus-extras list, or any per-issue project choice": a repository still has one home project, a folder may name one more project of the same team as the place its new work is created, and new top-level work goes to the project your human partner names or the one its paths give)
 
 ## Problem
 

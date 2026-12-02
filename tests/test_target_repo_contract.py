@@ -204,5 +204,45 @@ class SpineSkillsTest(unittest.TestCase):
         self.assertIn("home project only", read("skills/setup-spine/SKILL.md"))
 
 
+def test_names():
+    names = set()
+    for path in (ROOT / "tests").glob("test_*.py"):
+        names.update(re.findall(r"(?m)^\s+def (test_\w+)\(", path.read_text()))
+    return names
+
+
+class PackagingTest(unittest.TestCase):
+    def test_readme(self):
+        readme = read("README.md")
+        for phrase in ("### Home repositories", "<!-- linear-tracking-home:begin -->", "linear-project.md",
+                       "references/target-repo.md", "references/folder-projects.md",
+                       "tests/target-repo-scenarios.md", "tests/folder-project-scenarios.md",
+                       "at user level, or in the home repository"):
+            self.assertIn(phrase, readme)
+        numbers = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", section(readme, "## Acceptance test"))]
+        self.assertEqual(sorted(numbers), list(range(1, 36)))
+
+    def test_scenario_files_are_tagged(self):
+        known = test_names()
+        for path in ("tests/target-repo-scenarios.md", "tests/folder-project-scenarios.md"):
+            rows = re.findall(r"(?m)^(\d+)\. (.+)$", read(path))
+            self.assertEqual([int(n) for n, _ in rows], list(range(1, len(rows) + 1)), path)
+            self.assertGreaterEqual(len(rows), 20, path)
+            for number, text in rows:
+                tags = re.findall(r"`unit: (test_\w+)`|`(simulated)`|`(live)`", text)
+                self.assertTrue(tags, "%s scenario %s has no tag" % (path, number))
+                for unit, _, _ in tags:
+                    if unit:
+                        self.assertIn(unit, known, "%s scenario %s" % (path, number))
+
+    def test_earlier_specs_are_annotated_not_rewritten(self):
+        # The promotion-path spec writes its header lines without bold ("Status:"), so either form is read.
+        for path in ("docs/specs/2026-09-20-require-project-design.md",
+                     "docs/specs/2026-10-26-team-scope-and-repo-property-design.md",
+                     "docs/specs/2026-10-27-promotion-path-design.md"):
+            status = next(l for l in read(path).splitlines() if l.startswith(("**Status:**", "Status:")))
+            self.assertIn("2026-11-28-target-repo-and-folder-projects-design.md", status, path)
+
+
 if __name__ == "__main__":
     unittest.main()
