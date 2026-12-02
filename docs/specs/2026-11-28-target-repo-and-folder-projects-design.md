@@ -377,9 +377,12 @@ Departures from the design above, recorded at release (0.10.0, 2026-12-01) on br
 ### Stale-copy check
 
 - **Changed: the comparison runs without rename detection.** Spec: the stale-copy check, orientation's folder comparison, and the `Folder projects / entry branch` row run `git diff --name-status <remote>/<entry branch> -- ':(glob)**/linear-project.md'` and read `A`, `M`, and `D`. Built: the same command with `--no-renames`. Why: Git pairs a folder file deleted in one folder with one added in another as a single `R` line, since two files rendered from one template are alike, and no reader handles `R`; the `D` that should make a session ask was lost (`tests/folder-project-validation.md`, "Defect, fixed").
+- **Changed: an `A` line is checked against the entry branch's history.** Spec: a line marked `A` is a file this branch adds, applies as written, and no question is asked. Built: for an `A` line the session runs `git log --oneline -1 <remote>/<entry branch> -- <path>`; no output is a file this branch adds, as the spec says, and a commit means the entry branch had the file and removed it, so the session asks as for `D`. The audit's `Folder projects / entry branch` row says which of the two an `A` path is. Why: the command compares the entry branch's tip with the work tree, so `A` also comes out in a work tree cut before a folder project was removed, and the session would create in the retired project (`tests/folder-project-validation.md`, "Review of the pull request, fixed").
+- **Chosen: which remote the check reads.** Spec: `<remote>`, unnamed. Built: the remote this repository's PRs are opened against, by its URL (usually `origin`, the upstream one in a clone of a fork); the session asks when none or more than one fits. Why: with a fork and its upstream as remotes, an unnamed remote could compare against the fork's old branch.
 
 ### GraphQL recipes
 
+- **Added: the session's spec-parent lookup pages.** Spec: the lookup searches the team for the spec path, with no page size. Built: `first: 50` with `after` and `pageInfo`, and an instruction to page to the end before concluding the spec has no parent. Why: the search is team-wide now, and a parent missing from a partial page would be published a second time.
 - **Chosen: the In Progress and Needs Human recipe pages attachments by 20.** Spec: the Spine queries read attachments for the tie test, with no page size. Built: `attachments(first: 20)` with `pageInfo`, where the status Action's client reads 50. Why: the recipe also selects children and parents for 100 issues, and a smaller nested page keeps the query further under Linear's complexity limit; its cost is still unmeasured.
 
 ### Orientation
@@ -388,6 +391,7 @@ Departures from the design above, recorded at release (0.10.0, 2026-12-01) on br
 
 ### Audit
 
+- **Changed: the audit skill names its one fetch.** Spec: the `Folder projects / entry branch` row compares against the remote-tracking ref. Built: the skill, which said an audit needs no fetch, now says its only fetch is the one "Path checks" names; the folder-project procedure runs that fetch whether or not the Action rows apply, and a failed fetch leaves the row `UNVERIFIED`. Why: the reference already fetched under "Path checks", the new row relies on a current ref, and the two statements disagreed.
 - **Changed: the shared line's valid values.** Spec: the `Shared line / local` row warns on any value but `yes` or `no`. Built: the value is compared without regard to case and with or without backticks, as the status Action and orientation read it, so `YES` passes. Why: the row would otherwise warn about a value every reader takes as `yes`.
 - **Added: the Action's three failure lines in the report section.** Spec: the glossary changes name `parent not followed` and `spec in another repository` only. Built: `folder project ignored: <path> (<reason>)`, `folder project not found: <path>`, and `run stopped: home project not found` are explained there too. Why: they are new lines a person reads in a job summary and asks the audit about.
 

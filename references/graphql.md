@@ -91,10 +91,10 @@ query {
 
 `children` and the outgoing `relations` (type `blocks`, where `relatedIssue` is the blocked issue) let the finish boundary find the release-scope issue this implementation issue feeds and check whether every dependency is merged or canceled. The `labels` connection is how the lifecycle reads completion scope: the contract's scope label (default `scope:release`) present means release scope; absent, or release tracking off, means implementation scope.
 
-Spec-parent lookup (issues on the team whose description mentions a spec path, matched without regard to case, in whatever project they sit; a to-spec parent is found by its permalink, never by its project, so the filter names the team and no project. Keep only to-spec parents as the tracker contract defines them, whose `Spec:` permalink names this repository; the same path in another repository's spec is dropped by that test. `project` says where a parent sits, which is where its children are created):
+Spec-parent lookup (issues on the team whose description mentions a spec path, matched without regard to case, in whatever project they sit; a to-spec parent is found by its permalink, never by its project, so the filter names the team and no project. Keep only to-spec parents as the tracker contract defines them, whose `Spec:` permalink names this repository; the same path in another repository's spec is dropped by that test. `project` says where a parent sits, which is where its children are created). Page to the end before concluding that the spec has no parent, since the search is team-wide and a second parent is published on a miss:
 
 ```graphql
-query { issues(filter: { team: { id: { eq: "TEAM_ID" } }, description: { containsIgnoreCase: "docs/specs/2026-10-14-retry-policy.md" } }) { nodes { id identifier title description labels { nodes { name } } state { name type } project { id } } } }
+query($after: String) { issues(first: 50, after: $after, filter: { team: { id: { eq: "TEAM_ID" } }, description: { containsIgnoreCase: "docs/specs/2026-10-14-retry-policy.md" } }) { nodes { id identifier title description labels { nodes { name } } state { name type } project { id } } pageInfo { hasNextPage endCursor } } }
 ```
 
 Incoming dependencies; only `type: blocks` entries are blockers, and `issue` is the blocker:

@@ -102,6 +102,12 @@ class FolderReferenceTest(unittest.TestCase):
         for phrase in ("`D`", "`M`", "`A`", "no question is asked", "one local read with no fetch"):
             self.assertIn(phrase, body)
 
+    def test_an_a_line_the_entry_branch_removed_is_asked_about(self):
+        body = section(self.text, "## Which copy applies")
+        for phrase in ("git log --oneline -1 <remote>/<entry branch> -- <path>", "removed it",
+                       "the remote this repository's PRs are opened against"):
+            self.assertIn(phrase, body)
+
     def test_creation_rules(self):
         body = section(self.text, "## Where a new item is created")
         for phrase in ("An existing issue keeps its project", "Children follow their parent",
@@ -165,6 +171,13 @@ class ContractTemplateTest(unittest.TestCase):
             self.assertIn(phrase, routing)
         self.assertLess(routing.index("with no question"), routing.index("linear-project.md"))
 
+    def test_stale_copy_check_tells_an_added_file_from_a_removed_one(self):
+        lead = "- **Stale-copy check:**"
+        bullet = self.where[self.where.index(lead):].split("\n\n")[0]
+        for phrase in ("git log --oneline -1 <remote>/<entry branch> -- <path>", "the entry branch removed it",
+                       "the remote this repository's PRs are opened against"):
+            self.assertIn(phrase, bullet)
+
     def test_parent_is_defined_by_team_and_permalink(self):
         body = section(self.text, "## Publishing specs (to-spec)")
         self.assertIn("an issue on the configured team", body)
@@ -212,6 +225,13 @@ class GraphqlTest(unittest.TestCase):
         body = section(self.text, "## Lifecycle reads")
         self.assertIn("containsIgnoreCase", body)
         self.assertNotIn('project: { id: { eq: "PROJECT_ID" } }, description:', body)
+
+    def test_spec_parent_lookup_pages_to_the_end(self):
+        body = section(self.text, "## Lifecycle reads")
+        start = body.index("Spec-parent lookup")
+        recipe = body[start:body.index("Incoming dependencies", start)]
+        for phrase in ("first: 50, after: $after", "pageInfo { hasNextPage endCursor }", "Page to the end"):
+            self.assertIn(phrase, recipe)
 
     def test_back_link_format(self):
         self.assertIn("Project spine (OWNER/NAME): LINK", self.text)
@@ -303,6 +323,17 @@ class ValidationTest(unittest.TestCase):
         self.assertIn("Folder projects", skill)
         self.assertIn("Shared line", skill)
         self.assertIn("whether another repository was meant", skill)
+
+    def test_skill_and_reference_agree_on_the_one_fetch(self):
+        skill = read("skills/validate-linear-settings/SKILL.md")
+        self.assertNotIn("needs no fetch", skill)
+        self.assertIn('its only fetch is the one "Path checks"', skill)
+        proc = subsection(self.text, "### Folder projects and shared lines")
+        self.assertIn('the fetch under "Path checks"', proc)
+
+    def test_entry_branch_row_tells_a_removed_file_from_an_added_one(self):
+        self.assertIn("git log --oneline -1 <remote>/<entry branch> -- <path>", self.row(ROWS[1]))
+        self.assertIn("removed there", self.row(ROWS[1]))
 
     def test_scenarios_cover_each_row(self):
         scenarios = read("tests/settings-validation-scenarios.md")

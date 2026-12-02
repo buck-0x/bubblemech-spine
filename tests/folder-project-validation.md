@@ -141,14 +141,24 @@ With `docs/old/linear-project.md` deleted and `api/linear-project.md` added on t
 
 Fixed before release: those four files, and scenario 16, now state the command with `--no-renames`, and `tests/test_folder_project_contract.py` pins it in the reference and in the contract template. Rerun on the same scratch repository, the fixed command printed `A api/linear-project.md`, `D docs/old/linear-project.md`, `M ui/linear-project.md`, and `A web/linear-project.md`, the same with `diff.renames=copies` set, and still `fatal: bad revision` with exit 128 for a missing ref. The spec and the plan keep the first form as history; the spec's Deviations section records the change.
 
+### Review of the pull request, fixed
+
+An independent review of the pull request (2026-12-02) found four things, all fixed before release. No Linear call was made for any of them.
+
+- **An `A` line was read as "this branch adds the file".** The stale-copy check compares the entry branch's tip with the work tree, so `A` also comes out when the entry branch deleted a folder file after the branch was cut, which is how a folder project is removed; the session would have created in the retired project with no question. Reproduced in a scratch repository: a clone cut before the removal printed `A ui/linear-project.md`. Now, for an `A` line, `git log --oneline -1 <remote>/<entry branch> -- <path>` tells the two apart. Run on scratch repositories, it printed nothing for a file the branch adds and the removing commit for a file the entry branch had. A shallow history that does not reach the removal still reads as an added file; `references/folder-projects.md` lists that among what remains. Scenario 52 covers the case.
+- **`<remote>` was unnamed** in the check. The reference and the contract's routing paragraph now say it is the remote this repository's PRs are opened against, and to ask when none or more than one fits.
+- **The spec-parent lookup recipe had no paging.** It now takes `first: 50` and `after`, selects `pageInfo`, and says to page to the end before concluding the spec has no parent. Not run against Linear.
+- **The audit skill said an audit needs no fetch** while the reference fetches under "Path checks" and the new entry-branch row relies on it. The skill now names that one fetch, and the folder-project procedure says it runs whether or not the Action rows apply, with a failed fetch leaving the row `UNVERIFIED`.
+
 ### Scenarios in `tests/folder-project-scenarios.md`
 
-Every named unit test exists and passed. None of the 51 scenarios was run as an agent session.
+Every named unit test exists and passed. None of the 52 scenarios was run as an agent session.
 
 | Scenarios | Unit tests (passed) | Simulated here | Not run |
 |---|---|---|---|
 | 1 to 15, 18, 21 to 25, 35, 37 to 41, 43, 45, 47 to 51 | as each scenario names them | nothing | the agent session |
-| 16, 19 | `test_stale_copy_check_asks_on_d_and_m_not_a` | the `A`, `M`, and `D` lines, with the fixed command | the agent session |
+| 16, 19 | `test_stale_copy_check_asks_on_d_and_m_not_a`, and for 19 `test_an_a_line_the_entry_branch_removed_is_asked_about` | the `A`, `M`, and `D` lines, with the fixed command; for 19, the history check prints nothing | the agent session |
+| 52 | `test_an_a_line_the_entry_branch_removed_is_asked_about`, `test_stale_copy_check_tells_an_added_file_from_a_removed_one` | the `A` line and the removing commit from the history check | the agent session |
 | 17 | `test_stale_copy_check_asks_on_d_and_m_not_a` | `bad revision` with no ref | the agent session |
 | 20 | `test_routing_paragraph`, `test_no_folder_file_lists_only_the_home_project` | the sweep asks for the home project only | the agent session |
 | 26 | `test_reads_every_project` | the fixed command on this scenario's setup gives the `A` line and the `D` line (it gave one `R` line before the fix above) | the agent session |
@@ -159,7 +169,7 @@ Every named unit test exists and passed. None of the 51 scenarios was run as an 
 | 46 | the three setup tests the scenario names | the rendered file is usable | the agent session |
 | 33, 42, 44 | as each scenario names them | nothing | needs live |
 
-Counts: 50 scenarios carry unit tests, all passed (27 names none); 13 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46); 3 need live (33, 42, 44); all 51 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
+Counts: 51 scenarios carry unit tests, all passed (27 names none); 14 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46, 52); 3 need live (33, 42, 44); all 52 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
 
 ### Still unverified
 
