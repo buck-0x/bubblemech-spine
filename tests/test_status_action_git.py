@@ -419,6 +419,33 @@ class GitTests(GitTestCase):
         with self.assertRaises(sa.GitHistoryError):
             sa.Git(self.repo.work).fetch_pr_head(99)
 
+    def test_tracked_lists_committed_and_staged_files_and_not_untracked_ones(self):
+        work = self.repo.work
+        for path in ("linear-project.md", "ui/linear-project.md", "ui/kit/linear-project.md", "docs/other.md"):
+            (work / path).parent.mkdir(parents=True, exist_ok=True)
+            (work / path).write_text("x\n")
+        self.repo.git("add", "linear-project.md", "ui/linear-project.md")
+        self.repo.git("commit", "-q", "-m", "folder files")
+        self.repo.git("add", "ui/kit/linear-project.md")
+        (work / "api").mkdir()
+        (work / "api/linear-project.md").write_text("untracked\n")
+        self.assertEqual(sa.Git(work).tracked(sa.FOLDER_PATHSPEC),
+                         ["linear-project.md", "ui/kit/linear-project.md", "ui/linear-project.md"])
+
+    def test_tracked_is_empty_without_a_match(self):
+        self.assertEqual(sa.Git(self.repo.work).tracked(sa.FOLDER_PATHSPEC), [])
+
+    def test_tracked_outside_a_repository_is_an_error(self):
+        with self.assertRaises(sa.GitHistoryError):
+            sa.Git(self.repo.root).tracked(sa.FOLDER_PATHSPEC)
+
+    def test_read_returns_the_work_tree_text_and_fails_as_a_git_error(self):
+        (self.repo.work / "note.md").write_text("hello\n")
+        git = sa.Git(self.repo.work)
+        self.assertEqual(git.read("note.md"), "hello\n")
+        with self.assertRaises(sa.GitHistoryError):
+            git.read("missing.md")
+
 
 class TokenTests(GitTestCase):
     TOKEN = "ghs_s3cretTOKENvalue"

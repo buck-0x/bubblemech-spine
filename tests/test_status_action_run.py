@@ -166,6 +166,14 @@ class Repo:
         git(self.work, "tag", name, branch)
         git(self.work, "push", "-q", "origin", name)
 
+    def folder_file(self, path, text):
+        """A tracked folder file in the work tree, staged and not committed. Write it after the history
+        is built, right before the sweep: a later `commit` would carry it onto a branch."""
+        target = self.work / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+        git(self.work, "add", "--", path)
+
 
 class FakeLinear:
     """The LinearClient surface the run uses, over issues held in memory.
@@ -174,13 +182,20 @@ class FakeLinear:
     Hooks: `readable` (team access), `down` (every call raises `failure`, LinearUnavailable by default),
     `down_after_writes` (Linear goes down after that many status writes), `unreadable_history`,
     `readback` (the status a person sets during the write, which the read-back then reports), `edits`
-    (a description a person writes right after the project listing), and `moves` (a status a person
-    sets right after the run's first read of the issue).
+    (a description a person writes right after the home project's listing), and `moves` (a status a
+    person sets right after the run's first read of the issue).
+
+    `project` is the home project's (`proj-1`) issues; `folder_projects` maps any other project id to
+    its issues. A project id in `missing`, or one the fake does not hold, is one Linear does not return
+    (ProjectNotFound); one in `outage` fails its listing as an outage.
     """
 
-    def __init__(self, *issues, project=()):
+    def __init__(self, *issues, project=(), folder_projects=None, missing=()):
         self.issues = {i.identifier: i for i in issues}
         self.project = list(project)
+        self.folder_projects = {key: list(listed) for key, listed in (folder_projects or {}).items()}
+        self.missing = set(missing)
+        self.outage = set()
         self.history_of = {}
         self.attached = {}
         self.readable = True
@@ -237,10 +252,22 @@ class FakeLinear:
 
     def project_issues(self, project_id):
         self._call("project_issues", project_id)
-        listed = [self.issues[identifier] for identifier in self.project]
-        for identifier, text in self.edits.items():
-            self.issues[identifier] = dataclasses.replace(self.issues[identifier], description=text)
+        if project_id in self.outage:
+            raise sa.LinearUnavailable("Linear is down")
+        projects = {"proj-1": self.project, **self.folder_projects}
+        if project_id in self.missing or project_id not in projects:
+            raise sa.ProjectNotFound("Linear returned no such project")
+        listed = [self.issues[identifier] for identifier in projects[project_id]]
+        if project_id == "proj-1":
+            for identifier, text in self.edits.items():
+                self.issues[identifier] = dataclasses.replace(self.issues[identifier], description=text)
         return listed
+
+    def spec_parents(self, team_id, repository):
+        self._call("spec_parents", team_id, repository)
+        needle = f"Spec: https://github.com/{repository}/blob/".casefold()
+        return [i for i in self.issues.values() if i.team_id == team_id
+                and i.state.type not in ("completed", "canceled") and needle in i.description.casefold()]
 
     def history(self, issue_id):
         identifier = self._identifier(issue_id)
@@ -319,7 +346,10 @@ class FakeGitHub:
 
 
 class NoGit:
-    """A Git the run must not touch."""
+    """A Git the run must not touch, in a checkout with no folder file."""
+
+    def tracked(self, pathspec):
+        return []
 
     def __getattr__(self, name):
         raise AssertionError(f"git.{name} was called")
@@ -1350,6 +1380,236 @@ class ReadyForDevTests(RunTestCase):
                 linear = FakeLinear(issue("ENG-1", "In Staging"), release, project=["ENG-9"])
                 result = self.sweep(linear, FakeGitHub([dependency]))
                 self.assertEqual((linear.writes, result.reports), ([], []))
+
+
+DS = ("# Linear project for this folder\n\n- Project: `Design System` (id `proj-ds`)\n"
+      "- Shared with other repositories: `no`\n")
+
+
+class FolderProjectRunTests(RunTestCase):
+    """The sweep reads the home project, each folder project a tracked `linear-project.md` names, and
+    this repository's to-spec parents wherever they sit."""
+
+    def listings(self, linear):
+        return [call for call in linear.calls if call[0] == "project_issues"]
+
+    def one_issue(self, **linear_options):
+        """An issue in review whose PR here merged into staging: the run moves it to In Staging."""
+        github = FakeGitHub([self.repo.feature(1, "Fixes ENG-1", NOW - timedelta(hours=1))])
+        return FakeLinear(issue("ENG-1", "In Review"), **linear_options), github
+
+    MOVED = applied("ENG-1", "In Review", "In Staging", 1)
+
+    def test_no_folder_file_lists_only_the_home_project(self):
+        linear, github = self.one_issue(project=["ENG-1"])
+        result = self.sweep(linear, github)
+        self.assertEqual(self.listings(linear), [("project_issues", "proj-1")])
+        self.assertEqual(result, sa.RunResult([self.MOVED], [], []))
+
+    def test_approved_parent_in_a_folder_project_is_followed(self):
+        # test_parent_outside_the_configured_project_is_not_followed's parent, in a folder project.
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        human = issue("ENG-30", "In Staging", description="A parent a human wrote.", children=("ENG-31",))
+        linear = FakeLinear(human, issue("ENG-31", "In Staging"), folder_projects={"proj-ds": ["ENG-30", "ENG-31"]})
+        r.folder_file("ui/linear-project.md", DS)
+        result = self.sweep(linear, FakeGitHub([first, promotion]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31),
+                                               applied("ENG-31", "In Staging", "In Main", 31)], [], []))
+
+    def test_a_project_named_by_two_folders_is_listed_once(self):
+        linear, github = self.one_issue(folder_projects={"proj-ds": ["ENG-1"]})
+        self.repo.folder_file("ui/linear-project.md", DS)
+        self.repo.folder_file("apps/web/linear-project.md", DS)
+        result = self.sweep(linear, github)
+        self.assertEqual(self.listings(linear), [("project_issues", "proj-1"), ("project_issues", "proj-ds")])
+        self.assertEqual(result, sa.RunResult([self.MOVED], [], []))
+
+    def test_a_folder_file_naming_the_home_project_is_redundant(self):
+        linear, github = self.one_issue(project=["ENG-1"])
+        self.repo.folder_file("ui/linear-project.md", DS.replace("proj-ds", "proj-1"))
+        result = self.sweep(linear, github)
+        self.assertEqual(self.listings(linear), [("project_issues", "proj-1")])
+        self.assertEqual(result, sa.RunResult([self.MOVED], [], []))
+
+    def test_unusable_folder_file_fails_the_run_and_other_issues_move(self):
+        linear, github = self.one_issue()
+        self.repo.folder_file("ui/linear-project.md", DS.replace("proj-ds", "{{FOLDER_PROJECT_ID}}"))
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult(
+            [self.MOVED], [], ["folder project ignored: ui/linear-project.md (placeholder values)"]))
+        self.assertEqual(self.listings(linear), [("project_issues", "proj-1")])
+
+    def test_folder_project_linear_does_not_return(self):
+        linear, github = self.one_issue(missing={"proj-ds"})
+        self.repo.folder_file("ui/linear-project.md", DS)
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([self.MOVED], [], ["folder project not found: ui/linear-project.md"]))
+
+    def test_a_missing_project_named_by_two_folders_is_asked_once_and_named_per_file(self):
+        linear, github = self.one_issue(missing={"proj-ds"})
+        self.repo.folder_file("ui/linear-project.md", DS)
+        self.repo.folder_file("apps/web/linear-project.md", DS)
+        result = self.sweep(linear, github)
+        self.assertEqual(self.listings(linear), [("project_issues", "proj-1"), ("project_issues", "proj-ds")])
+        self.assertEqual(result.failures, ["folder project not found: apps/web/linear-project.md",
+                                           "folder project not found: ui/linear-project.md"])
+
+    def test_home_project_not_returned_stops_the_run(self):
+        linear, github = self.one_issue(missing={"proj-1"})
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([], [], ["run stopped: home project not found"]))
+        self.assertEqual(linear.writes, [])
+
+    def test_an_outage_on_a_folder_listing_stops_the_run(self):
+        linear, github = self.one_issue(folder_projects={"proj-ds": []})
+        linear.outage = {"proj-ds"}
+        self.repo.folder_file("ui/linear-project.md", DS)
+        result = self.sweep(linear, github)
+        self.assertEqual(result, sa.RunResult([], [], ["run stopped: Linear unavailable"]))
+        self.assertEqual(linear.writes, [])
+
+    def test_a_failed_tracked_files_read_stops_the_run(self):
+        class NoListing(sa.Git):
+            def tracked(self, pathspec):
+                raise sa.GitHistoryError("x")
+
+        linear, github = self.one_issue()
+        result = sa.run(THREE_ROWS, linear, github, NoListing(self.repo.work), REPO, NOW)
+        self.assertEqual(result, sa.RunResult([], [], ["run stopped: git history unavailable"]))
+        self.assertEqual(linear.writes, [])
+
+    def test_to_spec_parent_outside_every_listed_project_is_followed(self):
+        merged = self.repo.feature(31, "Fixes ENG-31", NOW - timedelta(hours=2))
+        linear = FakeLinear(parent("ENG-30", "In Review", ["ENG-31"]), issue("ENG-31", "In Review"),
+                            project=["ENG-31"])
+        result = self.sweep(linear, FakeGitHub([merged]))
+        self.assertIn(("spec_parents", "team-1", REPO), linear.calls)
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Review", "In Staging", 31),
+                                               applied("ENG-31", "In Review", "In Staging", 31)], [], []))
+
+    def test_issues_listed_from_a_shared_project_are_remembered(self):
+        linear = FakeLinear(*(issue(i, "In Review") for i in ("ENG-1", "ENG-2", "ENG-3")), project=["ENG-1"],
+                            folder_projects={"proj-ds": ["ENG-2"], "proj-docs": ["ENG-3"]})
+        linear.attached["ENG-3"] = [record(REPO, None, NOW - timedelta(hours=1), no_part=True)]
+        # One file saying yes marks the project shared, whatever another file for it says.
+        self.repo.folder_file("ui/linear-project.md", DS)
+        self.repo.folder_file("apps/web/linear-project.md", DS.replace("`no`", "`yes`"))
+        self.repo.folder_file("docs/linear-project.md", DS.replace("proj-ds", "proj-docs"))
+
+        def collected(contract):
+            sweep = sa._Sweep(contract, linear, FakeGitHub(), self.repo.git, REPO, NOW, False)
+            sweep.collect(30)
+            return sweep
+
+        sweep = collected(THREE_ROWS)
+        self.assertEqual((sweep._project, sweep._shared, sweep._recorded),
+                         ({"ENG-1", "ENG-2", "ENG-3"}, {"ENG-2"}, {"ENG-3"}))
+        self.assertEqual(sweep.failures, [])
+        self.assertEqual(collected(dataclasses.replace(THREE_ROWS, project_shared=True))._shared, {"ENG-1", "ENG-2"})
+
+
+SHARED = dataclasses.replace(THREE_ROWS, project_shared=True)
+
+
+class SharedProjectRunTests(RunTestCase):
+    """In a project marked shared with other repositories, an approved parent is followed only when the
+    run sees this repository in its work, and `spec in another repository` needs a merge here."""
+
+    FOLLOWED = applied("ENG-30", "In Staging", "In Main")
+
+    def human(self, *sub_issues, **linear_options):
+        """A parent a person wrote and approved at In Staging, in the home project with its sub-issues."""
+        listed = {"project": ["ENG-30", *(i.identifier for i in sub_issues)]} if not linear_options else {}
+        approved = issue("ENG-30", "In Staging", description="A parent a human wrote.",
+                         children=tuple(i.identifier for i in sub_issues))
+        return FakeLinear(approved, *sub_issues, **listed, **linear_options)
+
+    def test_untied_approved_parent_in_a_shared_project_is_neither_followed_nor_reported(self):
+        linear = self.human(issue("ENG-31", "In Main"))
+        result = self.sweep(linear, FakeGitHub(), SHARED)
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
+
+    def test_the_same_parent_in_an_unshared_project_is_followed(self):
+        linear = self.human(issue("ENG-31", "In Main"))
+        result = self.sweep(linear, FakeGitHub(), THREE_ROWS)
+        self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def test_untied_approved_parent_in_a_shared_folder_project_is_not_followed(self):
+        linear = self.human(issue("ENG-31", "In Main"), folder_projects={"proj-ds": ["ENG-30", "ENG-31"]})
+        self.repo.folder_file("ui/linear-project.md", DS.replace("`no`", "`yes`"))
+        result = self.sweep(linear, FakeGitHub(), THREE_ROWS)
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
+
+    def test_approved_parent_tied_by_a_sub_issue_pr_in_the_listing(self):
+        r = self.repo
+        first = r.feature(31, "Fixes ENG-31", NOW - timedelta(hours=4))
+        promotion = r.promote(33, NOW - timedelta(hours=3))
+        linear = self.human(issue("ENG-31", "In Staging"))
+        result = self.sweep(linear, FakeGitHub([first, promotion]), SHARED)
+        self.assertEqual(result, sa.RunResult([applied("ENG-30", "In Staging", "In Main", 31),
+                                               applied("ENG-31", "In Staging", "In Main", 31)], [], []))
+
+    def test_a_release_scope_sub_issues_pr_does_not_tie_the_parent(self):
+        release = self.repo.feature(32, "Fixes ENG-32", NOW - timedelta(hours=4))
+        linear = self.human(issue("ENG-31", "In Main"), issue("ENG-32", "In Progress", labels=("scope:release",)),
+                            project=["ENG-30", "ENG-31"])
+        result = self.sweep(linear, FakeGitHub([release]), SHARED)
+        self.assertEqual((result, linear.writes), (sa.RunResult([], [], []), []))
+
+    def test_approved_parent_tied_by_a_part_of_pr_attached_to_it(self):
+        # The PR merged before the listing's start; Linear still attaches it to the parent.
+        merged_at = NOW - timedelta(days=60)
+        notes = merged_pr(32, "Part of ENG-30", "feature/32", "staging", UNKNOWN, UNKNOWN, merged_at)
+        linear = self.human(issue("ENG-31", "In Main"))
+        linear.attached["ENG-30"] = [pr_attachment(32, merged_at=merged_at)]
+        result = self.sweep(linear, FakeGitHub(elsewhere=[notes]), SHARED)
+        self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def test_approved_parent_tied_by_this_repositorys_path_record(self):
+        for carrier in ("ENG-30", "ENG-31"):
+            with self.subTest(carrier=carrier):
+                linear = self.human(issue("ENG-31", "In Main"))
+                linear.attached[carrier] = [record(REPO, "In Main", NOW - timedelta(hours=2))]
+                result = self.sweep(linear, FakeGitHub(), SHARED)
+                self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def test_to_spec_parent_in_a_shared_project_is_followed_without_a_tie(self):
+        linear = FakeLinear(parent("ENG-30", "In Staging", ("ENG-31",)), issue("ENG-31", "In Main"),
+                            project=["ENG-30", "ENG-31"])
+        result = self.sweep(linear, FakeGitHub(), SHARED)
+        self.assertEqual(result, sa.RunResult([self.FOLLOWED], [], []))
+
+    def foreign(self, status):
+        """Another repository's to-spec parent in this repository's home project, with one sub-issue."""
+        spec = SPEC.replace("/org/a/", "/org/b/")
+        other = issue("ENG-40", "In Progress", labels=("agent",), description=spec, children=("ENG-41",))
+        return FakeLinear(other, issue("ENG-41", status), project=["ENG-40"])
+
+    def test_foreign_spec_line_in_a_shared_project_needs_a_merge_here(self):
+        # test_foreign_spec_report_reads_a_sub_issue_outside_the_project's arrangement, which reports.
+        self.assertEqual(self.sweep(self.foreign("Done"), FakeGitHub(), THREE_ROWS).reports,
+                         ["spec in another repository: ENG-40"])
+        self.assertEqual(self.sweep(self.foreign("Done"), FakeGitHub(), SHARED), sa.RunResult([], [], []))
+
+    def test_foreign_spec_line_in_a_shared_project_after_a_merge_here(self):
+        merged = self.repo.feature(41, "Fixes ENG-41", NOW - timedelta(hours=2))
+        result = self.sweep(self.foreign("In Review"), FakeGitHub([merged]), SHARED)
+        self.assertEqual(result, sa.RunResult([applied("ENG-41", "In Review", "In Staging", 41)],
+                                              ["spec in another repository: ENG-40"], []))
+
+    def test_ready_for_dev_is_unchanged_in_a_shared_project(self):
+        dependency = self.repo.feature(1, "Fixes ENG-1", datetime(2026, 11, 3, 9, 0, tzinfo=timezone.utc))
+
+        def swept(contract):
+            release = issue("ENG-9", "Backlog", labels=("scope:release",), description=BLOCK, children=("ENG-1",))
+            linear = FakeLinear(issue("ENG-1", "In Review"), release, project=["ENG-9"])
+            return self.sweep(linear, FakeGitHub([dependency]), contract), linear.writes
+
+        shared, unshared = swept(SHARED), swept(THREE_ROWS)
+        self.assertEqual(shared, unshared)
+        self.assertIn(applied("ENG-9", "Backlog", "Ready for Dev"), shared[0].changes)
 
 
 if __name__ == "__main__":

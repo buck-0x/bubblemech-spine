@@ -44,7 +44,7 @@ def bullet(text, fragment):
 
 def rendered(text):
     for key, value in {"TEAM_KEY": "ENG", "TEAM_ID": "team-1", "PROJECT_NAME": "Proj",
-                       "PROJECT_ID": "proj-1", "GITHUB_INTEGRATION": "true",
+                       "PROJECT_ID": "proj-1", "PROJECT_SHARED": "no", "GITHUB_INTEGRATION": "true",
                        "RELEASE_TRACKING": "off", "DEFAULT_BRANCH": "main"}.items():
         text = text.replace("{{%s}}" % key, value)
     return text
@@ -649,11 +649,11 @@ class SetupTest(unittest.TestCase):
     def step(self, heading):
         return subsection(self.skill, heading)
 
-    def test_lists_seven_placeholders_and_default_branch_resolution(self):
+    def test_lists_eight_placeholders_and_default_branch_resolution(self):
         body = self.step("### 6. Write the config files")
         self.assertIn("substituting every placeholder; none may remain", body)
-        for key in ("TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID", "GITHUB_INTEGRATION",
-                    "RELEASE_TRACKING", "DEFAULT_BRANCH"):
+        for key in ("TEAM_KEY", "TEAM_ID", "PROJECT_NAME", "PROJECT_ID", "PROJECT_SHARED",
+                    "GITHUB_INTEGRATION", "RELEASE_TRACKING", "DEFAULT_BRANCH"):
             self.assertIn("{{%s}}" % key, body)
             self.assertIn("{{%s}}" % key, self.template)
         self.assertIn("git ls-remote --symref <remote> HEAD", body)
@@ -922,7 +922,7 @@ class PackagingTest(unittest.TestCase):
                         walk(child)
 
             walk(data)
-            self.assertEqual(versions, ["0.9.1"] * (2 if name.endswith("marketplace.json") else 1), name)
+            self.assertEqual(versions, ["0.10.0"] * (2 if name.endswith("marketplace.json") else 1), name)
 
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())

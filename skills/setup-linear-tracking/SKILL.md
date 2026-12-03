@@ -5,13 +5,15 @@ description: "Configure a repo using any skill framework to track work in Linear
 
 # Setup Linear Tracking
 
-Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted. When the status Action is accepted, also install `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
+Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted, plus a `linear-project.md` for each folder project your human partner names. When the status Action is accepted, also install `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
 
 **Announce at start:** "Using the setup-linear-tracking skill to configure Linear tracking for this repo."
 
 ## Process
 
 ### 1. Verify Linear access
+
+Resolve the target per the plugin's `references/target-repo.md`, "Each skill's opening step" (at the plugin root, two directories up from this SKILL.md): the repository your human partner names, else the repository whose contract or lifecycle step started this run, else the session's repository. Setup names the target root and its remote to your human partner and gets a yes before it provisions anything, so a home repository is never configured by accident; a no writes nothing and asks which repository was meant. Run every path and command in this skill against that target root in the forms that reference names under "Run against the target" (`git -C <target root>`, absolute paths, `gh -R <owner>/<name>`, and `gh api` with the repository in its path), not after a `cd`.
 
 Read the existing tracker contract and `AGENTS.md` before proceeding. If the contract already names Linear, route to `migrate-linear-tracking`. If it names another tracker, confirm the switch before provisioning. Preserve unrelated working-tree changes and stage only this run's approved edits.
 
@@ -78,11 +80,18 @@ This skill never creates the OAuth app, never stores the secret, and never chang
 4. **CODEOWNERS.** The workflow can read the secret, so ask who owns changes to `.github/workflows/status-action.yml` and `.github/scripts/status_action.py` (a user or team). Propose CODEOWNERS lines for both files, appended to the existing `.github/CODEOWNERS` or creating it, and show them for review. CODEOWNERS gates these files only when branch protection requires code-owner review; setup does not change that, so report it as a pending human step.
 5. **Conflicting team settings.** Read, without changing, the team's pull request automations. Under the `action` driver the effective merge rule for every path branch, and on a multi-row path the default rule for targets outside the path, must be no action. Under `linear`, each path branch's merge rule must land in its status. Under either driver, no draft, open, review, or mergeable rule on a path branch may land in a path status. Report any conflict as a concrete settings list for a human to change, naming its effect on the other repositories on the team: under `action` their merges into a path branch stop moving issues, and under `linear` they land in this path's statuses. Every other repository on the team that merges into a branch whose rule reads no action needs the `action` driver as well. Separate Linear teams per repository avoid the question.
 
+### 5e. Offer folder projects
+
+Read `references/folder-projects.md` at the plugin root first, sections "The folder file" and "Rendering the file". Ask your human partner whether other repositories also create in the home project from step 2; record `yes` or `no` for step 6.
+
+Then ask whether any folder of this repository belongs to a different project of the same team, as the place that folder's new work is created. Default none: write no folder file. Setup never infers a folder project from the tree, a folder's name, or the team's project list; only your human partner's answer adds one. For each folder named, follow "Rendering the file": confirm the folder; confirm the project among the team's live projects ("Projects on the team" in `references/graphql.md`), or create it on the team from step 2 with approval (the `projectCreate` recipe); ask whether other repositories also create in it, which sets the file's `Shared with other repositories` line; and record the folder, the project's name and id from Linear's reply, and the answer for step 6. A project that is only worked, with nothing created there by this repository, belongs on step 5b's extras line and needs no file; a project is one or the other. A folder whose project is the home project needs no file either.
+
 ### 6. Write the config files
 
 1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting every placeholder; none may remain:
    - `{{TEAM_KEY}}`, `{{TEAM_ID}}`: the team derived in step 2
    - `{{PROJECT_NAME}}`, `{{PROJECT_ID}}`: the project confirmed in step 2
+   - `{{PROJECT_SHARED}}`: step 5e's answer for the home project: `yes` when your human partner says other repositories also create in the home project, otherwise `no`
    - `{{EXTRA_PROJECTS}}`: step 5b's picks as `` `<name>` (id `<id>`) `` entries separated by commas, or `none`
    - `{{GITHUB_INTEGRATION}}`: step 4's `true` or `false`
    - `{{TEAM_PROPERTY}}`, `{{PROJECT_PROPERTY}}`: the property names recorded in step 1a, or `none`
@@ -92,6 +101,8 @@ This skill never creates the OAuth app, never stores the secret, and never chang
    Complete the "Promotion path" section from step 5c. A one-row path keeps the default table, with the status cell set to the completed state the team uses (the override when the team renamed Done). A multi-row path replaces the table with the approved rows and adds a Release record line when there is a release row, the driver, and the "Also merged on this team" line. Whenever the Action is installed, write the `Secret store` line from step 5d (`environment <name>`, `organization`, or `repository`), on a one-row path as well, because the rendered workflow reads an environment secret only when that line names the environment.
 
    When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the "Triage labels" section and write the same names to the `Role statuses` line, so the Action and the list agree; both change together, or neither. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
+
+   For each folder project from step 5e, copy this plugin's `templates/folder-project.md` to `<folder>/linear-project.md` in the repo and render it as `references/folder-projects.md`, "Rendering the file", describes; no placeholder may remain. Each folder file is staged with the contract and lands with it (items 5 and 6).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
 3. Propose and apply the tracking block using `references/install-tracking-pointer.md` at the plugin root. Preserve unrelated instructions and the spine excerpt.
 4. Install the status Action when your human partner accepted it (a multi-row path installs it together with the path, or neither is written). Write the contract first, then copy the script and render the workflow to a temporary file, and move it into place only when rendering succeeds:
@@ -107,10 +118,11 @@ python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/st
    - The workflow must also reach the default branch, because GitHub runs schedules and `workflow_run` only from there.
    - Add the CODEOWNERS lines from step 5d to the changes shown for review.
    - Installing creates nothing in Linear; report the OAuth app, its install, and secret steps from step 5d that remain, and suggest a first manual run with the dry-run input and a wider lookback.
-5. Show your human partner all changed files, let them edit, then commit only this run's changes:
+5. Show your human partner all changed files, let them edit, then commit only this run's changes. Run the block with `git -C <target root>`, and before committing check that every path this run wrote appears in `git -C <target root> diff --cached --name-only` (`references/target-repo.md`, "Check where writes land"); one that does not stops the commit and is reported.
 
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
+git add <folder>/linear-project.md # each folder file from step 5e, with the contract
 git add .github/scripts/status_action.py .github/workflows/status-action.yml # only when the Action was accepted and rendering succeeded
 git add .github/CODEOWNERS # only when CODEOWNERS lines were added
 git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
@@ -119,7 +131,7 @@ git commit -m "chore: configure Linear as the issue tracker"
 
 If the pointer was declined, omit its staging command and report the pending pointer per the reference.
 
-6. Land the commit on the entry branch first, the first row of the "Promotion path" section, through that branch's normal route. On a multi-row path whose entry branch is not the default branch, then land the contract on the default branch through a contract-only PR (the contract and the workflow file, nothing else) before the first promotion. Until the default branch's contract carries the section, a promotion into it is validated as an entry PR by the spine gate, which fails closed; the reverse order would let PRs into the entry branch skip the gate until it carried the section. On a one-row path the entry branch is the default branch and one landing covers both.
+6. Land the commit on the entry branch first, the first row of the "Promotion path" section, through that branch's normal route. On a multi-row path whose entry branch is not the default branch, then land the contract on the default branch through a contract-only PR (the contract, the workflow file, and any folder file, nothing else) before the first promotion; a hotfix work tree cut from the default branch would otherwise lack a folder file until the first promotion. Until the default branch's contract carries the section, a promotion into it is validated as an entry PR by the spine gate, which fails closed; the reverse order would let PRs into the entry branch skip the gate until it carried the section. On a one-row path the entry branch is the default branch and one landing covers both.
 
 ### 7. Offer the project spine
 
@@ -146,7 +158,7 @@ Either order works:
 | Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
 | Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |
-| Treating an extra work project as a place to create issues | Extras are a scope hint; everything is created in the home project |
+| Treating an extra work project as a place to create issues | `Also works issues from` is for working; a folder file is for creating. New work goes to the home project unless a folder file names that folder's project |
 | Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
 | Mapping a release stage to a completed-category state | Only non-completed categories; Done is the ladder's end |
 | Changing team automation or auto-close from this skill | Report the exact settings for a human to change |

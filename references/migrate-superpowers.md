@@ -21,7 +21,7 @@ Checked against superpowers v7.0.2.
 | Spec (its plan has open work) | Stays in the repo; the parent issue links a repo permalink. No Document is created for an in-flight spec |
 | Spec (its plan is fully complete) | Retired per the adapter's "Retiring specs and plans" section: `## Deviations` reconciled and committed at the tier named in the manifest (below), Linear Document titled `Spec: <feature>`, ledger row, files deleted; opt-in at the confirm gate |
 | Spec (no plan) | A spec that no plan's `**Spec:**` line names, and that no plan lacking that line pairs with, is listed in the manifest as `spec without plan`. Never import it, retire it, or attach it to another plan's parent issue; the file stays in place |
-| Every created issue (parent or sub-issue) | Created in the configured project (`projectId`); a project is required |
+| Every created issue (parent or sub-issue) | Created in the project the routing rule gives (`references/folder-projects.md`, "Where a new item is created"), passed as `projectId` and named in the manifest; a project is required. The parent is new top-level work: the project your human partner names; otherwise the paths the plan's `**Files:**` blocks name (the spec and plan files and other tracking files under `docs/specs/`, `docs/plans/`, and `docs/agents/` do not count; all under folders of one project: that project; all outside every folder: the home project); otherwise, mixed or none, one question at the confirm gate. A repository with no folder file proposes the home project, with no question. Sub-issues follow their parent's project; one your human partner places in another of this repository's projects is named as departing from its parent's in the manifest |
 
 ## Completion rules
 

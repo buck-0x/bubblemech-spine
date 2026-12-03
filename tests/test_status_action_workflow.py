@@ -228,6 +228,12 @@ class RenderCommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(out, render() + "\n" if not render().endswith("\n") else render())
 
+    def test_render_workflow_never_reads_a_folder_file(self):
+        plain = self.run_main("--default-branch", "main")
+        with mock.patch.object(sa, "Git", side_effect=AssertionError("no Git")):
+            self.assertEqual(self.run_main("--default-branch", "main"), plain)
+        self.assertEqual(plain[0], 0)
+
     def test_contract_error_prints_one_line(self):
         code, out = self.run_main("--default-branch", "main", contract_text_value="# nothing here\n")
         self.assertEqual(code, 1)
