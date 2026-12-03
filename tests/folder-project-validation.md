@@ -164,9 +164,18 @@ A second independent review (2026-12-02), of the fixes above, found nine things,
 - **Orientation reported a file the entry branch removed as `folder project not on entry branch`.** It runs the same history check and queues `folder project removed on entry branch: <path>` for that case.
 - **The audit row said a one-sided file disagrees "until it lands", and the audit had two answers for an unclear remote.** The row now says a removed file means the work tree is behind, and the row is `UNVERIFIED` where the session rule would ask which remote; settings case 35 covers both.
 
+### Third review of the pull request, fixed
+
+A third independent review (2026-12-02), of the fixes above, found all nine holding and five things in the new text, all fixed before release. No Linear call was made for any of them.
+
+- **The unattended answer was too broad.** Any line that asks sent the item to the home project, so a `D` line for a folder file the entry branch had added elsewhere sent a sub-issue under a `Design System` parent, and top-level work under `ui/`, to `Shop`. The answer now applies only when a line bears on the item: top-level work with a path under the line's folder or with no paths, or a sub-issue whose parent's project is not one of this work tree's projects when the line is a `D`. Any other item is created where the rules give. Scenario 59 covers it. Not run as a session.
+- **A folder name holding a quote or a backslash still printed quoted.** With `core.quotePath=false`, the comparison printed `A "quo\"te/linear-project.md"` and `A "back\\slash/linear-project.md"` on a scratch repository, and the history check on the printed form printed nothing, where the real path printed the removing commit. Git escapes those characters whatever the setting. The session now asks about a path that printed inside double quotes, and about a history check that fails (the reviewer saw `fatal: bad revision` with exit 128 on a `HEAD` with no commit; that case was not rerun here). Orientation keeps its first line for such a path, and the audit says the two could not be told apart. Scenario 60 covers it.
+- **The remote rule left out one remote that does not fit**, and **the contract's bullet left out "once per work tree"**. Both texts now ask "when several fit, or none of those present does", once per work tree.
+- **A sentence about the remaining false question split two sentences that belong together** in "Which copy applies". It now closes the paragraph.
+
 ### Scenarios in `tests/folder-project-scenarios.md`
 
-Every named unit test exists and passed. None of the 58 scenarios was run as an agent session.
+Every named unit test exists and passed. None of the 60 scenarios was run as an agent session.
 
 | Scenarios | Unit tests (passed) | Simulated here | Not run |
 |---|---|---|---|
@@ -177,6 +186,8 @@ Every named unit test exists and passed. None of the 58 scenarios was run as an 
 | 55, 56 | as each scenario names them | nothing | the agent session |
 | 57 | `test_a_removed_folder_file_gets_its_own_line` | the `A` line and the removing commit, as for 52 | the agent session |
 | 58 | `test_spec_parent_search_reads_every_page`, `test_spec_parent_lookup_pages_to_the_end` | nothing | needs live |
+| 59 | `test_unattended_answer_is_only_for_a_line_that_bears_on_the_item`, `test_stale_copy_check_narrows_the_unattended_answer` | nothing | the agent session |
+| 60 | `test_a_path_the_history_check_cannot_read_is_asked_about`, `test_stale_copy_check_asks_about_a_path_it_cannot_read` | the quoted `A` line, and nothing from the history check on the printed form | the agent session |
 | 17 | `test_stale_copy_check_asks_on_d_and_m_not_a` | `bad revision` with no ref | the agent session |
 | 20 | `test_routing_paragraph`, `test_no_folder_file_lists_only_the_home_project` | the sweep asks for the home project only | the agent session |
 | 26 | `test_reads_every_project` | the fixed command on this scenario's setup gives the `A` line and the `D` line (it gave one `R` line before the fix above) | the agent session |
@@ -187,7 +198,7 @@ Every named unit test exists and passed. None of the 58 scenarios was run as an 
 | 46 | the three setup tests the scenario names | the rendered file is usable | the agent session |
 | 33, 42, 44 | as each scenario names them | nothing | needs live |
 
-Counts: 57 scenarios carry unit tests, all passed (27 names none); 17 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46, 52 to 54, 57); 4 need live (33, 42, 44, 58); all 58 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
+Counts: 59 scenarios carry unit tests, all passed (27 names none); 18 had a part simulated here (16, 17, 19, 20, 26, 28 to 32, 34, 36, 46, 52 to 54, 57, 60); 4 need live (33, 42, 44, 58); all 60 remain unrun as agent sessions. README scenarios 33 to 35 are agent sessions against a live Linear workspace and were not run. The setup and migration traces for new and existing repositories are in `tests/target-repo-validation.md`.
 
 ### Still unverified
 

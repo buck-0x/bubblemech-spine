@@ -123,9 +123,23 @@ class FolderReferenceTest(unittest.TestCase):
                        "each remote that has the entry branch's ref"):
             self.assertIn(phrase, body)
 
+    def test_unattended_answer_is_only_for_a_line_that_bears_on_the_item(self):
+        body = section(self.text, "## Which copy applies")
+        for phrase in ("bears on the item", "its folder holds one of the paths the work will change",
+                       "it is a `D` line and the parent's project is not one of this work tree's projects",
+                       "Any other item is created where the rules give"):
+            self.assertIn(phrase, body)
+        self.assertNotIn("For a line that asks, create in the home project", body)
+
+    def test_a_path_the_history_check_cannot_read_is_asked_about(self):
+        body = section(self.text, "## Which copy applies")
+        for phrase in ("still prints inside double quotes", "a history check that fails", "is read as a commit: ask"):
+            self.assertIn(phrase, body)
+
     def test_no_remote_means_no_check(self):
         body = section(self.text, "## Which copy applies")
         self.assertIn("A repository with no remote has no check", body)
+        self.assertIn("none of those present does, ask which, once per work tree", body)
         self.assertNotIn("when no remote or more than one fits", body)
 
     def test_spec_parent_lookup_reads_every_page(self):
@@ -205,7 +219,8 @@ class ContractTemplateTest(unittest.TestCase):
 
     def test_stale_copy_check_names_the_remote_as_the_reference_does(self):
         bullet = self.where[self.where.index("- **Stale-copy check:**"):].split("\n\n")[0]
-        for phrase in ("by its URL", "the upstream one in a clone of a fork", "With no remote, skip the check"):
+        for phrase in ("by its URL", "the upstream one in a clone of a fork", "With no remote, skip the check",
+                       "none of those present does, ask which, once per work tree"):
             self.assertIn(phrase, bullet)
         self.assertNotIn("when no remote or more than one fits", bullet)
 
@@ -214,6 +229,18 @@ class ContractTemplateTest(unittest.TestCase):
         for phrase in ("With nobody there to answer", "SYNC-TODO: confirm project for <ID>",
                        "each remote that has the ref"):
             self.assertIn(phrase, bullet)
+
+    def test_stale_copy_check_narrows_the_unattended_answer(self):
+        bullet = self.where[self.where.index("- **Stale-copy check:**"):].split("\n\n")[0]
+        for phrase in ("only when it bears on the item", "a path under the line's folder or with no paths",
+                       "not one of this work tree's projects when the line is a `D`",
+                       "Any other item goes where these rules give"):
+            self.assertIn(phrase, bullet)
+
+    def test_stale_copy_check_asks_about_a_path_it_cannot_read(self):
+        bullet = self.where[self.where.index("- **Stale-copy check:**"):].split("\n\n")[0]
+        self.assertIn("printed inside double quotes", bullet)
+        self.assertIn("or the command fails", bullet)
 
     def test_spec_parent_search_reads_every_page(self):
         body = section(self.text, "## Publishing specs (to-spec)")
@@ -311,7 +338,8 @@ class OrientationTest(unittest.TestCase):
 
     def test_a_removed_folder_file_gets_its_own_line(self):
         for phrase in (HISTORY_CHECK, "folder project removed on entry branch: <path>",
-                       "git -c core.quotePath=false diff --no-renames --name-status"):
+                       "git -c core.quotePath=false diff --no-renames --name-status",
+                       "A path that printed inside double quotes, or a history check that fails, keeps the first line"):
             self.assertIn(phrase, self.text)
 
     def test_claim_check_in_a_shared_project(self):
@@ -383,6 +411,7 @@ class ValidationTest(unittest.TestCase):
         self.assertIn(HISTORY_CHECK, self.row(ROWS[1]))
         self.assertIn("removed there", self.row(ROWS[1]))
         self.assertIn("nothing is waiting to land", self.row(ROWS[1]))
+        self.assertIn("the two could not be told apart", self.row(ROWS[1]))
         self.assertNotIn("until it lands", self.row(ROWS[1]))
 
     def test_audit_reports_an_unclear_remote_and_asks_nothing(self):
