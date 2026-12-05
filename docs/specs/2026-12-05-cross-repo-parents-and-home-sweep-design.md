@@ -56,7 +56,7 @@ Tickets that land in another repository:
     - **One ticket, one repository.** Under a cross-repository parent a ticket never spans repositories. The first spec's recommended answer to a spanning issue (one issue per repository, joined by `blocks`) is the rule here.
 6. **Order across repositories is the `blocks` relation, and "merged" is read from Linear.** The provider's ticket blocks the consumer's, across projects and teams. A blocker in another repository clears by the contract's existing reading: a completed state, a non-final status on this path, or a status listed under "Also merged on this team"; a status the contract does not recognize counts as not merged and is reported.
     - The paragraph under `Also merged on this team` is reworded: the line also takes the non-final path statuses of repositories on another team whose issues block, or are sub-issues of, this repository's. The line keeps its name, because the status Action parses it. A sub-team that inherits its parent team's statuses needs no entry beyond what the parent team's repositories need.
-    - Whether Linear accepts a `blocks` relation across teams is not confirmed (see "Open before building"). If the write is refused, the ticket is still created and the report carries `SYNC-TODO: add blocks <blocker ID> -> <blocked ID>`.
+    - Linear accepts a `blocks` relation across teams, and a sub-issue on another team than its parent, through the MCP tools ("Open before building" item 1, run live 2026-12-05). If a write is refused all the same, the ticket is still created and the report carries `SYNC-TODO: add blocks <blocker ID> -> <blocked ID>`.
 7. **Under a cross-repository parent a PR names its own ticket and nothing else (agreed).** Every PR, in the lead and in each member, carries `Fixes <ticket ID>` by its own contract and no word for the parent: not `Part of`, and never `Fixes <parent ID>`. Hierarchy alone links it.
     - A member cannot know the lead's scope rules, and `Part of` applies pre-merge statuses to a release-scope parent, which the closure route forbids.
     - The last PR to merge can be in any repository, so no repository's PR can be trusted to close the parent.
@@ -86,7 +86,7 @@ Orientation for one repository:
     - `## Others wait on`: open issues of this repository that block an open issue that is not this repository's. Columns: Issue, State, Blocks, Where.
     - A blocker at a status the contract does not recognize is listed as not merged, with `(status not recognized)`.
     - "This repository's" means: in one of its projects, and, where that project is marked shared, tied to it.
-    - The MCP's single-issue read returns an issue's relations and its listing does not ("Open before building" item 3). The sections read relations with one added recipe in `references/graphql.md`, or, where GraphQL is unavailable, with one single-issue read per open issue of this repository.
+    - The MCP's single-issue read returns an issue's relations and its listing does not ("Open before building" item 3). The sections read relations with one added recipe in `references/graphql.md`, or, where GraphQL is unavailable, with one single-issue read per open issue of this repository and one more per related issue: the MCP's relation entries carry an identifier and a title, and no state, team, or project.
 
 The home sweep:
 
@@ -249,13 +249,15 @@ Three are open: 1, 4, and 5. The first draft raised three, which your human part
 
 ## Open before building
 
-The seven checks were run on 2026-12-05. Each result says how it was established: a read of this repository's code, Linear's documentation, a read of one live workspace through the Linear MCP tools, or not run. No Linear write was made and no GraphQL request was sent.
+The seven checks were run on 2026-12-05. Each result says how it was established: a read of this repository's code, Linear's documentation, a read of one live workspace through the Linear MCP tools, a live write, or not run. Item 1 was run with three scratch issues, at your human partner's go-ahead; they were canceled afterwards. No GraphQL request was sent.
 
 1. **`blocks` across teams, and a sub-issue on another team.** Confirm in a live workspace that Linear accepts a `blocks` relation between issues on different teams, and between a team and its sub-team, through the MCP tools and through GraphQL; confirm the same for creating a sub-issue with a `parentId` on another team.
-    - **Not run.** It needs issues created in a live workspace, and no write was authorized. The workspace that was read holds no sub-issue on another team than its parent and no relation between teams, so nothing existing could be observed.
-    - Documentation: sub-issues on any team are stated as allowed (https://linear.app/docs/teams). No team limit on relations is stated (https://linear.app/docs/issue-relations), and nothing says outright that a relation can join two teams.
-    - The MCP's issue write takes `parentId`, `blocks`, `blockedBy`, and a team in one call, so the test is three scratch issues: one on each of two unrelated teams and one on a sub-team. The MCP offers no issue delete; the scratch issues would be canceled.
-    - **Still open.** Decision 6's fallback (`SYNC-TODO: add blocks ...`) stands until it is run.
+    - **Done through the MCP tools, by live writes; not run through GraphQL.** Three scratch issues: one on a team, one on an unrelated team, and one on a sub-team of the second.
+    - A sub-issue on another team than its parent was accepted, both at create and when `parentId` was set on an existing issue.
+    - `blocks` between a team and its sub-team was accepted at create (`blockedBy`); `blocks` between two unrelated teams was accepted on update. Each relation read back from both ends, and a removal was accepted.
+    - Seen on the way: the sub-team's statuses carry the parent team's names under ids of their own. Decision 6's sentence on sub-teams holds because statuses are matched by name.
+    - The MCP offers no issue delete, so the three issues were canceled.
+    - **Still open:** the same writes through GraphQL, and a private team. Decision 6's fallback (`SYNC-TODO: add blocks ...`) stays for a write that is refused.
 2. **What a followed to-spec parent does with sub-issues outside the run's project listings.**
     - **Done, by code read** (`templates/status_action.py`: `_capped`, `parent_cap`, `Order.step_index`, `linear_merge_state`, `_lookup`, `decide`).
     - They are read. Each child identifier is looked up on its own, with no project or team filter; the children list is paged, so the count is not capped.
@@ -266,7 +268,7 @@ The seven checks were run on 2026-12-05. Each result says how it was established
     - No Action change is needed for decision 7. Not run against a live repository.
 3. **What the Linear MCP's issue calls return for relations, and the cost of the relations recipe.**
     - **Done for the MCP, by a live read.** The single-issue read returns relations when asked, grouped as `blocks`, `blockedBy`, `relatedTo`, and `duplicateOf`. The listing call returns none. Decision 12 is reworded to match.
-    - The shape of one entry inside `blocks` was not seen: no issue that was read had a relation.
+    - One entry inside `blocks` or `blockedBy` is the related issue's identifier and title. Its state, team, project, and description need a second read, which decision 12 now counts.
     - **Not run:** the GraphQL recipe was not measured. No request was sent, since that needs an API key and none was authorized for this.
 4. **`Related to <ID>` in a PR of one team's repository, for an issue of another team.**
     - **Confirmed by documentation only.** "Related to" creates a reference-only link that does not change the issue's status, and Linear's own example links issues with different team keys from one request (https://linear.app/docs/gitlab, whose keywords the GitHub guide shares; read 2026-12-05).
