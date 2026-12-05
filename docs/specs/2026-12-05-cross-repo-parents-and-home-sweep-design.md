@@ -1,7 +1,7 @@
 # Cross-Repository Parents and the Home Sweep
 
 **Date:** 2026-12-05
-**Status:** Draft for review. The five design choices marked "(agreed)" were settled with your human partner in the design conversation of 2026-12-02 to 2026-12-05; nothing else here has been reviewed. Decisions marked "(for review)" are this draft's own proposals.
+**Status:** Draft for review. The choices marked "(agreed)" were settled with your human partner: five in the design conversation of 2026-12-02 to 2026-12-05, and decisions 7, 16, and 18 on 2026-12-05, in answer to the first draft's open questions (decision 18 was narrowed there). Nothing else here has been reviewed.
 
 This is the second of two specs that make the plugin work in the home repo pattern. The first, `docs/specs/2026-11-28-target-repo-and-folder-projects-design.md` (release 0.10.0), made every skill work against the repository a change lands in and left three things to this one: a parent whose sub-issues belong to different repositories, such a parent retired across repositories, and an orientation run across the repositories a home repository points at.
 
@@ -57,7 +57,7 @@ Tickets that land in another repository:
 6. **Order across repositories is the `blocks` relation, and "merged" is read from Linear.** The provider's ticket blocks the consumer's, across projects and teams. A blocker in another repository clears by the contract's existing reading: a completed state, a non-final status on this path, or a status listed under "Also merged on this team"; a status the contract does not recognize counts as not merged and is reported.
     - The paragraph under `Also merged on this team` is reworded: the line also takes the non-final path statuses of repositories on another team whose issues block, or are sub-issues of, this repository's. The line keeps its name, because the status Action parses it. A sub-team that inherits its parent team's statuses needs no entry beyond what the parent team's repositories need.
     - Whether Linear accepts a `blocks` relation across teams is not confirmed (see "Open before building"). If the write is refused, the ticket is still created and the report carries `SYNC-TODO: add blocks <blocker ID> -> <blocked ID>`.
-7. **Under a cross-repository parent a PR names its own ticket and nothing else (for review).** Every PR, in the lead and in each member, carries `Fixes <ticket ID>` by its own contract and no word for the parent: not `Part of`, and never `Fixes <parent ID>`. Hierarchy alone links it.
+7. **Under a cross-repository parent a PR names its own ticket and nothing else (agreed).** Every PR, in the lead and in each member, carries `Fixes <ticket ID>` by its own contract and no word for the parent: not `Part of`, and never `Fixes <parent ID>`. Hierarchy alone links it.
     - A member cannot know the lead's scope rules, and `Part of` applies pre-merge statuses to a release-scope parent, which the closure route forbids.
     - The last PR to merge can be in any repository, so no repository's PR can be trusted to close the parent.
     - The parent moves by the lead's status Action following its sub-issues, or by the existing hand rule: a session that finds a to-spec parent open with every sub-issue merged or canceled, at least one merged, sets the entry step's status.
@@ -101,7 +101,7 @@ The home sweep:
     - A contract and no spine: read anyway. The work map and the claim check need the contract, not the spine; the row says `no spine`.
     - Ids Linear does not return: listed under `Not read` with the two next steps of the id rule, and the sweep goes on.
     - A project that several swept repositories use is read once. Its issues are attributed by decision 11's test, and one tied to none of them is listed once under the project as `repository not known`.
-16. **The merged briefing is short per repository and full across them (for review).**
+16. **The merged briefing is short per repository and full across them (agreed).**
     - **Header:** the repositories read, untracked, and not read.
     - `## Cross-repository features`: each open cross-repository parent seen from any target, once: Parent, Title, Lead, State, and per repository the count of open and merged tickets.
     - `## Blocked across repositories`: each open `blocks` edge whose two ends land in different repositories: Waiting issue and its repository, Blocker and its repository, Blocker's state.
@@ -113,11 +113,14 @@ Retirement across repositories:
 17. **The lead retires the spec, on the existing trigger read across every ticket.** The parent has merged, or reached Done for a release-scope parent, and each implementation-scope ticket has merged or been canceled, wherever it lands, by decision 6's reading. The lead's reconciliation step also reads each member ticket's completion comment and appends any `Deviation not yet in spec:` bullet that the section lacks. A canceled member ticket is a Dropped candidate, as any canceled sub-issue is. The Document is created where the existing rule puts it, and the ledger row goes in the lead.
     - A member repository retires nothing for the spec. A plan file a member wrote for its own ticket retires by that repository's rules.
     - A ticket at a status the lead's contract does not recognize stops retirement and is named, as it stops a blocker from clearing.
-18. **Spines stay one per repository, and a member's spine is walked for its own tickets (for review).** The spine walk at publishing reads the lead's spine. When tickets are created for a member that has a spine, the session walks those tickets' scope against that spine's `C` and `A` statements: a contradiction stops for your human partner, and a new project-level fact for the member becomes an `amend-spine` run against the member with trigger `spec approved: <lead>/<spec path>`. The lead's retirement amends the lead's spine only. There is no cross-repository spine.
+18. **Spines stay one per repository, and a member's spine is checked for contradictions before its tickets are created (agreed, narrowed 2026-12-05).** The spine walk at publishing reads the lead's spine. When a spec's tickets land in a member that has a spine, the session also walks those tickets' scope against that spine's `C` and `A` statements, before it creates any of the spec's tickets: a contradiction stops for your human partner. A member that cannot be read is not checked, and the report says so.
+    - **Nothing amends a member's spine at ticket creation.** A new project-level fact for the member reaches its spine through that repository's own amendment events: the retirement of a plan it wrote for its ticket, or your human partner's request. A member ticket worked with no plan file has no automatic event; the fact waits for a request.
+    - The first draft also ran `amend-spine` against the member with trigger `spec approved`. That is dropped (your human partner, 2026-12-05): a member's spine changes when work lands in that repository, not when another repository's spec is approved.
+    - The lead's retirement amends the lead's spine only. There is no cross-repository spine.
 
 Setup, migration, and audit:
 
-19. **Migration proposes one more named edit set, "cross-repository text".** It is one approved set, shown as exact diffs wherever the installed text differs: the bullets added to "Publishing tickets (to-tickets)" (decisions 4, 5, and 7, opening with the fixed lead `**Tickets that land in another repository.**`); the PR-words clause in the Status flow and Completion bullets; the paragraph under `Also merged on this team`; the member rule in "Recording deviations"; and the comment sweep in "Retiring specs and plans" step 1. A declined set leaves `SYNC-TODO: cross-repository text not installed`. Setup asks no new question.
+19. **Migration proposes one more named edit set, "cross-repository text".** It is one approved set, shown as exact diffs wherever the installed text differs: the bullets added to "Publishing tickets (to-tickets)" (decisions 4, 5, and 7, opening with the fixed lead `**Tickets that land in another repository.**`); the member clause in that section's "Spine walk before publishing" bullet (decision 18); the PR-words clause in the Status flow and Completion bullets; the paragraph under `Also merged on this team`; the member rule in "Recording deviations"; and the comment sweep in "Retiring specs and plans" step 1. A declined set leaves `SYNC-TODO: cross-repository text not installed`. Setup asks no new question.
 20. **The audit gains two rows** in `references/settings-validation.md`:
 
     | Check / scope | Expectation | Result rules |
@@ -155,7 +158,7 @@ No skill is added or renamed, so both plugin manifests and the skill counts stay
 
 `acme/protocol` (team `PLAT`), `acme/firmware` (team `PLAT`, project shared with other firmware repositories), and `acme/console` (team `APP`) sit beside `acme/home-teleop`, a home repository with the home block and three pointers.
 
-**Publishing.** A developer starts in `home-teleop` and runs `/to-spec` for a new haptic channel, naming `../protocol`. The spec lands in `protocol/docs/specs/`, and the parent is created in `protocol`'s home project. `/to-tickets` creates three tickets: one in `protocol`'s project, one in `firmware`'s home project with `firmware`'s labels, and one on team `APP` in `console`'s home project. Each is a sub-issue of the parent and carries its `Lands in:` line. The protocol ticket blocks the other two.
+**Publishing.** A developer starts in `home-teleop` and runs `/to-spec` for a new haptic channel, naming `../protocol`. The spec lands in `protocol/docs/specs/`, and the parent is created in `protocol`'s home project. `firmware` has a spine; the session walks the firmware ticket's scope against it first and finds no contradiction. `/to-tickets` creates three tickets: one in `protocol`'s project, one in `firmware`'s home project with `firmware`'s labels, and one on team `APP` in `console`'s home project. Each is a sub-issue of the parent and carries its `Lands in:` line. The protocol ticket blocks the other two.
 
 **A member that cannot be read.** `console` is not cloned. The session says so and asks. Unattended, it creates the console ticket in `protocol`'s home project with `Lands in: https://github.com/acme/console` and reports `SYNC-TODO: place PLAT-212 in acme/console`.
 
@@ -206,6 +209,9 @@ Template changes do not reach installed contracts, so each change is traced for 
 - **A marker on the parent.** Derived from its tickets' lines instead, so nothing has to be kept true in two places.
 - **Summary lines from the status Action.** A scheduled job summary is not where a developer looks before picking up work, and it would add a cross-repository read to a script that reads one repository.
 - **Linear project dependencies.** Project-level and end-to-start only: too coarse to say which ticket waits on which.
+- **A parent that follows the slowest ticket across repositories.** The lead would have to map each member's statuses onto its own path, and members can have different paths; no run reads another repository's contract. The gap it would close is narrow: a one-step path has none, and a release-scope parent closes through the release route.
+- **Amending a member's spine when another repository's spec is approved.** See decision 18.
+- **A sweep that prints each repository's full briefing.** With many repositories it buries the two cross-repository sections, which are the reason to sweep. The cost of one row each is a second run to see one repository's detail.
 
 ## Review against fundamentals
 
@@ -222,7 +228,7 @@ Template changes do not reach installed contracts, so each change is traced for 
 
 ## Testing
 
-- `tests/cross-repo-scenarios.md`: tickets created for a member on the same team, on another team, and on a sub-team with inherited statuses; a member that is not cloned, attended and unattended; a refused cross-team relation; Start work with a matching, a differing, a repeated, and an absent line; PR words under a cross-repository parent in the lead and in a member, release scope and implementation scope; a blocker in another repository at a completed state, at a listed status, and at an unrecognized one; a deviation with the lead writable and not; the tie test in a shared project with the line naming this repository, another, and none, each with and without a PR here; the three orientation sections present and absent; a sweep with a tracked repository with and without a spine, an untracked one, an unresolved pointer, ids Linear does not return, and a project two swept repositories share; a sweep asked for from a tracked repository; retirement with every ticket merged, with one at an unrecognized status, and with a comment-only deviation; the parent closed by the Action and by the hand rule.
+- `tests/cross-repo-scenarios.md`: tickets created for a member on the same team, on another team, and on a sub-team with inherited statuses; a member that is not cloned, attended and unattended; a member ticket that contradicts the member's spine, one that does not, and a member with no spine; a refused cross-team relation; Start work with a matching, a differing, a repeated, and an absent line; PR words under a cross-repository parent in the lead and in a member, release scope and implementation scope; a blocker in another repository at a completed state, at a listed status, and at an unrecognized one; a deviation with the lead writable and not; the tie test in a shared project with the line naming this repository, another, and none, each with and without a PR here; the three orientation sections present and absent; a sweep with a tracked repository with and without a spine, an untracked one, an unresolved pointer, ids Linear does not return, and a project two swept repositories share; a sweep asked for from a tracked repository; retirement with every ticket merged, with one at an unrecognized status, and with a comment-only deviation; the parent closed by the Action and by the hand rule.
 - `tests/test_cross_repo_contract.py`: the fixed lead and each `SYNC-TODO:` and warning string appear where the skills and the template name them; the contract template's placeholder set is unchanged.
 - `tests/test_status_action_*.py`: only with the change item 2 may require: a followed to-spec parent with sub-issues in another project and on another team, merged, unmerged, and at an unrecognized status.
 - `tests/settings-validation-scenarios.md` with its results file: the two rows. `tests/lifecycle-scenarios.md` with its validation file: decisions 7 and 8.
@@ -233,9 +239,11 @@ Runs against scratch repositories with supplied Linear responses are labelled si
 
 ## Open questions
 
-1. **Decision 7's last bullet.** An implementation-scope parent with no ticket in the lead stops at the entry step's status in a multi-step path. Is a person setting the later statuses acceptable, or should the parent follow the slowest ticket across repositories?
-2. **Decision 18.** Walking a member's spine when its tickets are created makes `to-tickets` heavier. Keep it, or leave a member's constraints to the session that later works the ticket?
-3. **Decision 16.** One row per repository in a sweep, or each repository's full briefing?
+None open. The first draft raised three; your human partner answered them on 2026-12-05:
+
+1. **Decision 7's last bullet.** An implementation-scope parent with no ticket in the lead stops at the entry step's status in a multi-step path. Answer: a person sets the later statuses. The parent does not follow the slowest ticket across repositories.
+2. **Decision 18.** Whether to walk a member's spine when its tickets are created. Answer: keep the contradiction check, drop the amendment.
+3. **Decision 16.** One row per repository in a sweep, or each repository's full briefing. Answer: one row.
 
 ## Open before building
 
