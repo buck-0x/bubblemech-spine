@@ -56,7 +56,7 @@ Tickets that land in another repository:
     - **One ticket, one repository.** Under a cross-repository parent a ticket never spans repositories. The first spec's recommended answer to a spanning issue (one issue per repository, joined by `blocks`) is the rule here.
 6. **Order across repositories is the `blocks` relation, and "merged" is read from Linear.** The provider's ticket blocks the consumer's, across projects and teams. A blocker in another repository clears by the contract's existing reading: a completed state, a non-final status on this path, or a status listed under "Also merged on this team"; a status the contract does not recognize counts as not merged and is reported.
     - The paragraph under `Also merged on this team` is reworded: the line also takes the non-final path statuses of repositories on another team whose issues block, or are sub-issues of, this repository's. The line keeps its name, because the status Action parses it. A sub-team that inherits its parent team's statuses needs no entry beyond what the parent team's repositories need.
-    - Linear accepts a `blocks` relation across teams, and a sub-issue on another team than its parent, through the MCP tools ("Open before building" item 1, run live 2026-12-05). If a write is refused all the same, the ticket is still created and the report carries `SYNC-TODO: add blocks <blocker ID> -> <blocked ID>`.
+    - Linear accepts a `blocks` relation across teams, and a sub-issue on another team than its parent, through the MCP tools and through GraphQL ("Open before building" item 1, run live 2026-12-05). If a write is refused all the same, the ticket is still created and the report carries `SYNC-TODO: add blocks <blocker ID> -> <blocked ID>`.
 7. **Under a cross-repository parent a PR names its own ticket and nothing else (agreed).** Every PR, in the lead and in each member, carries `Fixes <ticket ID>` by its own contract and no word for the parent: not `Part of`, and never `Fixes <parent ID>`. Hierarchy alone links it.
     - A member cannot know the lead's scope rules, and `Part of` applies pre-merge statuses to a release-scope parent, which the closure route forbids.
     - The last PR to merge can be in any repository, so no repository's PR can be trusted to close the parent.
@@ -88,7 +88,7 @@ Orientation for one repository:
     - A blocker at a status the contract does not recognize is listed as not merged, with `(status not recognized)`.
     - A sub-issue of one of this repository's open to-spec parents at a status the contract does not recognize queues `status not recognized: <ID> (at <status>)`. The status Action holds that parent and prints nothing (decision 7), so this is where the hold shows. The usual cause is a member team's path status missing from the `Also merged on this team` line.
     - "This repository's" means: in one of its projects, and, where that project is marked shared, tied to it.
-    - The MCP's single-issue read returns an issue's relations and its listing does not ("Open before building" item 3). The sections read relations with one added recipe in `references/graphql.md`, or, where GraphQL is unavailable, with one single-issue read per open issue of this repository and one more per related issue: the MCP's relation entries carry an identifier and a title, and no state, team, or project.
+    - The MCP's single-issue read returns an issue's relations and its listing does not ("Open before building" item 3). The sections read relations with one added recipe in `references/graphql.md`, or, where GraphQL is unavailable, with one single-issue read per open issue of this repository and one more per related issue: the MCP's relation entries carry an identifier and a title, and no state, team, or project. The GraphQL recipe returns each related issue's state, team, project, and description in the same request. Most of its reply is description text (item 3), so the recipe keeps, client-side, only the `Lands in:` and `Spec:` lines of each description.
 
 The home sweep:
 
@@ -146,7 +146,7 @@ Changed files:
 - `skills/linear-tracking/SKILL.md`: step 3 (decision 8); the PR-words guidance and the "Whatever the contract's version" paragraph (decision 7 for a parent whose permalink names another repository); "Finish once" (the deviation routes of decision 10); the closing sentence on creating issues (decision 5).
 - `references/target-repo.md`: "One issue in several repositories" (one ticket per repository under a cross-repository parent); the last line, which becomes: every skill that writes works on one target per run, and `orient-spine`'s sweep reads several and writes to none.
 - `references/folder-projects.md`: the tie test and the briefing bullet under "Shared projects"; the children rule's pointer to `references/cross-repo.md`.
-- `references/graphql.md`: the relations recipe; the issue fields decision 12 reads on related issues (state, project, team, description for the line); the description filter the audit's `Lands-in lines / project` row uses; the create-issue note on `parentId` across teams; each sub-issue's state name in the open-parents recipe, which reads only the state type today, for decision 12's `status not recognized` line.
+- `references/graphql.md`: the relations recipe, with its client-side reduction of descriptions; the issue fields decision 12 reads on related issues (state, project, team, description for the line); the description filter the audit's `Lands-in lines / project` row uses; the create-issue note on `parentId` across teams; each sub-issue's state name in the open-parents recipe, which reads only the state type today, for decision 12's `status not recognized` line.
 - `references/settings-validation.md` and `skills/validate-linear-settings/SKILL.md`: the two rows; glossary lines for the new orientation warnings; the second meaning of `spec in another repository: <ID>` and the cross-repository cause of `path not advanced: <ID> (at <status>)` (decision 7).
 - `skills/migrate-linear-tracking/SKILL.md` and `references/migrate-retrofit.md`: the third edit set and its `SYNC-TODO:` line.
 - `templates/issue-tracker.linear.md`: "Publishing tickets (to-tickets)"; the Status flow and Completion bullets; the `Also merged on this team` paragraph; "Recording deviations"; "Retiring specs and plans" step 1 and its trigger paragraph. No placeholder is added.
@@ -251,15 +251,16 @@ None is open. The first draft raised three, which your human partner answered on
 
 ## Open before building
 
-The seven checks were run on 2026-12-05. Each result says how it was established: a read of this repository's code, Linear's documentation, a read of one live workspace through the Linear MCP tools, a live write, or not run. Item 1 was run with three scratch issues, at your human partner's go-ahead; they were canceled afterwards. No GraphQL request was sent.
+The seven checks were run on 2026-12-05. Each result says how it was established: a read of this repository's code, Linear's documentation, a read of one live workspace through the Linear MCP tools or through GraphQL, a live write, or not run. Item 1 was run with three scratch issues through the MCP tools and a fourth through GraphQL, at your human partner's go-ahead; all four are canceled. The GraphQL requests in items 1, 3, and 5 were sent with a personal API key, at the same go-ahead.
 
 1. **`blocks` across teams, and a sub-issue on another team.** Confirm in a live workspace that Linear accepts a `blocks` relation between issues on different teams, and between a team and its sub-team, through the MCP tools and through GraphQL; confirm the same for creating a sub-issue with a `parentId` on another team.
-    - **Done through the MCP tools, by live writes; not run through GraphQL.** Three scratch issues: one on a team, one on an unrelated team, and one on a sub-team of the second.
+    - **Done through the MCP tools and through GraphQL, by live writes.** Through the MCP tools, three scratch issues: one on a team, one on an unrelated team, and one on a sub-team of the second.
     - A sub-issue on another team than its parent was accepted, both at create and when `parentId` was set on an existing issue.
     - `blocks` between a team and its sub-team was accepted at create (`blockedBy`); `blocks` between two unrelated teams was accepted on update. Each relation read back from both ends, and a removal was accepted.
     - Seen on the way: the sub-team's statuses carry the parent team's names under ids of their own. Decision 6's sentence on sub-teams holds because statuses are matched by name.
     - The MCP offers no issue delete, so the three issues were canceled.
-    - **Still open:** the same writes through GraphQL, and a private team. Decision 6's fallback (`SYNC-TODO: add blocks ...`) stays for a write that is refused.
+    - Through GraphQL, with a fourth scratch issue created at Canceled: `issueCreate` with a `parentId` on an unrelated team was accepted; `issueUpdate` then set `parentId` to an issue on the sub-team, and back to the one on the unrelated team. `issueRelationCreate` of type `blocks` was accepted between unrelated teams and between a team and its sub-team; both read back from each end (`relations` and `inverseRelations`), and `issueRelationDelete` removed them.
+    - **Still open:** a private team. Decision 6's fallback (`SYNC-TODO: add blocks ...`) stays for a write that is refused.
 2. **What a followed to-spec parent does with sub-issues outside the run's project listings.**
     - **Done, by code read** (`templates/status_action.py`: `_capped`, `parent_cap`, `Order.step_index`, `linear_merge_state`, `_lookup`, `decide`).
     - They are read. Each child identifier is looked up on its own, with no project or team filter; the children list is paged, so the count is not capped.
@@ -271,13 +272,20 @@ The seven checks were run on 2026-12-05. Each result says how it was established
 3. **What the Linear MCP's issue calls return for relations, and the cost of the relations recipe.**
     - **Done for the MCP, by a live read.** The single-issue read returns relations when asked, grouped as `blocks`, `blockedBy`, `relatedTo`, and `duplicateOf`. The listing call returns none. Decision 12 is reworded to match.
     - One entry inside `blocks` or `blockedBy` is the related issue's identifier and title. Its state, team, project, and description need a second read, which decision 12 now counts.
-    - **Not run:** the GraphQL recipe was not measured. No request was sent, since that needs an API key and none was authorized for this.
+    - **Measured through GraphQL,** on a draft of the recipe in a workspace of about 240 issues: the open issues in one team's projects, each with its parent and both relation directions, and each related issue's state, team, project, and description.
+    - One request returns a related issue's state, team, project, and description with the relation, so GraphQL needs no second read.
+    - Reported complexity (the `x-complexity` response header) was 149 with relation pages of 10, 291 with 20, and 717 with 50. It did not change with the outer page size (25, 50, 100, or 250) or with the team and projects asked for. The limit headers on the same replies read 3,000,000 complexity points and 2,500 requests.
+    - 74 open issues with 24 relation entries came back in one page, in 0.3 to 0.4 s.
+    - Size is the cost: that reply was 188 KB, and 35 KB with no description selected. Decision 12 now has the recipe keep only the `Lands in:` and `Spec:` lines of each description.
+    - **Not run:** a project of thousands of issues; none was available.
 4. **`Related to <ID>` in a PR of one team's repository, for an issue of another team.**
     - **Confirmed by documentation only.** "Related to" creates a reference-only link that does not change the issue's status, and Linear's own example links issues with different team keys from one request (https://linear.app/docs/gitlab, whose keywords the GitHub guide shares; read 2026-12-05).
     - **Not run** against a live PR.
 5. **Finding `Lands in:` lines for the audit row.**
     - **Done, in part.** The MCP listing's text search is not a substring match: a search for the line's lead returned unrelated issues. The audit row therefore uses the GraphQL filter `description: { containsIgnoreCase: ... }` inside the project filter of `references/graphql.md`; the status Action's `spec_parents` already uses the same filter for `Spec:` permalinks.
-    - **Not run:** the filter's cost on a large project.
+    - **Run through GraphQL.** The filter matches a substring without regard to case: a phrase from one scratch issue's description found that issue and no other, typed in lower case and in upper case. No issue in the workspace carries a `Lands in:` line, and a search for the line's lead returned none.
+    - Reported complexity was 4 for a page of 100 or of 250, with and without the team and project filters. A scan of the whole workspace, about 240 issues, took 0.2 to 0.3 s.
+    - **Not run:** a project of thousands of issues; none was available.
 6. **How Codex and Claude Code expose a home repository's instruction file to a skill.**
     - **Done for Claude Code, from this session and `README.md`; Codex was not run.** A Claude Code session here loaded the root `AGENTS.md` with no `CLAUDE.md` present. `README.md` ("The home block") records that Claude Code reads `AGENTS.md` natively only from v2.1.277 and that a `CLAUDE.md` shadows it, and that Codex builds its chain once from the repository root down to the directory the session started in.
     - What is loaded therefore differs by agent, version, and start directory, so the sweep reads the file from disk. Decision 14 now states the rule.
