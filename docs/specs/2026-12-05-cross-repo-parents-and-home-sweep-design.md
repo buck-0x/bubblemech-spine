@@ -251,7 +251,7 @@ None is open. The first draft raised three, which your human partner answered on
 
 ## Open before building
 
-The seven checks were run on 2026-12-05. Each result says how it was established: a read of this repository's code, Linear's documentation, a read of one live workspace through the Linear MCP tools or through GraphQL, a live write, or not run. Item 1 was run with three scratch issues through the MCP tools and a fourth through GraphQL, at your human partner's go-ahead; all four are canceled. The GraphQL requests in items 1, 3, and 5 were sent with a personal API key, at the same go-ahead.
+The seven checks were run on 2026-12-05. Each result says how it was established: a read of this repository's code, Linear's documentation, a read of one live workspace through the Linear MCP tools or through GraphQL, a live write, or not run. Item 1 was run with three scratch issues through the MCP tools and a fourth through GraphQL, at your human partner's go-ahead; all four were canceled, then moved to the trash. The GraphQL requests in items 1, 3, and 5 were sent with a personal API key, at the same go-ahead.
 
 1. **`blocks` across teams, and a sub-issue on another team.** Confirm in a live workspace that Linear accepts a `blocks` relation between issues on different teams, and between a team and its sub-team, through the MCP tools and through GraphQL; confirm the same for creating a sub-issue with a `parentId` on another team.
     - **Done through the MCP tools and through GraphQL, by live writes.** Through the MCP tools, three scratch issues: one on a team, one on an unrelated team, and one on a sub-team of the second.
