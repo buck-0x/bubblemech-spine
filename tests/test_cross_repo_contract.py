@@ -222,5 +222,63 @@ class FundamentalsTest(unittest.TestCase):
         self.assertIn("references/cross-repo.md", self.text)
 
 
+PLACEHOLDERS = {"DEFAULT_BRANCH", "EXTRA_PROJECTS", "GITHUB_INTEGRATION", "PROJECT_ID", "PROJECT_NAME",
+                "PROJECT_PROPERTY", "PROJECT_SHARED", "RELEASE_TRACKING", "TEAM_ID", "TEAM_KEY", "TEAM_PROPERTY"}
+
+
+class ContractTemplateTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read(TRACKER)
+        self.tickets = section(self.text, "## Publishing tickets (to-tickets)")
+
+    def test_opening_words_start_one_bullet_of_the_tickets_section(self):
+        self.assertEqual(self.text.count(OPENING), 1)
+        self.assertIn("- " + OPENING, self.tickets)
+
+    def test_ticket_bullets(self):
+        added = self.tickets[self.tickets.index("- " + OPENING):]
+        for phrase in ("Lands in: https://<host>/<owner>/<name>", SUFFIX, "references/cross-repo.md",
+                       "created by the rules of the repository it lands in", "`Fixes <ticket ID>`",
+                       SYNC_TODOS["place"], SYNC_TODOS["check"], SYNC_TODOS["status"], SYNC_TODOS["blocks"],
+                       SYNC_TODOS["grant"]):
+            self.assertIn(phrase, added)
+
+    def test_every_clause_sits_in_its_bullet(self):
+        for path, anchor, phrase in CLAUSES:
+            text = read(path)
+            self.assertEqual(text.count(phrase), 1, phrase)
+            if anchor is not None:
+                self.assertIn(phrase, line_with(text, anchor), phrase)
+
+    def test_clauses_without_a_single_line_sit_in_their_section(self):
+        deviations = section(self.text, "## Recording deviations")
+        for phrase in ("a deviation found in a member repository lands in the lead's spec file", NOT_YET,
+                       SYNC_TODOS["append"], SYNC_TODOS["merge"], "names no issue"):
+            self.assertIn(phrase, deviations)
+        retiring = section(self.text, "## Retiring specs and plans")
+        first = retiring[retiring.index("1. **Reconcile the Deviations section**"):
+                         retiring.index("2. **Amend the spine**")]
+        for phrase in ("appends any `Deviation not yet in spec:` bullet that the section lacks",
+                       "gh pr list --state open --limit <n> --json number,title,files", "gh pr diff <number>",
+                       "gh pr view <number> -R <owner>/<name>", SYNC_TODOS["close"]):
+            self.assertIn(phrase, first)
+
+    def test_branches_bullet_names_the_unattended_report(self):
+        self.assertIn(SYNC_TODOS["unlink"], line_with(self.text, "- **Branches carry the identifier:**"))
+
+    def test_also_merged_paragraph_keeps_its_name(self):
+        paragraph = line_with(self.text, "**Also merged on this team** names")
+        self.assertTrue(paragraph.startswith("**Also merged on this team** names"))
+        self.assertIn("`none` when there are none", paragraph)
+
+    def test_placeholder_set_is_unchanged(self):
+        self.assertEqual(set(re.findall(r"{{([A-Z_]+)}}", self.text)), PLACEHOLDERS)
+
+    def test_no_dashes_added(self):
+        for path in (TRACKER, SPINE_SECTION):
+            for dash in DASHES:
+                self.assertNotIn(dash, read(path), path)
+
+
 if __name__ == "__main__":
     unittest.main()
