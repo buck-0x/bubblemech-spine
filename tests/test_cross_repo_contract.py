@@ -190,5 +190,37 @@ class ReferenceTest(unittest.TestCase):
             self.assertNotIn(dash, self.text)
 
 
+class FundamentalsTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/fundamentals.md")
+
+    def test_entity_mapping_rows(self):
+        body = section(self.text, "## Entity mapping")
+        unit = line_with(body, "| Unit of work")
+        self.assertIn("one `Lands in:` line naming the repository its change lands in", unit)
+        self.assertIn("created by that repository's contract", unit)
+        document = line_with(body, "| In-flight long-form document")
+        self.assertIn("a session in another repository records a deviation in the spec's own repository", document)
+
+    def test_project_spine_allows_a_wider_read(self):
+        body = section(self.text, "## Project spine")
+        self.assertIn("an orientation run may read several repositories that a home repository points at", body)
+        self.assertIn("derives the same picture for each and writes nothing", body)
+
+    def test_integration_rule_exception(self):
+        body = section(self.text, "## GitHub integration rule")
+        container = "`Part of <parent-ID>` for an implementation-scope container"
+        exception = "except under a parent with a sub-issue that lands in another repository"
+        self.assertLess(body.index(container), body.index(exception))
+        self.assertIn("a PR names its own issue only", body)
+        self.assertIn("no `Related to` for a release-scope parent either", body)
+        self.assertIn("the parent moves by its sub-issues", body)
+
+    def test_counts_and_pointer(self):
+        self.assertIn("ten invariants", self.text)
+        self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 11)
+        self.assertIn("references/cross-repo.md", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()
