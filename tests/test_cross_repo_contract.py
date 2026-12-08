@@ -440,5 +440,40 @@ class OrientationTest(unittest.TestCase):
         self.assertIn("`Lands in:`", mistakes)
 
 
+class SweepTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/orient-spine/SKILL.md")
+        self.sweep = section(self.text, "## Sweep")
+
+    def test_scope_is_read_from_disk(self):
+        for phrase in ("`AGENTS.md`", "`CLAUDE.md`", "imports with `@`", "linear-tracking-home",
+                       "resolves outside the repository's root", "prints the list it resolved",
+                       "never matched by similarity", "confirms the list"):
+            self.assertIn(phrase, self.sweep)
+
+    def test_each_repository_is_its_own_target(self):
+        for word in ("Untracked", "Not read", "no spine", "repository not known"):
+            self.assertIn(f"`{word}`", self.sweep)
+        self.assertIn("git -C", self.sweep)
+        self.assertIn("read once", self.sweep)
+
+    def test_merged_briefing(self):
+        for heading in ("## Cross-repository features", "## Blocked across repositories", "## By repository"):
+            self.assertIn(heading, self.text)
+        for phrase in ("Parent, Title, Lead, State", "In flight, Claims to check, Release obligations, Warnings",
+                       "`setup-spine`"):
+            self.assertIn(phrase, self.sweep)
+
+    def test_writes_nothing(self):
+        self.assertIn("writes no file and makes no Linear write", self.sweep)
+        offers = self.text[self.text.index("### 6. Offers, after the briefing"):self.text.index("## Sweep")]
+        self.assertIn("after a sweep", offers)
+        self.assertIn("never a write", offers)
+
+    def test_a_tracked_repository_sweeps_only_when_asked(self):
+        self.assertIn("the repositories this one points at", self.sweep)
+        self.assertIn("single-repository orientation, as today", self.sweep)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 ---
 name: orient-spine
-description: "Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Lists open release obligations with their evidenced stage when the repo tracks releases. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand."
+description: "Orient a session in a repo that has a project spine (docs/agents/spine.md). Reads the stable statements, then derives the live picture from Linear and git (open parent issues, open wayfinder maps, which In Progress issues have an active branch behind them, recent amendments and retirements). Writes nothing. Lists open release obligations with their evidenced stage when the repo tracks releases. From a home repository it can sweep the repositories that repository points at into one merged briefing. Run before picking up or planning work in a tracked repo, or when your human partner asks where things stand."
 ---
 
 # Orient Spine
@@ -85,7 +85,7 @@ git remote
 
 ### 5. Print the briefing
 
-Use exactly this shape; omit a table only when it would be empty and say so in one line.
+Use exactly this shape; omit a table only when it would be empty and say so in one line. A sweep prints the merged briefing of "Sweep" below in place of this one.
 
 ```markdown
 # Orientation: <project name from spine header>
@@ -146,6 +146,33 @@ Print the `Shared with other repositories:` line only when one of this repositor
 
 - `spine block stale`: offer `amend-spine` with trigger `regenerate block`.
 - `possibly stale` or `claimed, no branch` claims: name them and suggest your human partner confirm whether those sessions are still live before you pick the same issue. Leave `claimed, no branch here` claims out of this offer.
+- Offers after a sweep name a repository and the step to run there (`orient-spine` for its full briefing, `setup-spine` for a `no spine` row), and never a write: the sweep itself changes nothing.
+
+## Sweep
+
+A sweep reads several targets in one run and prints one merged briefing (`references/cross-repo.md` for the terms). It writes no file and makes no Linear write, in the home repository or in any target. It starts in two ways:
+
+- Your human partner asks for it, from any session, naming the repositories or saying "the repositories this one points at".
+- Section 1 step 1 finds no target from a name or a contract in a repository with neither spine nor contract, and the answer is "sweep"; or that repository carries the home block and nobody is there to answer.
+
+A tracked repository sweeps only when asked: otherwise it gets single-repository orientation, as today.
+
+**Scope, read from disk.** The scope is the repositories the home repository's own instructions point at. Read the pointers from the home repository's root on disk, not from what the agent loaded: `AGENTS.md`, `CLAUDE.md`, and every file inside the home repository that either imports with `@`, whether or not it holds the `linear-tracking-home` markers, so pointers kept in a second imported file are read too. An import that resolves outside the repository's root, such as a global instruction file, is not read: a path written there is not one of this repository's pointers. The markers decide only whether an unattended run may sweep. Resolve each pointer to exactly one existing path under the naming rule of `references/target-repo.md`; a name is never matched by similarity. The sweep prints the list it resolved, and the names it could not resolve, before it reads anything else, and when someone is there it confirms the list before it reads a repository. The plugin defines no pointer format and stores no list of its own.
+
+**Each repository is its own target.** Read each with its contract's ids, its GraphQL copy, and its access restriction, and run Git as `git -C <path>` against its work tree after the same fetch section 1 runs. Then, per repository:
+
+- no contract, or a contract naming another tracker: listed under `Untracked`, one line;
+- a contract and no spine: read anyway, since the work map and the claim check need the contract and not the spine; its row says `no spine`;
+- ids Linear does not return: listed under `Not read` with the two next steps of the id rule in `references/target-repo.md`, and the sweep goes on;
+- otherwise: sections 2 and 3 as for one repository, without printing the single-repository briefing.
+
+A project that several swept repositories use is read once. Its issues are attributed by the tie test of section 3, and one tied to none of them is listed once under the project as `repository not known`.
+
+**The merged briefing** replaces the single-repository one. Its header names the repositories read, those untracked, and those not read. Then three sections:
+
+- `## Cross-repository features`: each open cross-repository parent seen from any target, once, with columns Parent, Title, Lead, State, and per repository the count of open and merged tickets. The counts come from the parent's sub-issues and their lines, read with the parent; merged is read by the lead's contract when the lead is swept, otherwise by the contract of the target the parent was seen from.
+- `## Blocked across repositories`: each open `blocks` edge whose two ends land in different repositories, with the waiting issue and its repository, the blocker and its repository, and the blocker's state (`(status not recognized)` where it applies).
+- `## By repository`: one row each, with In flight, Claims to check, Release obligations, Warnings, and the path to pass to `orient-spine` for the full briefing. A `no spine` row names `setup-spine` instead: single-repository orientation stops without a spine, so such a repository shows its cross-repository work only through a sweep. Its Warnings count includes `status not recognized` and `ticket awaiting placement`, which a single-repository run without a spine never reaches.
 
 ## Common Mistakes
 
