@@ -1,0 +1,194 @@
+"""Phrase-level consistency checks for the cross-repository surfaces.
+
+These catch a renamed section, a dropped rule, or a report line spelled two ways. They do not read the
+instructions for meaning, exercise Linear or GitHub, or run an agent.
+"""
+
+import pathlib
+import re
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+REFERENCE = "references/cross-repo.md"
+TRACKER = "templates/issue-tracker.linear.md"
+SPINE_SECTION = "templates/spine-section.linear.md"
+DASHES = (chr(0x2014), chr(0x2013))
+OPENING = "**Tickets that land in another repository.**"
+LINE = "Lands in: https://<host>/<owner>/<name>"
+SUFFIX = "(awaiting placement)"
+
+SYNC_TODOS = {
+    "place": "SYNC-TODO: place <ID> in <repository>",
+    "check": "SYNC-TODO: check the app grants and Also merged on this team in <lead> and <repository> "
+             "when placing <ID>",
+    "status": "SYNC-TODO: add <status> to Also merged on this team in <repository>",
+    "blocks": "SYNC-TODO: add blocks <blocker ID> -> <blocked ID>",
+    "grant": "SYNC-TODO: grant the status Action's app in <repository> access to team <KEY>",
+    "unlink": "SYNC-TODO: unlink <parent ID> from PR <number> in <lead>",
+    "append": "SYNC-TODO: append deviation to <spec path> in <lead>",
+    "merge": "SYNC-TODO: merge deviation PR <number> in <lead>",
+    "close": "SYNC-TODO: close deviation PR <number> in <lead>",
+    "declined": "SYNC-TODO: cross-repository text not installed",
+    "section": "SYNC-TODO: cross-repository text incomplete (<section> not installed)",
+    "clause": "SYNC-TODO: cross-repository text incomplete (<clause> not placed)",
+}
+WARNINGS = {
+    "unreadable": "lands-in line unreadable: <ID>",
+    "shared": "shared line may be wrong: <project>",
+    "worked": "lands in <repository>, worked here: <ID>",
+    "awaiting": "ticket awaiting placement: <ID>",
+    "status": "status not recognized: <ID> (at <status>)",
+}
+NOT_YET = "Deviation not yet in spec: <short name>"
+# (file, anchor that finds the one bullet or paragraph, fixed phrase). None as the anchor means "the whole file".
+CLAUSES = (
+    (TRACKER, "- **Children follow their parent:**",
+     "except a ticket that lands in another repository, which takes the project that repository's rules give"),
+    (TRACKER, "- If the source is an existing Linear issue",
+     "a ticket that lands in another repository is still a sub-issue of this source and takes that "
+     "repository's project"),
+    (TRACKER, "- If the source is an existing Linear issue",
+     "a source whose `Spec:` permalink names another repository"),
+    (TRACKER, "- **Spine walk before publishing:**", "walk those tickets' scope against that repository's spine"),
+    (TRACKER, "- **Finding and reading a spec parent:**", "read the spec on the lead's entry branch"),
+    (TRACKER, "- **Finding and reading a spec parent:**", "works only the sub-issues that land in this repository"),
+    (TRACKER, "- **Status flow:**", "under a cross-repository parent a PR names its own issue and nothing else"),
+    (TRACKER, "- **Completion:**",
+     "the PR of an issue under a cross-repository parent carries no word for the parent"),
+    (TRACKER, "A PR references one with `Related to <ID>` or not at all",
+     "Under a cross-repository parent it is not at all"),
+    (TRACKER, "- **Branches carry the identifier:**",
+     "under a cross-repository parent it carries only the feature slug"),
+    (TRACKER, "- **Closing the parent:**", "Under a cross-repository parent no PR switches to `Fixes <parent-ID>`"),
+    (TRACKER, "- **Completion:**", "a parent whose `Spec:` permalink names another repository is left to its lead"),
+    (TRACKER, "The session finishing the last implementation dependency",
+     "only a session whose target is the lead records that stage"),
+    (TRACKER, "**Also merged on this team** names",
+     "repositories on another team whose issues block, or are sub-issues of, this repository's"),
+    (TRACKER, None, "a deviation found in a member repository lands in the lead's spec file"),
+    (TRACKER, "retire its documents", "wherever it lands"),
+    (TRACKER, None, "appends any `Deviation not yet in spec:` bullet that the section lacks"),
+    (TRACKER, None, "gh pr list --state open --limit <n> --json number,title,files"),
+    (TRACKER, None, "gh pr view <number> -R <owner>/<name>"),
+    (SPINE_SECTION, "- **Plan retirement.**", "leaves a member ticket's file list and its SPINE-TODO lines alone"),
+)
+
+
+def read(path):
+    return (ROOT / path).read_text()
+
+
+def section(text, heading):
+    """The body under one heading, up to the next heading of the same or a higher level."""
+    depth = len(heading.split(" ", 1)[0])
+    start = text.index(heading + "\n") + len(heading) + 1
+    following = re.search(r"(?m)^#{1,%d} " % depth, text[start:])
+    return text[start:start + following.start()] if following else text[start:]
+
+
+def line_with(text, anchor):
+    lines = [l for l in text.splitlines() if anchor in l]
+    assert len(lines) == 1, (anchor, len(lines))
+    return lines[0]
+
+
+class ReferenceTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read(REFERENCE)
+
+    def test_headings(self):
+        headings = re.findall(r"(?m)^## (.+)$", self.text)
+        self.assertEqual(headings, [
+            "The lead repository and its parent", "The `Lands in:` line", "Creating a ticket for a member",
+            "Order across repositories", "PR words and branches", "Starting work",
+            "Reading the spec from a member", "Recording a deviation from a member", "Whose issue it is",
+            "Retirement across repositories", "Placing a ticket", "Listing another repository's status",
+            "The edit set's clauses"])
+
+    def test_the_line_and_how_it_is_compared(self):
+        body = section(self.text, "## The `Lands in:` line")
+        for phrase in (LINE, SUFFIX, "on a line of its own", "by owner and name, without regard to case",
+                       "The host is written and not compared", "read as no line", WARNINGS["unreadable"],
+                       "renamed, transferred, or cloned from a fork", "never rewrites it on an inference"):
+            self.assertIn(phrase, body)
+
+    def test_five_causes_end_in_one_fallback(self):
+        body = section(self.text, "## Creating a ticket for a member")
+        for phrase in ("no path", "no contract", "another tracker", "Ids Linear does not return",
+                       "refuses the ticket as a sub-issue", SYNC_TODOS["place"], SYNC_TODOS["check"],
+                       "No local fallback file", "never created in the member without its parent",
+                       "One ticket, one repository"):
+            self.assertIn(phrase, body)
+
+    def test_recognized_has_one_definition(self):
+        body = section(self.text, "## Order across repositories")
+        for phrase in ("linear_merge_state", "A pre-merge status is never added to the line",
+                       SYNC_TODOS["status"], SYNC_TODOS["blocks"], "by repository and not by team"):
+            self.assertIn(phrase, body)
+
+    def test_pr_words_and_the_grant(self):
+        body = section(self.text, "## PR words and branches")
+        for phrase in ("`Fixes <ticket ID>`", "not `Part of`", "never `Fixes <parent ID>`", "No `Related to`",
+                       "only the feature slug", SYNC_TODOS["unlink"], SYNC_TODOS["grant"],
+                       "Only a session whose target is the lead"):
+            self.assertIn(phrase, body)
+
+    def test_start_work_names_three_readings(self):
+        body = section(self.text, "## Starting work")
+        for phrase in ("before the claim", SUFFIX, "three readings", "With nobody to answer",
+                       "works only the sub-issues that land in this repository"):
+            self.assertIn(phrase, body)
+
+    def test_spec_and_deviation_commands(self):
+        reading = section(self.text, "## Reading the spec from a member")
+        self.assertIn("git -C <lead> fetch", reading)
+        self.assertIn("git -C <lead> show <remote>/<entry branch>:<spec path>", reading)
+        self.assertIn("never runs the spec-parent lookup", reading)
+        deviation = section(self.text, "## Recording a deviation from a member")
+        for phrase in ("names no issue", "Deviation recorded in spec: <short name>", NOT_YET,
+                       SYNC_TODOS["append"], SYNC_TODOS["merge"]):
+            self.assertIn(phrase, deviation)
+
+    def test_tie_rule(self):
+        body = section(self.text, "## Whose issue it is")
+        for phrase in (WARNINGS["worked"], WARNINGS["shared"], WARNINGS["awaiting"],
+                       "The status Action does not read the line"):
+            self.assertIn(phrase, body)
+
+    def test_retirement(self):
+        body = section(self.text, "## Retirement across repositories")
+        for phrase in ("gh pr list --state open --limit <n> --json number,title,files", "gh pr diff <number>",
+                       "gh pr view <number> -R <owner>/<name>", SYNC_TODOS["close"], "It closes none",
+                       "A member repository retires nothing"):
+            self.assertIn(phrase, body)
+
+    def test_placement_and_the_status_recipe(self):
+        placing = section(self.text, "## Placing a ticket")
+        for phrase in ("a person's step", "new identifier", "remove the suffix", "confirm the parent",
+                       "both ways"):
+            self.assertIn(phrase, placing)
+        recipe = section(self.text, "## Listing another repository's status")
+        for phrase in ("references/migrate-retrofit.md", "never from the template's literal defaults",
+                       "`Role statuses`", "`Secret store`", "no `Status driver` line"):
+            self.assertIn(phrase, recipe)
+
+    def test_lists_every_clause_with_its_phrase(self):
+        body = section(self.text, "## The edit set's clauses")
+        self.assertIn(OPENING, body)
+        for _, _, phrase in CLAUSES:
+            self.assertIn(phrase, body)
+        self.assertEqual(len({phrase for _, _, phrase in CLAUSES}), 20)
+
+    def test_every_report_line_and_warning_is_here(self):
+        for text in (*SYNC_TODOS.values(), *WARNINGS.values(), NOT_YET, "(status not recognized)"):
+            self.assertIn(text, self.text)
+
+    def test_no_cd_and_no_dashes(self):
+        self.assertNotRegex(self.text, r"(?m)^\s*cd \S")
+        for dash in DASHES:
+            self.assertNotIn(dash, self.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
