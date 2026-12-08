@@ -541,5 +541,45 @@ class ValidationTest(unittest.TestCase):
             self.assertIn(name, scenarios)
 
 
+class MigrationTest(unittest.TestCase):
+    def setUp(self):
+        self.skill = read("skills/migrate-linear-tracking/SKILL.md")
+        self.retrofit = read("references/migrate-retrofit.md")
+
+    def test_named_set_and_detection(self):
+        detection = section(self.retrofit, "## Detection")
+        item = line_with(detection, "- **Cross-repository text.**")
+        for phrase in (OPENING, "one approved edit set", "references/cross-repo.md", "conformant adapters included"):
+            self.assertIn(phrase, item)
+
+    def test_three_report_lines_in_both_files(self):
+        for key in ("declined", "section", "clause"):
+            self.assertIn(SYNC_TODOS[key], self.skill)
+            self.assertIn(SYNC_TODOS[key], self.retrofit)
+
+    def test_prerequisites_older_wording_and_overlap(self):
+        for phrase in ("framework bindings", "to-spec binding", "Completion scope",
+                       "proposed against the installed wording as its own diff", "can be installed in part",
+                       "naming the clause by its fixed phrase"):
+            self.assertIn(phrase, self.retrofit)
+        merge = section(self.retrofit, "## Merge rules")
+        self.assertIn("cross-repository text", merge)
+        self.assertIn("proposed once", merge)
+
+    def test_promotion_path_is_not_added_by_the_set(self):
+        self.assertIn("leaves that paragraph out and reports nothing for it", self.retrofit)
+        self.assertIn("not a migration item", self.retrofit)
+
+    def test_confirm_and_report(self):
+        confirm = section(self.skill, "## 3. Confirm")
+        self.assertIn("Cross-repository text", confirm)
+        report = section(self.skill, "## 5. Report")
+        self.assertIn("cross-repository text", report)
+
+    def test_setup_asks_nothing_new(self):
+        setup = read("skills/setup-linear-tracking/SKILL.md")
+        self.assertNotIn("Lands in:", setup)
+
+
 if __name__ == "__main__":
     unittest.main()
