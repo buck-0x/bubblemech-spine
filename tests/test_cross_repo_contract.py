@@ -581,5 +581,66 @@ class MigrationTest(unittest.TestCase):
         self.assertNotIn("Lands in:", setup)
 
 
+EARLIER_SPEC = "docs/specs/2026-11-28-target-repo-and-folder-projects-design.md"
+THIS_SPEC = "2026-12-05-cross-repo-parents-and-home-sweep-design.md"
+
+
+class PackagingTest(unittest.TestCase):
+    def setUp(self):
+        self.readme = read("README.md")
+
+    def test_file_table_and_sections(self):
+        self.assertIn("`references/cross-repo.md`", self.readme)
+        app = section(self.readme, "### Linear OAuth app")
+        self.assertIn("every team a cross-repository parent's tickets sit on", app)
+        self.assertIn("every team a blocker of this repository's issues sits on", app)
+        home = section(self.readme, "### Home repositories")
+        for phrase in ("lead repository", "sweep", "Linear initiative", "neither reads nor writes"):
+            self.assertIn(phrase, home)
+        self.assertNotIn("No skill sweeps", self.readme)
+        migrating = section(self.readme, "## Migrating existing work")
+        self.assertIn("before it leads a cross-repository spec", migrating)
+
+    def test_scenarios_36_to_40_and_scenario_32(self):
+        acceptance = section(self.readme, "## Acceptance test")
+        for number in range(36, 41):
+            self.assertRegex(acceptance, r"(?m)^%d\. " % number)
+        thirty_two = line_with(acceptance, "32. ")
+        self.assertIn(TWO_ANSWERS, thirty_two)
+        self.assertNotIn("asks whether another repository was meant", thirty_two)
+        self.assertIn("tests/cross-repo-scenarios.md", acceptance)
+
+    def test_out_of_scope_no_longer_lists_this_work(self):
+        out = section(self.readme, "## Out of scope")
+        self.assertNotIn("cross-repository parents and an orientation sweep", out)
+        self.assertIn(THIS_SPEC, out)
+
+    def test_scenario_file_is_tagged(self):
+        text = read("tests/cross-repo-scenarios.md")
+        rows = re.findall(r"(?m)^(\d+)\. (.+)$", text)
+        self.assertGreaterEqual(len(rows), 80)
+        self.assertEqual([int(n) for n, _ in rows], list(range(1, len(rows) + 1)))
+        defined = set()
+        for path in ROOT.glob("tests/test_*.py"):
+            defined.update(re.findall(r"def (test_\w+)", path.read_text()))
+        for number, row in rows:
+            tags = re.findall(r"`(unit: test_\w+|simulated|live)`", row)
+            self.assertTrue(tags, number)
+            for tag in tags:
+                if tag.startswith("unit: "):
+                    self.assertIn(tag[6:], defined, number)
+
+    def test_earlier_spec_is_annotated_not_rewritten(self):
+        status = line_with(read(EARLIER_SPEC), "**Status:**")
+        self.assertIn(THIS_SPEC, status)
+        for phrase in ("description line", "decision 12", "decision 19", "decision 25"):
+            self.assertIn(phrase, status)
+
+    def test_no_dashes_in_new_files(self):
+        for path in ("tests/cross-repo-scenarios.md", "tests/cross-repo-validation.md"):
+            for dash in DASHES:
+                self.assertNotIn(dash, read(path), path)
+
+
 if __name__ == "__main__":
     unittest.main()
