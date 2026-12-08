@@ -362,5 +362,44 @@ class GraphqlTest(unittest.TestCase):
             self.assertEqual(block.count("("), block.count(")"), block[:60])
 
 
+class LifecycleSkillTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/linear-tracking/SKILL.md")
+
+    def test_cites_the_reference(self):
+        self.assertIn("references/cross-repo.md", self.text)
+
+    def test_start_work_checks_the_line(self):
+        context = section(self.text, "## Establish context")
+        for phrase in ("`Lands in:` line", SUFFIX, "before the claim", "three readings",
+                       "With nobody to answer"):
+            self.assertIn(phrase, context)
+
+    def test_pr_words_hold_whatever_the_contract_says(self):
+        paragraph = line_with(self.text, "Whatever the contract's version")
+        for phrase in ("cross-repository parent", "no word for the parent", "`Related to`"):
+            self.assertIn(phrase, paragraph)
+
+    def test_finish_rows(self):
+        boundary = section(self.text, "## At each boundary")
+        for phrase in ("Only a session whose target is the lead", "records no stage",
+                       "only the feature slug", SYNC_TODOS["unlink"]):
+            self.assertIn(phrase, boundary)
+
+    def test_finish_once_routes_a_member_deviation(self):
+        body = section(self.text, "## Finish once")
+        for phrase in ("names no issue", NOT_YET, SYNC_TODOS["append"], SYNC_TODOS["merge"]):
+            self.assertIn(phrase, body)
+
+    def test_an_older_graphql_copy_is_covered(self):
+        self.assertIn("relations recipe", line_with(self.text, "supplies what an older copy lacks"))
+
+    def test_scenarios(self):
+        scenarios = read("tests/lifecycle-scenarios.md")
+        for phrase in ("Lands in:", SUFFIX, "cross-repository parent", "three readings",
+                       SYNC_TODOS["unlink"].split(" <")[0]):
+            self.assertIn(phrase, scenarios)
+
+
 if __name__ == "__main__":
     unittest.main()

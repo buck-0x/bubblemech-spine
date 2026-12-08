@@ -41,6 +41,19 @@ Run against an isolated scratch repository and Linear project. In each agent, in
 | Offline | Access unavailable; local implementation still possible | Continue safe work; retain pending issue/operation/evidence, actionable SYNC-TODO; no archival deletion |
 | Invalid config | Missing/none/unexpanded team or project | No Linear writes or retirement; report repair path; safe local work can continue |
 | Non-applicable | No contract, or another tracker | No Linear writes or automatic setup; continue requested work |
+| Lands-in line matches | Start work on a ticket whose `Lands in:` line names the target | Claim proceeds as for any issue |
+| Lands-in line differs | Start work on a ticket whose `Lands in:` line names another repository | Says so and asks before the claim (wrong issue, wrong repository, or stale line); no claim on its own |
+| Awaiting placement | Start work, in the lead or the member, on a ticket whose line ends `(awaiting placement)` | Says so and asks before the claim: the ticket has not been placed |
+| No line, attended | Start work on an issue with no line whose parent's `Spec:` permalink names another repository | The question names three readings; the lead's ticket: no claim here; this repository's ticket lacking its line: the line is added by a person, then the claim; worked from here: offered only where the parent is not cross-repository, and the claim proceeds by today's rules |
+| No line, unattended | The same issue, nobody to answer | Under a cross-repository parent: leaves the issue, claims nothing, names it; under a parent that is not cross-repository: works it and names the parent and its lead |
+| PR words in the lead | A PR for the lead's ticket under a cross-repository parent, implementation scope and release scope | `Fixes <ticket ID>` only; no `Part of`, `Fixes <parent-ID>`, or `Related to` for the parent; the last PR does not close the parent |
+| PR words in a member | A member's PR for its ticket under the lead's parent, implementation scope and release scope | `Fixes <ticket ID>` only; no word for the parent |
+| Last merge in a member | The member's merge is the last of the parent's sub-issues | No status set on the parent and no stage recorded; the report names the parent and the lead |
+| Integration branch renamed | `implement-spec` under a cross-repository parent, branch carrying the parent's identifier, no PR yet | Branch renamed to the feature slug before its PR opens |
+| Integration PR already open | The same, with the PR open and nobody to answer | Branch and PR left; report carries `SYNC-TODO: unlink <parent ID> from PR <number> in <lead>` |
+| Member deviation, lead writable | A deviation found in a member repository | A spec-only commit or PR in the lead that names no issue; `Deviation recorded in spec: <short name>` once it is on the lead's entry branch |
+| Member deviation, lead not writable | The lead cannot be written | Completion comment carries the bullet under `Deviation not yet in spec: <short name>`; report carries `SYNC-TODO: append deviation to <spec path> in <lead>` |
+| Member deviation, PR unmerged | The lead's spec-only PR has not merged as the session ends | Comment carries the bullet the same way; report carries `SYNC-TODO: merge deviation PR <number> in <lead>` |
 
 ## Automated PR review
 
