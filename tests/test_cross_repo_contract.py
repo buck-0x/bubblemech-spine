@@ -280,5 +280,56 @@ class ContractTemplateTest(unittest.TestCase):
                 self.assertNotIn(dash, read(path), path)
 
 
+TWO_ANSWERS = "name one repository, or sweep"
+
+
+class TargetRepoReferenceTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/target-repo.md")
+
+    def test_one_ticket_per_repository_and_the_question(self):
+        body = section(self.text, "## One issue in several repositories")
+        for phrase in ("Under a cross-repository parent a ticket never spans repositories",
+                       "references/cross-repo.md", "three readings"):
+            self.assertIn(phrase, body)
+
+    def test_id_rule_exception(self):
+        body = section(self.text, "## Ids Linear does not return")
+        for phrase in ("a member's ticket under the lead's parent", "created in the lead", SUFFIX,
+                       "No local fallback file is written for it"):
+            self.assertIn(phrase, body)
+
+    def test_opening_step(self):
+        body = section(self.text, "## Each skill's opening step")
+        self.assertTrue(body.lstrip().startswith("A skill that writes works on one target per run"))
+        self.assertIn(TWO_ANSWERS, line_with(body, "- `orient-spine`"))
+        self.assertIn("whether another repository was meant", body)
+
+    def test_last_line(self):
+        last = self.text.rstrip().splitlines()[-1]
+        self.assertEqual(last, "Every skill that writes works on one target per run; `orient-spine`'s sweep "
+                               "reads several and writes to none.")
+        self.assertNotIn("no skill sweeps", self.text)
+
+
+class FolderProjectsReferenceTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/folder-projects.md")
+        self.shared = section(self.text, "## Shared projects")
+
+    def test_line_decides_before_the_permalink(self):
+        line, permalink = "a readable `Lands in:` line", "its parent's `Spec:` permalink ties it to nothing"
+        self.assertIn(line, self.shared)
+        self.assertIn(permalink, self.shared)
+        for warning in ("unreadable", "shared", "worked", "awaiting"):
+            self.assertIn(WARNINGS[warning], self.shared)
+        self.assertIn(SUFFIX, self.shared)
+
+    def test_children_rule_points_at_the_reference(self):
+        body = section(self.text, "## Where a new item is created")
+        self.assertIn("references/cross-repo.md", body)
+        self.assertIn("a ticket that lands in another repository", body)
+
+
 if __name__ == "__main__":
     unittest.main()

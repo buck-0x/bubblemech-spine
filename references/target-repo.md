@@ -62,6 +62,8 @@ An issue whose change lands in several repositories may span them when its team 
 
 Each target's PR carries the magic words its own contract prescribes. There is one completion summary, revised to list each repository's commits and to say which have not merged yet.
 
+Under a cross-repository parent a ticket never spans repositories: work that changes two repositories is one ticket per repository, joined by `blocks` when the order matters, each carrying its `Lands in:` line (`references/cross-repo.md`). At Start work, an issue with no line whose parent's `Spec:` permalink names a repository other than the target stops the claim, and the question names three readings: the lead's ticket, which with no line lands in the lead; this repository's ticket lacking its line; or the lead's ticket worked from this repository, which spans by the rules above. The third is offered only where the parent is not cross-repository. With nobody to answer, a session under a cross-repository parent leaves the issue, claims nothing, and names it in its report; under a parent that is not cross-repository it works the issue by today's rules and names the parent and its lead in its report.
+
 ## Ids Linear does not return
 
 One session is signed in to one workspace, and two workspaces can each have a team with the same key. Three rules, none of them a lookup of the contract's values:
@@ -72,9 +74,11 @@ One session is signed in to one workspace, and two workspaces can each have a te
 
 The comparison uses the identifier Linear returns, not the one the request or the branch named. An issue moved to another team is expected to resolve by its old identifier and come back under its new key; that is the other-team case, which the lifecycle skill asks about. A mismatch is not that case, so it does not ask which issue applies.
 
+One exception concerns a member's ticket under the lead's parent. When `to-tickets` creates a ticket that lands in another repository and Linear does not return that repository's team or project id, the rule still governs that repository as a target: no Linear write there, and both next steps in the report. No local fallback file is written for it: a file in that repository's `.scratch/` holds no parent, so the parent could move, and the spec retire, without that part. The ticket is created in the lead instead, under the parent, with its line in the form `Lands in: https://<host>/<owner>/<name> (awaiting placement)` (`references/cross-repo.md`, "Creating a ticket for a member").
+
 ## Each skill's opening step
 
-A skill works on one target per run. The target is the first of:
+A skill that writes works on one target per run. `orient-spine`'s sweep reads several targets in one run and writes to none (`skills/orient-spine/SKILL.md`, "Sweep"). The target is the first of:
 
 1. the repository your human partner names, resolved as under "Resolve the target";
 2. the repository whose contract or lifecycle step started the run: a contract's Spine section that sends a session to `orient-spine` or `amend-spine`, or a lifecycle step that suggests `validate-linear-settings`, means that contract's repository;
@@ -85,8 +89,8 @@ Each skill then opens as follows:
 - `linear-tracking` resolves the target for each change and each event, and names the target root when it hands off to another skill.
 - `setup-linear-tracking` names the target root and its remote and gets a yes before it provisions anything.
 - `migrate-linear-tracking` names the target root and its remote at the top of its manifest.
-- `orient-spine`, with no target from the first two sources and neither `docs/agents/spine.md` nor a contract in the session's repository, says so and asks whether another repository was meant. With a contract and no spine it stops with its usual message.
+- `orient-spine`, with no target from the first two sources and neither `docs/agents/spine.md` nor a contract in the session's repository, says so and asks whether another repository was meant, offering two answers: name one repository, or sweep. When the session's repository carries the home block (the `linear-tracking-home` markers) and nobody is there to answer, it sweeps, since the run writes nothing. With a contract and no spine it stops with its usual message.
 - `validate-linear-settings`, with no target from the first two sources and no contract in the session's repository, asks whether another repository was meant before it reports `N/A`; a no gives its usual report.
 - `setup-spine` and `amend-spine` ask the same question when the session's repository has no contract.
 
-Each run is for one target: no skill sweeps the repositories a home repository points at.
+Every skill that writes works on one target per run; `orient-spine`'s sweep reads several and writes to none.
