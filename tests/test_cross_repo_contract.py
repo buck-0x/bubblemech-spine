@@ -475,5 +475,71 @@ class SweepTest(unittest.TestCase):
         self.assertIn("single-repository orientation, as today", self.sweep)
 
 
+ROWS = ("| Lands-in lines / project |", "| Cross-repository text / contract |", "| App reach / status Action |")
+
+
+class ValidationTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/settings-validation.md")
+
+    def row(self, lead):
+        return line_with(self.text, lead)
+
+    def test_three_rows_under_the_existing_columns(self):
+        table = section(self.text, "## Expectations and results")
+        for lead in ROWS:
+            self.assertIn(lead, table)
+            self.assertEqual(self.row(lead).count("|"), 4, lead)
+
+    def test_lands_in_row(self):
+        row = self.row(ROWS[0])
+        for phrase in ("`WARN`", "`N/A`", "Open issues only", SUFFIX, "set the shared line to `yes`",
+                       "move the ticket"):
+            self.assertIn(phrase, row)
+
+    def test_text_row_names_a_missing_clause(self):
+        row = self.row(ROWS[1])
+        for phrase in ("`FAIL`", "`WARN`", "`N/A`", "naming the clause", "## Led elsewhere", "as a lead",
+                       "## Promotion path", "references/cross-repo.md"):
+            self.assertIn(phrase, row)
+        self.assertIn(OPENING, self.text)
+
+    def test_app_reach_row_is_unverified(self):
+        row = self.row(ROWS[2])
+        for phrase in ("`UNVERIFIED`", "naming each team key", "`N/A`", "blocked by an issue on another team"):
+            self.assertIn(phrase, row)
+
+    def test_glossary(self):
+        self.assertLess(self.text.index("## Status Action reports"), self.text.index("## Orientation warnings"))
+        glossary = section(self.text, "## Orientation warnings")
+        for warning in WARNINGS.values():
+            self.assertIn(warning, glossary)
+        recognized = glossary[glossary.index(WARNINGS["status"]):]
+        self.assertIn("linear_merge_state", recognized)
+        self.assertIn("pre-merge status", recognized)
+        self.assertIn("never added to the line", recognized)
+
+    def test_second_meanings_of_two_action_lines(self):
+        reports = section(self.text, "## Status Action reports")
+        self.assertIn("led from the repository its permalink names, and nothing needs fixing", reports)
+        self.assertIn("two repositories that list one project have different paths", reports)
+
+    def test_queries(self):
+        requests = section(self.text, "## GraphQL requests")
+        self.assertIn("### Cross-repository rows", requests)
+        self.assertIn("containsIgnoreCase", section(self.text, "### Cross-repository rows"))
+
+    def test_skill_collects_the_rows(self):
+        skill = read("skills/validate-linear-settings/SKILL.md")
+        for name in ("Lands-in lines", "Cross-repository text", "App reach"):
+            self.assertIn(name, skill)
+        self.assertIn("whether another repository was meant", skill)
+
+    def test_scenarios(self):
+        scenarios = read("tests/settings-validation-scenarios.md")
+        for name in ("Lands-in lines / project", "Cross-repository text / contract", "App reach / status Action"):
+            self.assertIn(name, scenarios)
+
+
 if __name__ == "__main__":
     unittest.main()
