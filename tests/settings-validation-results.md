@@ -79,3 +79,13 @@ Actually executed:
 Simulated: none of cases 34 to 39 was run as an agent applying the skill. No GraphQL document was validated against a schema in this run; the 2026-10-26 validation covered the documents that existed then, not `AuditSpecPermalinks` or the changed recipes.
 
 Pending live acceptance: cases 34 to 39 in fresh Codex and Claude Code sessions against a scratch Linear team with two projects, one archived or moved project, and a scratch organization repository; `AuditSpecPermalinks` run once with `LINEAR_API_KEY` against a project holding an issue whose permalink names another repository, with its page size and complexity recorded; and the audit's trace confirmed to hold only reads.
+
+## Cross-repository rows, 2026-12-08
+
+Scope: the `Lands-in lines`, `Cross-repository text / contract`, and `App reach` rows, the `AuditLandsInLines` query, the `## Orientation warnings` glossary, and the two widened Status Action entries (cases 40 to 46 of `tests/settings-validation-scenarios.md`). No Linear call was made (by your human partner's instruction), and no GitHub call reached a real repository.
+
+Actually executed: `python3 -m unittest discover -s tests`, `OK`, including `tests/test_cross_repo_contract.py`, which pins each row's text, the glossary entries, and the case list. These pin the text, not an audit's behavior.
+
+Simulated: an isolated agent applied the skill and reference to cases 40 to 46 with JSON files standing in for every Linear reply. Every case gave its expected verdict. It found that the `FAIL` of `Cross-repository text / contract` named no next step, and a missing full stop in the `spec in another repository` entry; both were fixed before commit. Its open questions (what counts as an installed section, a partial status Action install) are in `tests/cross-repo-validation.md`. `AuditLandsInLines` was not validated against a schema.
+
+Pending live acceptance: cases 40 to 46 in fresh Codex and Claude Code sessions against a scratch Linear workspace with two teams, one of which the status Action's app is not granted; `AuditLandsInLines` run once with its page size recorded; and the audit's trace confirmed to hold only reads.

@@ -63,3 +63,54 @@ The build of 2026-12-08 ran without Linear access by your human partner's instru
 
 - **How established:** `unverified` in this build. The plan's check is an introspection of Linear's public schema; this build sent no request to Linear. The new selections are `relations { nodes { type relatedIssue { ... } } }`, `inverseRelations { nodes { type issue { ... } } }`, `team { key }`, `project { name }`, `labels { nodes { name } }` on a child, and the filter `description: { containsIgnoreCase: "Lands in: " }`. The spec's items 1, 3, and 5 sent requests that used `relations`, `inverseRelations`, and `containsIgnoreCase` against a live workspace on 2026-12-05.
 - **Still to run:** introspect Linear's public schema (or read one live reply) for each selection above, and record the date here.
+
+## Release checks, 2026-12-08
+
+Run in the build's work tree against `origin/main`, the base the branch was cut from; the plan's commands name `main`.
+
+- `git diff --check origin/main...HEAD`: no output, exit 0.
+- `python3 -m json.tool` on `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.codex-plugin/plugin.json`, and `.agents/plugins/marketplace.json`: each parsed, exit 0. Both plugin manifests and both version fields of `.claude-plugin/marketplace.json` read `0.11.0`.
+- `claude plugin validate .`: "Validation passed".
+- `git diff --stat origin/main...HEAD -- templates/status_action.py templates/status-action.yml`: no output; the status Action is unchanged.
+- Template placeholders: the same 19 names as on `origin/main`. Insertion markers: `linear-tracking:begin` and `linear-tracking:end` 2 each, the home block's 1 each, `WAYFINDING-SECTION` 8, `SPINE-SECTION` 9, all as on `origin/main`.
+- Referenced paths: every path the changed files cite exists, except the paths a consuming repository holds (`.github/...` and `docs/agents/...`), which this repository does not.
+- No added line carries an em dash or an en dash.
+- `python3 -m unittest discover -s tests`: run after every commit of the build, `OK` each time.
+
+## Simulated scenarios, 2026-12-08
+
+Three isolated agents applied the changed skills, references, and contract text by hand to scratch repositories with local bare remotes, with JSON files standing in for every Linear reply and a write log per scenario. None sent a request to Linear, GitHub, or any network host, and none changed this repository. Each result below is `simulated`: it shows the text yields the expected outcome when read as written, not that a session does so.
+
+- **Tickets, Start work, deviations, PR words, and retirement:** README scenarios 36, 37, and 40, and rows 1 to 23, 29 to 45, 47 to 49, 51, 53 to 68, 70 to 72, and 103 to 111 of `tests/cross-repo-scenarios.md`: each passed. Scenario 37's spec-only PR route and scenario 40's status Action part were not run.
+- **Orientation and the sweep:** README scenarios 32, 38, and 39, and rows 27, 73 to 89, 92, and 94 to 102: each passed. Rows 27 and 80 needed a `console` with a spine, which the other rows' setup does not give it.
+- **Audit and migration:** cases 40 to 46 of `tests/settings-validation-scenarios.md`, migration traces for rows 112 to 116 and for a newly configured repository, and rows 117 and 118 (the latter with `status_action.py --render-workflow --contract`, which reads files only): each passed.
+
+Defects the simulations found, fixed before the release commit:
+
+- The `Cross-repository text / contract` row gave no next step for `FAIL`; it now names `migrate-linear-tracking`, as the folder-project row does.
+- The `spec in another repository` glossary entry lacked a full stop before its second meaning.
+- The contract template sent the unattended fallback to "this repository's home project, by this contract" and checked "this repository's" `Also merged on this team` line; the spec (decisions 5 and 7) and `references/cross-repo.md` name the lead's, which differs when a member creates the ticket. The template now names the lead's.
+- `orient-spine` queued `shared line may be wrong` for a ticket in the awaiting-placement form; the spec leaves that form out of the warning, and the skill now says so.
+- Rows 38 and 75 of `tests/cross-repo-scenarios.md` expected more than the text gives: row 38 now expects the third reading only where the parent is not cross-repository, and row 75 expects nothing queued, since an In Progress issue still prints its row.
+
+Open questions the simulations raised, not changed in this build, for your human partner:
+
+- When a contract section counts as installed for the audit's clause count and for migration, including one approved in the same run; and whether a clause that cannot be placed means its anchor sentence is missing.
+- Migration reports one `(<section> not installed)` line per clause left out, which repeats a line for each clause of one section.
+- Two of the three opening bullets of the set have no fixed phrase, so neither the audit nor migration can tell they are missing.
+- One template sentence of the retirement change ("which says what the pass leaves alone in a member ticket") belongs to no clause, so migration does not propose it.
+- The member test reads a line in a project marked `no` literally; no case covers it. "No status Action installed" is undefined when only one of its two files is present.
+- Which repository's contract reads a blocker's state in the sweep, whether an edge whose blocker has merged is open, and how a feature's counts treat lineless, unreadable, awaiting-placement, scope-label, and not-recognized sub-issues.
+- In a shared project, which repositories the sweep's tie test covers, and what a ticket tied to two of them shows.
+- With no pointer format defined, a backticked skill name in a home file can read as a pointer; nested `@` imports are unspecified; a sweep asked for from a spined repository leaves out its own row.
+- Where to commit and what to do with the local commit when a push to the lead is refused; which remote names the lead in `git -C <lead> show <remote>/<entry branch>`; how a member's deviation bullet names the other repository of its SHA; how to learn the number of open PRs before choosing the list's limit.
+- Whether a sub-team needs the grant line, and whether a refused `blocks` edge still produces its status and grant lines.
+- The relations recipe filters by team, so another team's ticket in a project two teams share is not read.
+
+## Not run, and what each still needs
+
+- **A live Linear workspace:** plan Tasks 1 to 4 (see "Open before building"); rows tagged `live` in `tests/cross-repo-scenarios.md` (2, 3, 9 to 12, 24, 25, 46, 50, 52, 61, 69, 93, 96, 100, and 101 in their live parts); rows 24 to 26 and 28, which no simulation covered; the field names under "Field names in the GraphQL recipes"; and README scenarios 36 to 40 against real teams, including one the status Action's app is not granted.
+- **The status Action on a real repository:** scenario 40's Action part and row 69, a lead's parent moved by a member's merge, and Task 4 step 3.
+- **A workspace admin:** granting the status Action's app a second team (Task 2) and a private team (Task 4 steps 1 and 2).
+- **The other agent:** every scenario in a Codex session, and Task 4 step 6's record of what Codex loads in a home repository.
+- **Not built in the simulations:** rows 90 (a lead with no spine), 91 (an untracked pointer target), and 93 (ids Linear does not return), and scenario 37's spec-only PR route; each needs only a scratch setup.

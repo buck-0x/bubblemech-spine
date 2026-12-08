@@ -93,3 +93,13 @@ Actually executed: `python3 -m unittest discover -s tests`, 700 tests, `OK`. The
 Simulated: none of the four cases was run as an agent session.
 
 Pending live acceptance: all four cases in fresh Codex and Claude Code sessions started in a scratch home repository beside two tracked children, against a scratch Linear workspace; "Id rule" also needs a second workspace with a team of the same key, and a moved issue; "Span check" needs both children's status Actions and the GitHub integration on one and off on the other.
+
+## Cross-repository parents, 2026-12-08
+
+Scope: the thirteen lifecycle cases for decisions 7 and 8: "Lands-in line matches", "Lands-in line differs", "Awaiting placement", "No line, attended", "No line, unattended", "PR words in the lead", "PR words in a member", "Last merge in a member", "Integration branch renamed", "Integration PR already open", and the three "Member deviation" cases. No Linear call was made (by your human partner's instruction), and no GitHub call reached a real repository.
+
+Actually executed: `python3 -m unittest discover -s tests`, `OK`. `tests/test_cross_repo_contract.py` pins the lifecycle text these cases read; `CrossRepositoryParentTests` and `CrossTeamBlockerTests` in `tests/test_status_action_run.py` run the unchanged status Action script on sub-issues and blockers of another team, which "Last merge in a member" relies on.
+
+Simulated: an isolated agent applied the skill and contract to each case in scratch repositories with local bare remotes, with a JSON file standing in for Linear. Every case gave its expected outcome; "Last merge in a member" was simulated for the session's side only, since the status Action's move of the parent needs a live run. The agent's open questions (where a refused push to the lead leaves its commit, which remote names the lead) are in `tests/cross-repo-validation.md`.
+
+Pending live acceptance: all thirteen cases in fresh Codex and Claude Code sessions against a scratch Linear workspace, with a lead and a member repository on one team and on two; "Last merge in a member" with the lead's status Action installed.

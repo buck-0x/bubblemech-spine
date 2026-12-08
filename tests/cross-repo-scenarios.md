@@ -58,7 +58,7 @@ Tags:
 35. **A line that differs only by a transfer.** Setup: the line names `oldorg/firmware`. Action: the same. Expected: the session asks. `unit: test_the_line_and_how_it_is_compared`, `simulated`.
 36. **A line that differs only by a fork.** Setup: the session's checkout is a fork of `acme/firmware`. Action: the same. Expected: the session asks. `unit: test_the_line_and_how_it_is_compared`, `simulated`.
 37. **A ticket awaiting placement.** Setup: the ticket of scenario 5. Action: start work in `protocol`, then in `console`. Expected: both stop before the claim: the ticket has not been placed. `unit: test_start_work_checks_the_line`, `simulated`.
-38. **In a member, a lead ticket with no line.** Setup: a protocol ticket with no line in a project `firmware` also works, on one team. Action: start work in `firmware`. Expected: the session stops before the claim and names the three readings. `unit: test_start_work_names_three_readings`, `simulated`.
+38. **In a member, a lead ticket with no line.** Setup: a protocol ticket with no line in a project `firmware` also works, on one team. Action: start work in `firmware`. Expected: the session stops before the claim and names the readings: all three when the parent is not cross-repository, the first two under a cross-repository parent. `unit: test_start_work_names_three_readings`, `simulated`.
 39. **In a member, its own ticket that lacks its line.** Setup: a firmware ticket an unmigrated `to-tickets` created with no line under the lead's parent. Action: start work in `firmware`. Expected: the same stop; the second reading fits, and the remedy is the line added by hand. `unit: test_start_work_names_three_readings`, `simulated`.
 40. **No line under a parent led elsewhere that is not cross-repository, first answer.** Setup: an issue with no line under a parent whose permalink names `acme/protocol`, with no sub-issue landing elsewhere. Action: start work in `firmware`; answer "the lead's ticket". Expected: no claim; the session leaves the issue. `unit: test_start_work_names_three_readings`, `simulated`.
 41. **The same, second answer.** Action: answer "this repository's ticket, lacking its line". Expected: no claim until the line is added. `unit: test_start_work_names_three_readings`, `simulated`.
@@ -107,7 +107,7 @@ Tags:
 
 73. **The tie test: the line names this repository, no PR here.** Setup: a shared project, an issue whose line names `acme/firmware`. Action: run `orient-spine` in `firmware`. Expected: tied to `firmware`. `unit: test_line_decides_before_the_permalink`, `simulated`.
 74. **The line names this repository, with a PR here.** Expected: tied to `firmware`, no warning. `unit: test_line_decides_before_the_permalink`, `simulated`.
-75. **The line names another repository, no PR here.** Expected: tied to that repository; nothing in `firmware`'s briefing. `unit: test_tie_rule`, `simulated`.
+75. **The line names another repository, no PR here.** Expected: tied to that repository; nothing queued in `firmware`'s briefing. `unit: test_tie_rule`, `simulated`.
 76. **The line names another repository, with a PR here.** Expected: tied here by the PR and queued as `lands in <repository>, worked here: <ID>`. `unit: test_claim_check_ties_and_warns`, `simulated`.
 77. **No line, no PR here.** Expected: tied as before this design, by the parent's permalink. `unit: test_line_decides_before_the_permalink`, `simulated`.
 78. **No line, with a PR here.** Expected: tied here by the PR. `unit: test_line_decides_before_the_permalink`, `simulated`.
