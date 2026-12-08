@@ -351,6 +351,17 @@ class ReadTests(unittest.TestCase):
                            data({"issue": {"attachments": page([two])}}))
         self.assertEqual(linear.attachments("id-1"), [one, two])
 
+    def test_blocker_entry_with_no_issue_is_dropped(self):
+        node = issue_node(inverseRelations=page([{"type": "blocks", "issue": None}, {"type": "blocks"},
+                                                 {"type": "blocks", "issue": {"identifier": "ENG-9"}}]))
+        linear, _ = client(data({"issue": node}))
+        self.assertEqual(linear.issue("ENG-1").blockers, ("ENG-9",))
+
+    def test_refused_issue_read_is_a_failure_not_a_missing_issue(self):
+        linear, _ = client({"errors": [{"message": "Forbidden", "extensions": {"code": "FORBIDDEN"}}]})
+        with self.assertRaises(sa.LinearUnavailable):
+            linear.issue("APP-5")
+
 
 class WriteTests(unittest.TestCase):
     def test_set_state_reads_back(self):
