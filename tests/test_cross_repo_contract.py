@@ -401,5 +401,44 @@ class LifecycleSkillTest(unittest.TestCase):
             self.assertIn(phrase, scenarios)
 
 
+class OrientationTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/orient-spine/SKILL.md")
+
+    def test_two_answers(self):
+        stable = section(self.text, "### 1. Stable read")
+        self.assertIn(TWO_ANSWERS, stable)
+        self.assertIn("home block", stable)
+        self.assertNotIn("whether another repository was meant", self.text)
+
+    def test_work_map_reads_relations(self):
+        work_map = section(self.text, "### 2. Work map from Linear")
+        for phrase in ("Relations and ties", "references/cross-repo.md", "This repository's",
+                       "one single-issue read per open issue"):
+            self.assertIn(phrase, work_map)
+        self.assertIn("relations recipe", line_with(self.text, "an older"))
+
+    def test_claim_check_ties_and_warns(self):
+        claims = section(self.text, "### 3. Claim check")
+        for warning in WARNINGS.values():
+            self.assertIn(warning, claims)
+        self.assertIn("(status not recognized)", self.text)
+        self.assertIn("A sub-issue carrying the scope label is left out", claims)
+
+    def test_three_sections_print_only_with_a_row(self):
+        briefing = self.text[self.text.index("### 5. Print the briefing"):self.text.index("### 6.")]
+        for heading, columns in (("## Led elsewhere", "Issue, Title, State, Parent, Lead"),
+                                 ("## Waiting on", "Issue, Blocked by, Blocker's state, Where"),
+                                 ("## Others wait on", "Issue, State, Blocks, Where")):
+            self.assertIn(heading, self.text)
+            self.assertIn(columns, briefing)
+        self.assertIn("only when it has a row", briefing)
+
+    def test_common_mistakes(self):
+        mistakes = section(self.text, "## Common Mistakes")
+        self.assertIn("pre-merge status", mistakes)
+        self.assertIn("`Lands in:`", mistakes)
+
+
 if __name__ == "__main__":
     unittest.main()
