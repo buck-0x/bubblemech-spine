@@ -331,5 +331,36 @@ class FolderProjectsReferenceTest(unittest.TestCase):
         self.assertIn("a ticket that lands in another repository", body)
 
 
+class GraphqlTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("references/graphql.md")
+        self.spine = section(self.text, "## Spine")
+
+    def test_relations_recipe(self):
+        body = section(self.text, "### Relations and ties")
+        for field in ("relations", "inverseRelations", "relatedIssue", "state", "team", "project",
+                      "description", "parent", "attachments", "url"):
+            self.assertIn(field, body)
+        self.assertIn("keep only the `Lands in:` and `Spec:` lines", body)
+        self.assertIn("one single-issue read per open issue", body)
+
+    def test_open_parents_recipe_reads_what_decision_12_needs(self):
+        for phrase in ("each sub-issue's state name and labels", "reduced to its `Lands in:` line",
+                       "a parent reached from a member"):
+            self.assertIn(phrase, self.spine)
+
+    def test_create_and_filter_notes(self):
+        mutations = section(self.text, "## Mutations")
+        self.assertIn("`parentId` may name an issue on another team", mutations)
+        self.assertIn("that repository's rules give", mutations)
+        self.assertIn('description: { containsIgnoreCase: "Lands in: " }', self.text)
+
+    def test_every_query_block_is_balanced(self):
+        fence = "`" * 3
+        for block in re.findall(fence + r"graphql\n(.*?)" + fence, self.text, re.S):
+            self.assertEqual(block.count("{"), block.count("}"), block[:60])
+            self.assertEqual(block.count("("), block.count(")"), block[:60])
+
+
 if __name__ == "__main__":
     unittest.main()
