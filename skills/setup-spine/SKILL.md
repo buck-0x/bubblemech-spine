@@ -1,6 +1,6 @@
 ---
 name: setup-spine
-description: "Create a project spine for a repo that tracks work in Linear via linear-tracking. Introspects the repo and Linear project, interviews your human partner section by section, writes docs/agents/spine.md and docs/agents/spine-log.md, generates the AGENTS.md block, and wires the Spine section into docs/agents/issue-tracker.md. Run once per repo, when your human partner asks to set up the spine."
+description: "Create a project spine for a repo that tracks work in Linear via bubblemech-spine. Introspects the repo and Linear project, interviews your human partner section by section, writes docs/agents/spine.md and docs/agents/spine-log.md, generates the AGENTS.md block, and wires the Spine section into docs/agents/issue-tracker.md. Run once per repo, when your human partner asks to set up the spine."
 ---
 
 # Setup Spine

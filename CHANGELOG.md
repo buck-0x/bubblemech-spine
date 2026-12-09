@@ -1,0 +1,73 @@
+# Changelog
+
+Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests. Releases before the rename were published as `linear-tracking`.
+
+## Unreleased
+
+- Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace.
+- Rewrote the README as an overview. Reference material moved to `docs/guide.md` and the acceptance scenarios to `tests/README.md`.
+- Added `CONTRIBUTING.md`, `SECURITY.md`, this changelog, issue and pull request templates, and a CI workflow that runs the unit tests.
+
+## 0.11.0 (2026-12-09)
+
+- Cross-repository parents: a spec in a lead repository can own tickets that land in other repositories, each carrying a `Lands in:` line. New `references/cross-repo.md`. ([#23](https://github.com/buck-0x/bubblemech-spine/pull/23))
+- `orient-spine` can sweep the repositories a home repository points at into one briefing, and shows work led elsewhere and blocked across repositories.
+- The settings audit gains cross-repository rows; migration proposes the cross-repository edit set.
+
+## 0.10.0 (2026-12-02)
+
+- Target repository resolution: every skill works against the repository a change lands in, not the directory the session started in, so a home repository can drive work in other repositories. New `references/target-repo.md`. ([#20](https://github.com/buck-0x/bubblemech-spine/pull/20))
+- Folder projects: a `linear-project.md` file names the Linear project for a folder's new work. New `references/folder-projects.md`.
+
+## 0.9.1 (2026-12-01)
+
+- Aligned the superpowers integration with superpowers 7.0.2. ([#19](https://github.com/buck-0x/bubblemech-spine/pull/19))
+- Recorded the mattpocock-skills binding check against upstream 1.3.2. ([#18](https://github.com/buck-0x/bubblemech-spine/pull/18))
+
+## 0.9.0 (2026-11-28)
+
+- Promotion path, phase 1: issue statuses follow work across several branches, and an optional GitHub Action keeps them true to Git from merges, promotions, tags, releases, and deployments. ([#17](https://github.com/buck-0x/bubblemech-spine/pull/17))
+
+## 0.8.0 (2026-10-28)
+
+- The Linear team is derived from the repository's project instead of asked for, and work may come from any project on that team. ([#15](https://github.com/buck-0x/bubblemech-spine/pull/15))
+- Setup, migration, and the settings audit read an optional GitHub repository property (`linear-team`, optionally `linear-project`) as a default and drift check.
+- Repository links in Linear use commit permalinks or default-branch paths so they outlive branches. ([#13](https://github.com/buck-0x/bubblemech-spine/pull/13))
+- Added the MIT license. ([#14](https://github.com/buck-0x/bubblemech-spine/pull/14))
+
+## 0.7.0 (2026-10-26)
+
+- Aligned the mattpocock-skills binding with upstream 1.3.1. ([#10](https://github.com/buck-0x/bubblemech-spine/pull/10))
+- Completion scope: implementation completion is distinguished from accepted release, with optional release stages and the `scope:release` label. ([#12](https://github.com/buck-0x/bubblemech-spine/pull/12))
+- Aligned the superpowers integration with superpowers 7.0.0. ([#11](https://github.com/buck-0x/bubblemech-spine/pull/11))
+- Spine merge queues are required only on GitHub Enterprise; other plans use strict required checks. ([#8](https://github.com/buck-0x/bubblemech-spine/pull/8))
+
+## 0.6.0 (2026-10-03)
+
+- Added the framework-neutral `linear-tracking` lifecycle skill for start, waiting for input, resume, and completion, including required automated PR reviews. ([#5](https://github.com/buck-0x/bubblemech-spine/pull/5))
+- Spine amendments are serialized and validated by a required check. ([#6](https://github.com/buck-0x/bubblemech-spine/pull/6))
+- Added the read-only `validate-linear-settings` audit. ([#7](https://github.com/buck-0x/bubblemech-spine/pull/7))
+
+## 0.5.0 (2026-09-30)
+
+- Codex plugin packaging; `AGENTS.md` became the shared instructions file for both agents.
+
+## 0.4.0 (2026-09-21)
+
+- Every tracked repository requires a Linear project; team-level tracking was retired. ([#3](https://github.com/buck-0x/bubblemech-spine/pull/3))
+
+## 0.3.0 (2026-09-20)
+
+- Added the project spine: `setup-spine`, `orient-spine`, and `amend-spine`. ([#2](https://github.com/buck-0x/bubblemech-spine/pull/2))
+- The repository installs as a Claude Code plugin marketplace.
+
+## 0.2.0 (2026-08-27)
+
+- Added `migrate-linear-tracking`, with retrofit, superpowers, and `.scratch` ticket lanes.
+- Specs and plans retire to Linear Documents when their work completes.
+- Spec deviations are recorded as work proceeds and reconciled at retirement. ([#1](https://github.com/buck-0x/bubblemech-spine/pull/1))
+- Added the Linear binding for `/wayfinder`.
+
+## 0.1.0 (2026-08-24)
+
+- First release: the fundamentals reference, GraphQL recipes, the Linear tracker contract template for mattpocock-skills, and `setup-linear-tracking`.

@@ -409,7 +409,7 @@ The token stays in the shell variable; never echo it or run this where output is
 
 - POST `https://api.linear.app/oauth/token` as `application/x-www-form-urlencoded`, with `grant_type=client_credentials` and the scope exactly `read,issues:create`. The credentials go either as the form parameters `client_id` and `client_secret` (the client sends form parameters) or as HTTP Basic (`-u "$LINEAR_CLIENT_ID:$LINEAR_CLIENT_SECRET"`, which Linear's OAuth documentation allows). The values come from the environment or the secret store; never write a real or example secret into a file, a command line shared with others, or job output.
 - The reply carries `access_token`. The token lasts 30 days and there is no refresh token: request a new one rather than refreshing.
-- The app must be installed once (README, "Linear OAuth app"): a client-credentials app that was never installed cannot read a private team, and `team(id:)` answers `Entity not found: Team`.
+- The app must be installed once (`docs/guide.md`, "Linear OAuth app"): a client-credentials app that was never installed cannot read a private team, and `team(id:)` answers `Entity not found: Team`.
 - Revoking at the end of a run uses `https://api.linear.app/oauth/revoke` with the form parameter `token=<access_token>` and the header `Authorization: Bearer <access_token>`, as the client sends it. It revokes a client-credentials token (confirmed live on 2026-11-17: the token kept working for a few seconds, then returned 401); the Action treats a refusal as nothing to do.
 
 ### Path record

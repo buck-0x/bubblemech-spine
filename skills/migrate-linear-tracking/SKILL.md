@@ -1,11 +1,11 @@
 ---
 name: migrate-linear-tracking
-description: "Migrate a repo's existing tracked work into Linear under linear-tracking conventions. Handles three sources, alone or together: a hand-rolled Linear docs/agents/issue-tracker.md (retrofit, wayfinder preserved), superpowers spec/plan files, and mattpocock .scratch ticket files. Inventories first and writes nothing until your human partner approves the manifest. Run when your human partner asks to migrate existing tracking into Linear."
+description: "Migrate a repo's existing tracked work into Linear under bubblemech-spine conventions. Handles three sources, alone or together: a hand-rolled Linear docs/agents/issue-tracker.md (retrofit, wayfinder preserved), superpowers spec/plan files, and mattpocock .scratch ticket files. Inventories first and writes nothing until your human partner approves the manifest. Run when your human partner asks to migrate existing tracking into Linear."
 ---
 
 # Migrate Linear Tracking
 
-Bring this repo's existing tracked work into Linear under the linear-tracking conventions. Five stages, in order, with a hard read-only boundary before stage 4: no writes to Linear or the repo until the manifest is approved at stage 3.
+Bring this repo's existing tracked work into Linear under the bubblemech-spine conventions. Five stages, in order, with a hard read-only boundary before stage 4: no writes to Linear or the repo until the manifest is approved at stage 3.
 
 **Announce at start:** "Using the migrate-linear-tracking skill to migrate this repo's tracked work into Linear."
 

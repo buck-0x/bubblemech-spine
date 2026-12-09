@@ -1,11 +1,11 @@
 {
-  "name": "linear-tracking",
+  "name": "bubblemech-spine",
   "interface": {
-    "displayName": "Linear Tracking"
+    "displayName": "BubbleMech Spine"
   },
   "plugins": [
     {
-      "name": "linear-tracking",
+      "name": "bubblemech-spine",
       "source": {
         "source": "local",
         "path": "./"

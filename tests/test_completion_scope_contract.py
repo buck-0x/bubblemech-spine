@@ -154,8 +154,8 @@ class CrossSurfaceTest(unittest.TestCase):
             self.assertIn(row, text)
 
     def test_readme_and_manifests(self):
-        readme = read("README.md")
-        self.assertIn("tests/completion-scope-scenarios.md", readme)
+        testing = read("tests/README.md")  # the acceptance list moved here from README.md
+        self.assertIn("tests/completion-scope-scenarios.md", testing)
         claude = json.loads(read(".claude-plugin/plugin.json"))
         codex = json.loads(read(".codex-plugin/plugin.json"))
         self.assertEqual(claude["version"], codex["version"])

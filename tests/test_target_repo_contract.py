@@ -213,13 +213,15 @@ def test_names():
 
 class PackagingTest(unittest.TestCase):
     def test_readme(self):
-        readme = read("README.md")
+        # Reference sections moved from README.md to docs/guide.md; the acceptance list to tests/README.md.
+        testing = read("tests/README.md")
+        readme = read("docs/guide.md") + testing
         for phrase in ("### Home repositories", "<!-- linear-tracking-home:begin -->", "linear-project.md",
                        "references/target-repo.md", "references/folder-projects.md",
                        "tests/target-repo-scenarios.md", "tests/folder-project-scenarios.md",
                        "at user level, or in the home repository"):
             self.assertIn(phrase, readme)
-        numbers = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", section(readme, "## Acceptance test"))]
+        numbers = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", section(testing, "## Acceptance test"))]
         self.assertEqual(sorted(numbers), list(range(1, 41)))
 
     def test_scenario_files_are_tagged(self):
