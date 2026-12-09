@@ -129,7 +129,7 @@ Start each connection with variables `{"after": null}`; while its `hasNextPage` 
 
 ## Mutations
 
-Create an issue: include `projectId`, `labelIds`, `assigneeId`. For a sub-issue add `parentId`. `projectId` is always passed, never left for Linear to choose: it is the project the contract's routing rule gives (the rules under "Where issues live"), which is one of this repository's projects (the home project or a folder project) or the project of this repository's to-spec parent wherever that parent sits.
+Create an issue: include `projectId`, `labelIds`, `assigneeId`. For a sub-issue add `parentId`. `projectId` is always passed, never left for Linear to choose: it is the project the contract's routing rule gives (the rules under "Where issues live"), which is one of this repository's projects (the home project or a folder project) or the project of this repository's to-spec parent wherever that parent sits. Under a cross-repository parent, `parentId` may name an issue on another team: a ticket that lands in another repository is created on that repository's team, in the project that repository's rules give, as a sub-issue of the lead's parent, with its `Lands in:` line in the description (`references/cross-repo.md`, "Creating a ticket for a member"). Linear accepted a `parentId` on another team, and a `blocks` relation across teams, in every case checked; a refused parent falls to the fallback in that reference, never to a ticket with no parent.
 
 ```graphql
 mutation {
@@ -266,10 +266,10 @@ The project-scoped views below run across this repository's projects: the home p
 Open parent issues in this repository's projects (issues with at least one sub-issue, not completed or canceled), filtered server-side:
 
 ```graphql
-query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier state { type } } } } } }
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, state: { type: { nin: ["completed", "canceled"] } }, children: { length: { gt: 0 } } }) { nodes { identifier title description state { name type } project { id } children { nodes { identifier description state { name type } labels { nodes { name } } } } } } }
 ```
 
-Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`.
+Count open sub-issues client-side: children whose `state.type` is not `completed` or `canceled`. The same read gives each sub-issue's state name and labels, and its description reduced to its `Lands in:` line, which tell whether the parent is cross-repository, which sub-issues land in this repository, and which implementation-scope sub-issue sits at a status the contract does not recognize (the scope label leaves a sub-issue out). Keep only that line of each child's description as it arrives. The same read serves a parent reached from a member: query it by identifier with the same `children` selection (`references/cross-repo.md`).
 
 Open issues in a declared extra project (the contract's `Also works issues from` line) that are assigned to the viewer or whose number appears in this repo's branch names; run once per extra project, drop the `number` clause when no branch carries an identifier, and label each number match by whether its branch is active or stale:
 
@@ -294,6 +294,18 @@ Issues by number, for the `branch without claim` check (one call for every ident
 ```graphql
 query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, number: { in: [142, 150] } }) { nodes { identifier title state { name type } project { id } } } }
 ```
+
+### Relations and ties
+
+Open issues of this repository's projects with what the briefing's `## Led elsewhere`, `## Waiting on`, and `## Others wait on` sections and the tie test of `references/folder-projects.md` ("Shared projects") need, in one request: each issue's own description, its parent's identifier and description, its attachments' URLs, and both relation directions with each related issue's identifier, state name and type, team key, project name, and description. Relation pages are 20. When an issue's `attachments` reports another page, finish it with the issue-attachments query under "PR attachments"; when `relations` or `inverseRelations` does, finish it with a per-issue query for that field at `first: 50`. Repeat the outer query with `after: "<endCursor>"` while `hasNextPage` is true.
+
+```graphql
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, state: { type: { nin: ["completed", "canceled"] } } }) { nodes { identifier title description state { name type } project { id name } parent { identifier description } attachments(first: 20) { nodes { url } pageInfo { hasNextPage endCursor } } relations(first: 20) { nodes { type relatedIssue { identifier description state { name type } team { key } project { name } } } pageInfo { hasNextPage endCursor } } inverseRelations(first: 20) { nodes { type issue { identifier description state { name type } team { key } project { name } } } pageInfo { hasNextPage endCursor } } } pageInfo { hasNextPage endCursor } } }
+```
+
+In `relations` the issue is the source and `relatedIssue` the other end; in `inverseRelations` the other end is `issue`. A `blocks` entry in `inverseRelations` is a blocker of this issue; one in `relations` is an issue this one blocks. Most of the reply is description text, so reduce each description client-side as it arrives: keep only the `Lands in:` and `Spec:` lines of the issue's, its parent's, and each related issue's description, and drop the rest. Two `Lands in:` lines, or one that does not parse, read as no line (`references/cross-repo.md`). A blocker's state is read as merged, open, canceled, or not recognized by the contract's merged reading (`references/cross-repo.md`, "Order across repositories").
+
+Where GraphQL is unavailable, use the MCP: one single-issue read per open issue of this repository, asking for its relations (the listing call returns none), and one more per related issue, since a relation entry carries an identifier and a title and no state, team, project, or description.
 
 Project URL, description, and latest update, read for the home project (the briefing's latest project update stays the home project's, and the spine back-link goes on the home project only; connections come back newest first, so the single node is the latest; if a live run ever shows the oldest instead, use `last: 1`):
 
@@ -462,3 +474,8 @@ The field names `loops` on `Team` and `Organization` come from the schema (`Work
 - Rate limits are generous for this workflow's volume; on a 429, wait and retry once, then fall back per the access ladder.
 - The `branchName` field on an issue is the Linear-formatted branch name; use it verbatim for the feature branch.
 - Older list recipes use `first: 100` without explicit paging; Lifecycle reads includes paging. When a team may exceed that, add `pageInfo { hasNextPage endCursor }` to the selection and repeat with `after: "<endCursor>"` until `hasNextPage` is false.
+- `Lands in:` lines in this repository's projects, for the audit's `Lands-in lines / project` row (`references/settings-validation.md`): the description filter `description: { containsIgnoreCase: "Lands in: " }` inside the project filter, read a page of 100 at a time with `after: "<endCursor>"` while `hasNextPage` is true. The filter matches a substring without regard to case, so parse each match's line client-side, as the status Action's `Spec:` filter is followed by the full to-spec parent test.
+
+```graphql
+query { issues(first: 100, filter: { team: { id: { eq: "TEAM_ID" } }, project: { id: { in: ["PROJECT_ID", "FOLDER_PROJECT_ID"] } }, description: { containsIgnoreCase: "Lands in: " } }) { nodes { identifier description state { name type } project { id } parent { identifier description } } pageInfo { hasNextPage endCursor } } }
+```

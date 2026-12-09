@@ -1382,6 +1382,125 @@ class ReadyForDevTests(RunTestCase):
                 self.assertEqual((linear.writes, result.reports), ([], []))
 
 
+def elsewhere(identifier, name, kind="started", labels=()):
+    """A ticket on another team, in no project of this repository: a same-named status has another id."""
+    return sa.Issue(id=f"id-{identifier}", identifier=identifier, team_id="team-2",
+                    state=sa.State(f"team-2-{name}", name, kind), labels=frozenset(labels), description="",
+                    children=(), blockers=())
+
+
+class CrossRepositoryParentTests(RunTestCase):
+    """This repository leads: to-spec parent ENG-20, its own ticket ENG-21, and tickets that land elsewhere."""
+
+    def lead(self, *others, at="In Review"):
+        children = ("ENG-21", *(i.identifier for i in others))
+        return FakeLinear(parent("ENG-20", "In Progress", children), issue("ENG-21", at), *others,
+                          project=["ENG-20", "ENG-21"])
+
+    def promoted(self):
+        r = self.repo
+        return [r.feature(21, "Fixes ENG-21", NOW - timedelta(hours=4)), r.promote(23, NOW - timedelta(hours=3))]
+
+    def own_ticket(self):
+        return applied("ENG-21", "In Review", "In Main", 21)
+
+    def test_sub_issue_on_another_team_counts_by_status_name(self):
+        result = self.sweep(self.lead(elsewhere("APP-5", "In Staging")), FakeGitHub(self.promoted()))
+        self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Staging", 21),
+                                               self.own_ticket()], [], []))
+
+    def test_sub_issue_on_another_team_at_a_completed_state_is_at_the_last_step(self):
+        result = self.sweep(self.lead(elsewhere("APP-5", "Shipped", "completed")), FakeGitHub(self.promoted()))
+        self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Main", 21),
+                                               self.own_ticket()], [], []))
+
+    def test_sub_issue_at_an_also_merged_status_is_at_the_entry_step(self):
+        listed = contract(THREE_ROWS.steps, release=THREE_ROWS.release, also_merged={"In QA"})
+        result = self.sweep(self.lead(elsewhere("APP-5", "In QA")), FakeGitHub(self.promoted()), listed)
+        self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Staging", 21),
+                                               self.own_ticket()], [], []))
+
+    def test_sub_issue_at_an_unrecognized_status_holds_the_parent_and_prints_nothing(self):
+        result = self.sweep(self.lead(elsewhere("APP-5", "Code Review")), FakeGitHub(self.promoted()))
+        self.assertEqual(result, sa.RunResult([self.own_ticket()], [], []))
+
+    def test_sub_issue_read_as_not_found_is_skipped(self):
+        """What a missing app grant can look like: the parent moves with APP-5 open."""
+        linear = FakeLinear(parent("ENG-20", "In Progress", ("ENG-21", "APP-5")), issue("ENG-21", "In Review"),
+                            project=["ENG-20", "ENG-21"])
+        result = self.sweep(linear, FakeGitHub(self.promoted()))
+        self.assertEqual(result, sa.RunResult([applied("ENG-20", "In Progress", "In Main", 21),
+                                               self.own_ticket()], [], []))
+
+    def test_sub_issue_read_refused_fails_the_parent(self):
+        class Refused(FakeLinear):
+            def issue(self, identifier):
+                if identifier == "APP-5":
+                    raise sa.LinearUnavailable("Linear refused the read")
+                return super().issue(identifier)
+
+        linear = Refused(parent("ENG-20", "In Progress", ("ENG-21", "APP-5")), issue("ENG-21", "In Review"),
+                         project=["ENG-20", "ENG-21"])
+        result = self.sweep(linear, FakeGitHub(self.promoted()))
+        self.assertEqual(result, sa.RunResult([self.own_ticket()], [], ["Linear unavailable: ENG-20"]))
+
+    def test_branch_carrying_the_parents_identifier_is_evidence_for_the_parent(self):
+        """The case decision 7's branch rule avoids: an integration branch named for the parent."""
+        integration = dataclasses.replace(self.repo.feature(25, "Haptic channel", NOW - timedelta(hours=2)),
+                                          head_ref="eng-20-haptic-channel")
+        self.assertEqual(sa.evidence_ids(integration, "ENG"), {"ENG-20"})
+        linear = self.lead(elsewhere("APP-5", "In Progress"), at="In Progress")
+        result = self.sweep(linear, FakeGitHub([integration]))
+        self.assertEqual(result, sa.RunResult([], ["parent ahead of sub-issues: ENG-20"], []))
+
+    def test_leads_parent_at_a_members_status_is_reported_not_advanced(self):
+        """The lead's side of two repositories with different paths (decision 7, last bullet)."""
+        two_rows = contract((sa.Step("staging", "In Staging"), sa.Step("main", "Done")))
+        feature = self.repo.feature(21, "Fixes ENG-21", NOW - timedelta(hours=4))
+        linear = FakeLinear(parent("ENG-20", "In Main", ("ENG-21",)), issue("ENG-21", "In Staging"),
+                            project=["ENG-20", "ENG-21"])
+        result = self.sweep(linear, FakeGitHub([feature]), two_rows)
+        self.assertEqual(result, sa.RunResult([], ["path not advanced: ENG-20 (at In Main)"], []))
+
+
+class MemberTicketTests(RunTestCase):
+    def test_pr_linked_from_the_lead_holds_the_ticket_as_spanning(self):
+        """The case decision 10 avoids: a spec-only PR in the lead that names the member's ticket."""
+        mine = self.repo.feature(41, "Fixes ENG-41", NOW - timedelta(hours=1))
+        linear = FakeLinear(issue("ENG-41", "In Review"))
+        linear.attached["ENG-41"] = [pr_attachment(41, merged_at=mine.merged_at),
+                                     pr_attachment(57, "org/b", status="open")]
+        first = self.sweep(linear, FakeGitHub([mine]))
+        self.assertEqual(first, sa.RunResult([], [], []))
+        self.assertEqual([w[:2] for w in linear.writes], [("record", "ENG-41")])
+        linear.attached["ENG-41"][1] = pr_attachment(57, "org/b", merged_at=NOW)
+        second = self.sweep(linear, FakeGitHub([mine]), now=NOW + timedelta(hours=1))
+        self.assertEqual(second, sa.RunResult([], ["spans repositories: ENG-41 (no record from org/b)"], []))
+
+
+class CrossTeamBlockerTests(RunTestCase):
+    """A release-scope issue whose blocker sits on another team (decision 7, the grant the other way)."""
+
+    def release(self):
+        return issue("ENG-9", "Backlog", labels=("scope:release",), description=BLOCK, children=("ENG-1",),
+                     blockers=("APP-7",))
+
+    def dependency(self):
+        return self.repo.feature(1, "Fixes ENG-1", datetime(2026, 11, 3, 9, 0, tzinfo=timezone.utc))
+
+    def test_blocker_read_as_not_found_is_dropped_and_ready_for_dev_is_recorded(self):
+        linear = FakeLinear(issue("ENG-1", "In Review"), self.release(), project=["ENG-9"])
+        result = self.sweep(linear, FakeGitHub([self.dependency()]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Review", "In Staging", 1),
+                                               applied("ENG-9", "Backlog", "Ready for Dev")], [], []))
+
+    def test_readable_open_blocker_on_another_team_holds_ready_for_dev(self):
+        linear = FakeLinear(issue("ENG-1", "In Review"), self.release(), elsewhere("APP-7", "In Progress"),
+                            project=["ENG-9"])
+        result = self.sweep(linear, FakeGitHub([self.dependency()]))
+        self.assertEqual(result, sa.RunResult([applied("ENG-1", "In Review", "In Staging", 1)], [], []))
+
+
 DS = ("# Linear project for this folder\n\n- Project: `Design System` (id `proj-ds`)\n"
       "- Shared with other repositories: `no`\n")
 

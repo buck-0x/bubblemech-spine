@@ -327,7 +327,7 @@ class OrientationTest(unittest.TestCase):
 
     def test_opening_step_and_question(self):
         self.assertIn("references/target-repo.md", self.text)
-        self.assertIn("whether another repository was meant", self.text)
+        self.assertIn("name one repository, or sweep", self.text)
 
     def test_reads_every_project(self):
         for phrase in ("git ls-files ':(glob)**/linear-project.md'", "this repository's projects",

@@ -57,7 +57,7 @@ A session about to create work under an invalid file's folder reports the file a
 The project is always passed explicitly at creation.
 
 - **An existing issue keeps its project.** Linear holds it. Nothing is inferred from the files a change touches, and no issue is moved on an inference.
-- **Children follow their parent when the parent is this repository's.** A sub-issue, a `to-tickets` ticket, and a wayfinder child are created in the parent's or map's project when that is one of this repository's projects, or when the parent is this repository's to-spec parent, wherever it sits: one a person moved to another project, or one in a folder project this work tree has no file for. The approved plan may name another of this repository's projects for one ticket. Under any other parent in any other project (another repository's parent in an `Also works issues from` project) they go to the home project.
+- **Children follow their parent when the parent is this repository's.** A sub-issue, a `to-tickets` ticket, and a wayfinder child are created in the parent's or map's project when that is one of this repository's projects, or when the parent is this repository's to-spec parent, wherever it sits: one a person moved to another project, or one in a folder project this work tree has no file for. The approved plan may name another of this repository's projects for one ticket. Under any other parent in any other project (another repository's parent in an `Also works issues from` project) they go to the home project. The exception is a ticket that lands in another repository, which takes the project that repository's rules give, as `references/cross-repo.md` says.
 - **New top-level work** (a to-spec parent, a standalone ticket, a map) in a repository with no folder file, and no line from the stale-copy check, goes to the home project with no question. Otherwise take the first that applies:
     1. the project your human partner names, by project or by folder;
     2. the project of the paths the work will change, as the request, spec, or plan names them. The spec file's own path and other tracking files (`docs/specs/`, `docs/plans/`, `docs/agents/`) do not count. All paths under folders of one project: that project. All outside every folder: the home project;
@@ -74,7 +74,7 @@ The project is always passed explicitly at creation.
 
 The contract's "Where issues live" and each folder file carry `Shared with other repositories: yes` or `no`. `yes` is read without regard to case, with or without backticks. An absent line, or any other value, reads as `no`. The line is your human partner's statement: nothing is stored per issue, no list of the other repositories is kept, and no other repository is read. In a project marked `yes`:
 
-**Orientation.** An In Progress or Needs Human issue is tied to this repository when any of these holds:
+**Orientation.** An issue that carries a readable `Lands in:` line is tied to the repository the line names, and its parent's `Spec:` permalink ties it to nothing (`references/cross-repo.md`, "Whose issue it is"). Otherwise an In Progress or Needs Human issue is tied to this repository when any of these holds:
 
 1. its description, or its parent's, carries a `Spec:` permalink naming this repository;
 2. Linear lists a PR attachment on it whose URL is under `https://github.com/<owner>/<name>/pull/`, in any state;
@@ -82,9 +82,14 @@ The contract's "Where issues live" and each folder file carry `Shared with other
 
 The assignee ties nothing: agents self-assign to the signed-in Linear user, so one developer working two repositories in a shared project would have every claim tied. Without the GitHub integration there are no PR attachments, and the other two decide.
 
+- **Work here still ties.** The second and third tests tie an issue to this repository whatever its line says, since they are evidence of work here; orientation then queues `lands in <repository>, worked here: <ID>`.
+- **An unreadable line.** Two `Lands in:` lines on one issue, or a line that does not parse, read as no line; orientation queues `lands-in line unreadable: <ID>`.
+- **Awaiting placement.** A line ending `(awaiting placement)` ties the ticket to nothing, in a project with any shared mark, so the ticket is tied by the tests above and its parent's permalink gives the lead. Orientation queues `ticket awaiting placement: <ID>` in two repositories, each for an issue in one of its own projects: the lead, and the repository the line names once the ticket sits in one of its projects. A third repository that shares the project queues nothing.
+- **In a project marked `no`,** an open issue whose line names another repository queues `shared line may be wrong: <project>`, and the audit warns. It has two causes: another repository's work sits in a project that claims to have none (a member's ticket placed, correctly, in a project the lead and the member both own included, where the shared line is what is wrong), or a ticket whose line was changed when its work moved was left in this project, where the ticket is what is wrong.
+
 - **Claim check:** a tied issue with no matching branch here keeps `claimed, no branch` and its warning. An untied one reads `claimed, no branch here`: no warning, and left out of the offer to confirm whether those sessions are still live. `possibly stale` and `branch without claim` are unchanged, and release-scope issues stay outside the claim check.
 - **The limit:** a claim made in this repository on an issue with no spec parent and no PR yet also reads `claimed, no branch here`, because nothing on the issue names a repository. The row is still printed; the warning is lost.
-- **Briefing:** one line under the title names the shared projects and says their rows may be another repository's work. Open parents whose `Spec:` permalink names another repository are left out; maps are listed, since nothing ties a map to a repository.
+- **Briefing:** one line under the title names the shared projects and says their rows may be another repository's work. Open parents whose `Spec:` permalink names another repository are left out; maps are listed, since nothing ties a map to a repository. The briefing's `## Led elsewhere`, `## Waiting on`, and `## Others wait on` sections count an issue in a shared project as this repository's only when this test ties it here (`skills/orient-spine/SKILL.md`).
 
 **Status Action.**
 
