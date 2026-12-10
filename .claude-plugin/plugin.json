@@ -7,6 +7,7 @@
   },
   "homepage": "https://github.com/buck-0x/bubblemech-spine",
   "repository": "https://github.com/buck-0x/bubblemech-spine",
+  "icon": "./assets/icon.png",
   "license": "MIT",
   "keywords": [
     "linear",

@@ -15,6 +15,9 @@
     "longDescription": "Track implementation work across start, wait, resume, and completion; configure or migrate Linear tracking, audit settings with GraphQL, and maintain an optional project spine.",
     "developerName": "Brad Weiers",
     "category": "Developer Tools",
+    "brandColor": "#18454C",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png",
     "capabilities": ["Interactive", "Write"],
     "defaultPrompt": [
       "Use $bubblemech-spine:setup-linear-tracking to configure this repository for Linear.",

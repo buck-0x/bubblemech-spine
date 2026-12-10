@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/readme-header.jpg" alt="BubbleMech: glass domes and machinery above a city of bridges and waterfalls" width="100%">
+</p>
+
 # BubbleMech Spine
 
 Linear tracking and shared project context for coding agents in Claude Code and Codex.
@@ -111,4 +115,4 @@ Bug reports and skills that led an agent astray are welcome as issues. Please op
 
 ## License
 
-[MIT](LICENSE)
+The code and documentation are under the [MIT License](LICENSE). The BubbleMech name, logo, and artwork in `assets/` are not covered by that license.

@@ -6,6 +6,7 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 
 - Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace.
 - Rewrote the README as an overview. Reference material moved to `docs/guide.md` and the acceptance scenarios to `tests/README.md`.
+- Added the BubbleMech plugin icon for both agents and a README header.
 - Added `CONTRIBUTING.md`, `SECURITY.md`, this changelog, issue and pull request templates, and a CI workflow that runs the unit tests.
 
 ## 0.11.0 (2026-12-09)
