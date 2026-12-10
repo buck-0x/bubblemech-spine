@@ -10,7 +10,7 @@ BubbleMech Spine makes Linear the record of what your agents are doing. An agent
 
 It works alongside the planning framework you already use, including [mattpocock-skills](https://github.com/mattpocock/skills) and [superpowers](https://github.com/obra/superpowers), or none at all.
 
-> **Formerly `linear-tracking`.** The skill names are unchanged. If you installed the old plugin, uninstall it, install `bubblemech-spine` as below, then re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new Codex namespace.
+> **Formerly `linear-tracking`.** The skill names are unchanged. If you installed the old plugin, uninstall it, install `bubblemech-spine` as below, then re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new Codex namespace. If you copied the home block into a home repository, copy it again from `templates/home-block.agents.md`.
 
 ## How it works
 
@@ -82,10 +82,11 @@ Seven skills, the same in both agents. Run one with `/<skill>` in Claude Code or
 **In your repository**, only after you approve:
 
 - `docs/agents/issue-tracker.md`, the tracker contract: the team, project, and conventions agents follow.
+- `docs/agents/linear-graphql.md`, GraphQL recipes for sessions without the Linear MCP server.
 - A tracking pointer in `AGENTS.md`.
 - Optionally, the spine files (`docs/agents/spine.md`, `docs/agents/spine-log.md`, and an excerpt in `AGENTS.md`), the spine check and status Action under `.github/`, and a `linear-project.md` in any folder whose work belongs to another Linear project.
 
-**In Linear**: a project if you ask for one, the missing labels (`agent` and the triage labels, plus wayfinder and `scope:release` labels when you use them), the Needs Human state and any release-stage states you approve, then the issues, comments, and retired-spec Documents your agents create.
+**In Linear**: a project if you ask for one, the missing labels (`agent` and the triage labels, plus wayfinder and `scope:release` labels when you use them), the Needs Human state and any release-stage states you approve, a spine link in the project description if you accept it, then the issues, comments, and retired-spec Documents your agents create.
 
 Beyond those labels and states, it never changes Linear team settings or GitHub repository settings. When one needs changing, it tells you what to change.
 
@@ -94,7 +95,7 @@ Beyond those labels and states, it never changes Linear team settings or GitHub 
 - **Linear holds the work; the repository holds the code and specs.** Issues link to commit-pinned permalinks; nothing is pasted in two places.
 - **Re-read, don't remember.** People move issues too, so an agent re-reads an issue before acting on it.
 - **Never blocked on Linear.** Without access, an agent keeps working, tracks in files, and leaves a `SYNC-TODO:` line to reconcile later.
-- **Guidance, not enforcement.** Skills ask agents to follow the contract. There are no hooks or background watchers, and setup and migration write nothing you have not approved.
+- **Guidance, not enforcement.** Skills ask agents to follow the contract; nothing hooks into the agent. The only automation is opt-in and runs in your repository's GitHub Actions: the status Action on its schedule and the spine check on pull requests. Setup and migration write nothing you have not approved.
 
 ## Documentation
 

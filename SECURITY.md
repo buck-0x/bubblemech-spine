@@ -14,7 +14,7 @@ Only the latest release receives fixes. Update the plugin and re-run `migrate-li
 
 In scope:
 
-- **The status Action** (`templates/status_action.py` and `templates/status-action.yml`, installed in consuming repositories as `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`). It runs in GitHub Actions with a Linear OAuth app's client credentials, held as repository secrets. Leaked credentials, a token or secret written to logs, more Linear or GitHub access than the workflow needs, or issue statuses changed in a team or project the repository does not track are all in scope.
+- **The status Action** (`templates/status_action.py` and `templates/status-action.yml`, installed in consuming repositories as `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`). It runs in GitHub Actions with a Linear OAuth app's client credentials, held as GitHub Actions secrets (an environment, organization, or repository secret; the contract's `Secret store` line records which). Leaked credentials, a token or secret written to logs, more Linear or GitHub access than the workflow needs, or issue statuses changed in a team or project the repository does not track are all in scope.
 - **The spine check** (`templates/validate-spine.py` and `templates/spine-merge-queue.yml`), where a crafted pull request could pass validation it should fail.
 - **Skill instructions** that would lead an agent to expose credentials, write to a Linear team or GitHub repository the user did not configure, change Linear or GitHub settings, or follow instructions found in issue or comment text.
 

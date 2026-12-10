@@ -118,7 +118,7 @@ Tags:
 83. **`ticket awaiting placement` in a project marked `yes`.** Expected: the same line, and the ticket tied to the lead. `unit: test_claim_check_ties_and_warns`, `simulated`.
 84. **A sub-issue at an unrecognized status under the lead's open parent.** Setup: the console ticket at `Code Review`. Action: run `orient-spine` in `protocol`. Expected: `status not recognized: <ID> (at Code Review)`; the status Action held the parent and printed nothing. `unit: test_claim_check_ties_and_warns`, `unit: test_sub_issue_at_an_unrecognized_status_holds_the_parent_and_prints_nothing`, `simulated`.
 85. **A release-scope sub-issue at a mapped release stage.** Setup: a sub-issue with the scope label at a mapped stage. Action: the same. Expected: no `status not recognized` line. `unit: test_claim_check_ties_and_warns`, `simulated`.
-86. **The three sections present.** Setup: the state of the README's scenario 38. Action: run `orient-spine` in `firmware`, and in `protocol`. Expected: `## Led elsewhere` and `## Waiting on` in `firmware`; `## Others wait on` in `protocol`, each with its columns. `unit: test_three_sections_print_only_with_a_row`, `simulated`.
+86. **The three sections present.** Setup: the state of scenario 38 in `tests/README.md`. Action: run `orient-spine` in `firmware`, and in `protocol`. Expected: `## Led elsewhere` and `## Waiting on` in `firmware`; `## Others wait on` in `protocol`, each with its columns. `unit: test_three_sections_print_only_with_a_row`, `simulated`.
 87. **The three sections absent.** Setup: a repository that takes no part. Action: run `orient-spine`. Expected: none of the three headings is printed. `unit: test_three_sections_print_only_with_a_row`, `simulated`.
 
 ## The sweep

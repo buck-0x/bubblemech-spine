@@ -6,7 +6,7 @@ Run `python3 -m unittest discover -s tests` from the repository root. It needs o
 
 ## Acceptance test
 
-Packaging checks: add this checkout as a Codex marketplace, install `bubblemech-spine@bubblemech-spine`, and verify that a new task offers all seven skills. Confirm setup, migration, and settings validation require explicit invocation, the lifecycle skill permits implicit invocation, basic setup writes its tracking pointer to `AGENTS.md`, and spine setup preserves that pointer when adding its own excerpt. Repeat the spine checks below in both agents. Historical specs and plans under `docs/` describe earlier releases; the current skills and templates use `AGENTS.md`.
+Packaging checks: add this checkout as a Codex marketplace, install `bubblemech-spine@bubblemech-spine`, and verify that a new task offers all seven skills. Confirm setup, migration, spine setup, and settings validation require explicit invocation, the lifecycle skill permits implicit invocation, basic setup writes its tracking pointer to `AGENTS.md`, and spine setup preserves that pointer when adding its own excerpt. Repeat the spine checks below in both agents. Historical specs and plans under `docs/` describe earlier releases; the current skills and templates use `AGENTS.md`.
 
 Run in a scratch repo with mattpocock-skills installed:
 

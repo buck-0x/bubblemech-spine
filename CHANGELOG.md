@@ -1,10 +1,10 @@
 # Changelog
 
-Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests. Releases before the rename were published as `linear-tracking`.
+Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
 ## Unreleased
 
-- Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace.
+- Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace, and re-copy `templates/home-block.agents.md` into any home repository that has the old block.
 - Rewrote the README as an overview. Reference material moved to `docs/guide.md` and the acceptance scenarios to `tests/README.md`.
 - Added the BubbleMech plugin icon for both agents and a README header.
 - Added `CONTRIBUTING.md`, `SECURITY.md`, this changelog, issue and pull request templates, and a CI workflow that runs the unit tests.
@@ -42,12 +42,12 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 - Completion scope: implementation completion is distinguished from accepted release, with optional release stages and the `scope:release` label. ([#12](https://github.com/buck-0x/bubblemech-spine/pull/12))
 - Aligned the superpowers integration with superpowers 7.0.0. ([#11](https://github.com/buck-0x/bubblemech-spine/pull/11))
 - Spine merge queues are required only on GitHub Enterprise; other plans use strict required checks. ([#8](https://github.com/buck-0x/bubblemech-spine/pull/8))
+- Added the read-only `validate-linear-settings` audit. ([#7](https://github.com/buck-0x/bubblemech-spine/pull/7))
+- Spine amendments are serialized and validated by a required check. ([#6](https://github.com/buck-0x/bubblemech-spine/pull/6))
 
 ## 0.6.0 (2026-10-03)
 
 - Added the framework-neutral `linear-tracking` lifecycle skill for start, waiting for input, resume, and completion, including required automated PR reviews. ([#5](https://github.com/buck-0x/bubblemech-spine/pull/5))
-- Spine amendments are serialized and validated by a required check. ([#6](https://github.com/buck-0x/bubblemech-spine/pull/6))
-- Added the read-only `validate-linear-settings` audit. ([#7](https://github.com/buck-0x/bubblemech-spine/pull/7))
 
 ## 0.5.0 (2026-09-30)
 
@@ -56,18 +56,19 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 ## 0.4.0 (2026-09-21)
 
 - Every tracked repository requires a Linear project; team-level tracking was retired. ([#3](https://github.com/buck-0x/bubblemech-spine/pull/3))
+- The repository installs as a Claude Code plugin marketplace.
 
 ## 0.3.0 (2026-09-20)
 
 - Added the project spine: `setup-spine`, `orient-spine`, and `amend-spine`. ([#2](https://github.com/buck-0x/bubblemech-spine/pull/2))
-- The repository installs as a Claude Code plugin marketplace.
+- Spec deviations are recorded as work proceeds and reconciled at retirement. ([#1](https://github.com/buck-0x/bubblemech-spine/pull/1))
+- Added the Linear binding for `/wayfinder`.
+- Specs and plans retire to Linear Documents when their work completes.
 
 ## 0.2.0 (2026-08-27)
 
 - Added `migrate-linear-tracking`, with retrofit, superpowers, and `.scratch` ticket lanes.
-- Specs and plans retire to Linear Documents when their work completes.
-- Spec deviations are recorded as work proceeds and reconciled at retirement. ([#1](https://github.com/buck-0x/bubblemech-spine/pull/1))
-- Added the Linear binding for `/wayfinder`.
+- The Linear project became optional, and the tracker contract gained a slot for wayfinding operations.
 
 ## 0.1.0 (2026-08-24)
 
