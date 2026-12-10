@@ -81,7 +81,7 @@ The second line is there because the fallback session has not read the member, s
     - for each `blocks` edge it creates across teams, it reports the same line for the blocked repository and the blocker's team, where that repository runs the status Action;
     - a ticket that reaches another team by placement, not creation, gets the fallback's second line in its place.
 
-  The README's "Linear OAuth app" gives the install step, and the audit's `App reach / status Action` row names each team (`references/settings-validation.md`).
+  The guide's "Linear OAuth app" (`docs/guide.md`) gives the install step, and the audit's `App reach / status Action` row names each team (`references/settings-validation.md`).
 - **A member's Action can follow the lead's parent.** When the lead's parent sits in a project that is also one of a member's own projects (its home project or a folder project) and both repositories are on one team, the member's status Action follows the parent too, once it is at a status named like one of the member's path statuses, and prints `spec in another repository: <ID>` on every run; in a project marked shared it does both only once the member has a PR for one of its tickets. A project on the member's `Also works issues from` line is not one of its own, and nothing happens there. Nothing needs fixing. Where the two contracts name different paths, the member's run can set a status the lead's path lacks, and the lead's run reports `path not advanced: <ID> (at <status>)` until the member's run completes the parent.
 
 ## Starting work
@@ -152,7 +152,7 @@ For a ticket awaiting placement:
     - the lead's status Action app against the member's team, and the lead's `Also merged on this team` line against the member's path;
     - where a ticket of the lead blocks this one, the member's app against the lead's team, and the member's line against the lead's path.
 
-   Each missing grant or status is handled as at creation: a grant by the README's install step, a status by "Listing another repository's status".
+   Each missing grant or status is handled as at creation: a grant by the install step in `docs/guide.md` ("Linear OAuth app"), a status by "Listing another repository's status".
 
 The `<ID>` in the fallback's report lines is the identifier the ticket had before the move. Where a person skips step 5, a status missing from the member's line shows in the member's `## Waiting on` as `(status not recognized)`, one missing from the lead's line shows in the lead's orientation as `status not recognized: <ID> (at <status>)`, and a missing grant shows only as the audit's `UNVERIFIED` row.
 

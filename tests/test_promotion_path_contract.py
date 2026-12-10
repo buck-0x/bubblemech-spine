@@ -421,7 +421,9 @@ SETUP_SPINE = ROOT / "skills/setup-spine/SKILL.md"
 AMEND_SPINE = ROOT / "skills/amend-spine/SKILL.md"
 MIGRATE = ROOT / "skills/migrate-linear-tracking/SKILL.md"
 SPINE_SECTION = ROOT / "templates/spine-section.linear.md"
-README = ROOT / "README.md"
+# Reference sections moved from README.md to docs/guide.md; the acceptance list to tests/README.md.
+README = ROOT / "docs/guide.md"
+TESTING = ROOT / "tests/README.md"
 SYMREF = "git ls-remote --symref <remote> HEAD"
 
 
@@ -934,9 +936,9 @@ class PackagingTest(unittest.TestCase):
         self.assertNotIn("does not read or write releases", readme)
 
     def test_readme_points_at_the_scenarios_and_validation_record(self):
-        readme = README.read_text()
-        self.assertIn("tests/promotion-path-scenarios.md", readme)
-        self.assertIn("tests/promotion-path-validation.md", readme)
+        testing = TESTING.read_text()
+        self.assertIn("tests/promotion-path-scenarios.md", testing)
+        self.assertIn("tests/promotion-path-validation.md", testing)
 
     def test_scenarios_file_lists_39_tagged_scenarios(self):
         rows = re.findall(r"(?m)^(\d+)\. (.+)$", SCENARIOS.read_text())

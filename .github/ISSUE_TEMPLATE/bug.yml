@@ -1,0 +1,49 @@
+name: Bug report
+description: A skill, template, or script did something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue, please. For a security problem, don't file here: see SECURITY.md.
+  - type: input
+    id: skill
+    attributes:
+      label: Skill or file
+      description: Which skill, template, or script, for example `linear-tracking`, `setup-spine`, or the status Action.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you asked the agent to do, and the repository's setup (framework, spine, release tracking, promotion path) where it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: A short excerpt of the session or the Action log helps. Remove tokens, secrets, and private issue content first.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: From `.claude-plugin/plugin.json` in the installed plugin.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent, version, and model
+      description: The output of `claude --version` or `codex --version`, and the model the session used.
+    validations:
+      required: true

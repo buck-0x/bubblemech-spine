@@ -587,7 +587,9 @@ THIS_SPEC = "2026-12-05-cross-repo-parents-and-home-sweep-design.md"
 
 class PackagingTest(unittest.TestCase):
     def setUp(self):
-        self.readme = read("README.md")
+        # Reference sections moved from README.md to docs/guide.md; the acceptance list to tests/README.md.
+        self.readme = read("docs/guide.md")
+        self.testing = read("tests/README.md")
 
     def test_file_table_and_sections(self):
         self.assertIn("`references/cross-repo.md`", self.readme)
@@ -602,7 +604,7 @@ class PackagingTest(unittest.TestCase):
         self.assertIn("before it leads a cross-repository spec", migrating)
 
     def test_scenarios_36_to_40_and_scenario_32(self):
-        acceptance = section(self.readme, "## Acceptance test")
+        acceptance = section(self.testing, "## Acceptance test")
         for number in range(36, 41):
             self.assertRegex(acceptance, r"(?m)^%d\. " % number)
         thirty_two = line_with(acceptance, "32. ")

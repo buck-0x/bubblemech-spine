@@ -1,6 +1,6 @@
 # Tracking lifecycle acceptance scenarios
 
-Run against an isolated scratch repository and Linear project. In each agent, install this checkout and configure the scratch repo through setup. Record input, actual tool reads/writes, outcome, and whether the run was live or simulated. In Claude Code, check `/memory` with and without an existing CLAUDE.md and verify AGENTS.md is actually loaded (README prerequisites). The expected outcomes below are the rubric, not evidence that a test ran.
+Run against an isolated scratch repository and Linear project. In each agent, install this checkout and configure the scratch repo through setup. Record input, actual tool reads/writes, outcome, and whether the run was live or simulated. In Claude Code, check `/memory` with and without an existing CLAUDE.md and verify AGENTS.md is actually loaded (`docs/guide.md`, "Prerequisites"). The expected outcomes below are the rubric, not evidence that a test ran.
 
 ## Lifecycle
 

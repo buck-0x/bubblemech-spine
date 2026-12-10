@@ -1,0 +1,36 @@
+name: Skill led the agent astray
+description: The agent followed a skill and still did the wrong thing, or the skill had no answer for your situation.
+labels: [skill-gap]
+body:
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      description: For example `linear-tracking`, `migrate-linear-tracking`, or `orient-spine`.
+    validations:
+      required: true
+  - type: textarea
+    id: situation
+    attributes:
+      label: The situation
+      description: What the agent was doing and what about your repository or Linear workspace made it unusual.
+    validations:
+      required: true
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: The instruction involved
+      description: Quote the few lines of the skill, reference, or contract the agent followed or missed.
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What should have happened
+      description: What you did instead, or what a careful person would have done.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent, version, and model
+    validations:
+      required: true

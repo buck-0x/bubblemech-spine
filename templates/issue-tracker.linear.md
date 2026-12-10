@@ -296,9 +296,9 @@ treat entries here as open work.
 
 Each row holds: the spec title; the Linear Document URL; the completion date; a commit-pinned permalink to the file's last version (`https://github.com/<org>/<repo>/blob/<sha>/<path>`, where `<sha>` is the spec's last-version SHA from step 1 (the reconciliation commit, or the last commit that touched the spec when the pass changed nothing), which survives the deletion).
 
-<!-- WAYFINDING-SECTION: repos using /wayfinder replace this marker with a "Wayfinding operations" section. Fresh setup: instantiate the linear-tracking plugin's templates/wayfinding-section.linear.md. Retrofit: preserve the existing hand-rolled section verbatim per references/migrate-retrofit.md. -->
+<!-- WAYFINDING-SECTION: repos using /wayfinder replace this marker with a "Wayfinding operations" section. Fresh setup: instantiate the bubblemech-spine plugin's templates/wayfinding-section.linear.md. Retrofit: preserve the existing hand-rolled section verbatim per references/migrate-retrofit.md. -->
 
-<!-- SPINE-SECTION: repos with a project spine replace this marker with the "Spine" section. Fresh setup: run setup-spine, which instantiates the linear-tracking plugin's templates/spine-section.linear.md here. Retrofit: per references/migrate-retrofit.md. -->
+<!-- SPINE-SECTION: repos with a project spine replace this marker with the "Spine" section. Fresh setup: run setup-spine, which instantiates the bubblemech-spine plugin's templates/spine-section.linear.md here. Retrofit: per references/migrate-retrofit.md. -->
 
 ## If this file is not enough
 
