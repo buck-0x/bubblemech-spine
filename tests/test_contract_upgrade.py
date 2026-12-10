@@ -70,5 +70,13 @@ class FixtureTest(unittest.TestCase):
                 os.chdir(ROOT)
 
 
+class LifecycleSkillTest(unittest.TestCase):
+    def test_the_to_spec_guard_names_no_version(self):
+        skill = (ROOT / "skills/linear-tracking/SKILL.md").read_text()
+        self.assertNotIn("0.6.0 and earlier", skill)
+        self.assertIn("a contract without it defines no to-spec parents", skill)
+        self.assertIn("Whatever the contract's version", skill)
+
+
 if __name__ == "__main__":
     unittest.main()
