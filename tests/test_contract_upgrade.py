@@ -60,7 +60,8 @@ class FixtureTest(unittest.TestCase):
                 target.parent.mkdir(parents=True)
                 target.write_text(fixture(version))
                 for args in (["init", "-q"], ["add", "-A"],
-                             ["-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "fixture"]):
+                             ["-c", "user.email=t@example.com", "-c", "user.name=T",
+                              "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"]):
                     subprocess.check_call(["git", *args], cwd=repo)
                 os.chdir(repo)
                 # A contract with the section names its first row; one without falls back to the default.
