@@ -797,8 +797,12 @@ class MigrationTest(unittest.TestCase):
         self.assertIn("non-completed state", body)
         self.assertIn("one manifest item", body)
         for sentence in ("Status flow", "Completion", "blocker rule", "Ready for Dev",
-                         "Closing the parent", "retirement trigger"):
+                         "Closing the parent", "retirement trigger",
+                         "Commit the spec file alone", "Repo links outlive branches",
+                         "Reconcile the Deviations section",
+                         "Team settings while release tracking is on", "Amend only at events"):
             self.assertIn(sentence, body)
+        self.assertIn("offered as an insertion so the rest of the section stays as it is", body)
         self.assertIn("a contract never carries a multi-row path without them", body)
         self.assertIn("{{DEFAULT_BRANCH}}", body)
 
