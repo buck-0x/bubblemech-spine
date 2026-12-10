@@ -45,9 +45,10 @@ class FixtureTest(unittest.TestCase):
 
     def test_each_parses_to_a_one_row_path(self):
         for version in RENDERED:
-            contract = sa.parse_contract(fixture(version), "main")
+            text = fixture(version)
+            contract = sa.parse_contract(text, "trunk")
             self.assertEqual(len(contract.steps), 1, version)
-            self.assertEqual(contract.entry_branch, "main", version)
+            self.assertEqual(contract.entry_branch, "main" if "## Promotion path" in text else "trunk", version)
 
     def test_the_spine_validator_reads_the_same_entry_branch(self):
         spec = importlib.util.spec_from_file_location("validate_spine", ROOT / "templates/validate-spine.py")

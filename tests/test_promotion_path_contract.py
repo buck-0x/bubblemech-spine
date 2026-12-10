@@ -800,7 +800,11 @@ class MigrationTest(unittest.TestCase):
                          "Closing the parent", "retirement trigger",
                          "Commit the spec file alone", "Repo links outlive branches",
                          "Reconcile the Deviations section",
-                         "Team settings while release tracking is on", "Amend only at events"):
+                         "Team settings while release tracking is on", "Amend only at events",
+                         "Branches carry the identifier", "A to-spec parent is",
+                         "A release-scope issue's description carries",
+                         "A deployment record that is also the path's release record",
+                         "An implementation PR that merges", "Feature pattern"):
             self.assertIn(sentence, body)
         self.assertIn("offered as an insertion so the rest of the section stays as it is", body)
         self.assertIn("a contract never carries a multi-row path without them", body)
