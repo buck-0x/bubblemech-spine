@@ -366,7 +366,7 @@ Each is written into the decisions at the recommended answer.
 6. **The `Authority:` description line (decision 12).** One line on the issue or parent (recommended; it follows `Spec:` and `Lands in:`). Or keep run-level grants only in the brief, which loses them when a coordinator is replaced.
 7. **Defaults.** `Max workers` 4; seat TTL 60 minutes and maximum 12 hours; resource TTL 30 minutes.
 8. **Build order.** One release once the lease script exists (recommended). Or two: standing authority, the brief, and local resources first, which need no script, then the seat and shared resources.
-9. **This repository's own tracking.** The work has no GitHub issue yet, and the branch this draft sits on carries no issue number. `AGENTS.md` asks for both; whether to open one is your human partner's call.
+9. **This repository's own tracking.** Answered on 2026-12-11: your human partner had issue 29 opened on `buck-0x/bubblemech-spine`, and this draft's PR refers to it. The branch this draft sits on was cut before the issue existed and carries no issue number; the plan and implementation branches carry it.
 
 ## Open before building
 
