@@ -58,7 +58,7 @@ def run(*args):
 
 class FixtureTest(unittest.TestCase):
     def test_the_rendered_contracts_are_checked_in(self):
-        self.assertEqual(sorted(p.stem for p in FIXTURE_DIR.glob("*.md")), sorted(RENDERED))
+        self.assertEqual(sorted(p.stem for p in FIXTURE_DIR.glob("*.md")), sorted([*RENDERED, "0.10.0-local-status-flow"]))
         for version in RENDERED:
             self.assertNotIn("{{", fixture(version), version)
 
@@ -713,6 +713,48 @@ class ApplyTest(unittest.TestCase):
         out = cu.apply_ids(installed, [links.id]).text
         self.assertIn("\n" + links.template + "- ", out)
         self.assertNotIn("\n\n" + links.template, out)
+
+
+def set_ids(found, upgrade_map, name):
+    """The ids one set's approval covers."""
+    own = next(s.section for s in upgrade_map.sets if s.name == name)
+    return [d.id for d in found if f"set: {name}" in d.rows and d.wording != "unknown"
+            and (d.block is not None or d.section == own)]
+
+
+class SetTest(unittest.TestCase):
+    def test_an_approved_set_leaves_a_local_member(self):   # decisions 32 and 33
+        installed = fixture("0.10.0-local-status-flow")
+        found = cu.differences(installed)
+        members = [d for d in found if "set: cross-repository text" in d.rows]
+        local = [d for d in members if d.wording == "unknown"]
+        self.assertEqual([d.block for d in local], ["Status flow"])
+        self.assertEqual(local[0].lacks, ["under a cross-repository parent a PR names its own issue and nothing else"])
+        ids = set_ids(found, cu.load_map(), "cross-repository text")
+        self.assertEqual(len(ids), len(members) - 1)
+        applied = cu.apply_ids(installed, ids)
+        self.assertIn(local[0].installed, applied.text)
+        self.assertIn("**Tickets that land in another repository.**", applied.text)
+        still = [d for d in cu.differences(applied.text) if "set: cross-repository text" in d.rows]
+        self.assertEqual([(d.block, d.wording) for d in still if d.section != "Promotion path"], [("Status flow", "unknown")])
+
+    def test_cross_repository_members_inside_an_absent_section(self):   # decisions 17 and 33
+        found = cu.differences(fixture("0.6.0"))
+        absent = {d.section: d.rows for d in found if d.block is None}
+        self.assertIn("set: cross-repository text", absent["Publishing specs (to-spec)"])
+        self.assertIn("set: to-spec binding", absent["Publishing specs (to-spec)"])
+        self.assertTrue({"absence is valid", "set: promotion path text", "set: cross-repository text"} <= set(absent["Promotion path"]))
+        self.assertFalse([d for d in found if d.block == "Finding and reading a spec parent"])
+        to_spec = next(d for d in found if d.section == "Publishing specs (to-spec)")
+        self.assertNotIn(to_spec.id, set_ids(found, cu.load_map(), "cross-repository text"))
+        self.assertIn(to_spec.id, set_ids(found, cu.load_map(), "to-spec binding"))
+
+    def test_a_set_is_installed_when_no_member_is_absent(self):
+        def absent_members(version):
+            return [d.block for d in cu.differences(fixture(version))
+                    if "set: folder project text" in d.rows and d.kind == "absent"]
+        self.assertEqual(absent_members("0.10.0"), [])
+        self.assertIn("Stale-copy check", absent_members("0.8.0"))
 
 
 if __name__ == "__main__":
