@@ -290,6 +290,21 @@ class MapTest(unittest.TestCase):
             with self.assertRaises(cu.MapError):
                 cu.load_map(broken)
 
+    def test_a_member_list_that_cannot_be_read_fails_to_load(self):
+        text = reference_text()
+        head = "### target repository text\n"
+        start = text.index(head)
+        body = text[start:text.index("\n### ", start + 1)]
+        first = "- `(intro) / \"Issues for this repo live in Linear\"`"
+        self.assertIn("Members:\n", body)
+        self.assertIn("\n" + first, body)
+        for changed in (body.replace("Members:\n", "Members\n"), body.replace("\n" + first, "\n  " + first)):
+            with self.subTest(changed=changed[:200]), tempfile.TemporaryDirectory() as tmp:
+                broken = pathlib.Path(tmp, "map.md")
+                broken.write_text(text.replace(body, changed))
+                with self.assertRaisesRegex(cu.MapError, "target repository text"):
+                    cu.load_map(broken)
+
 
 if __name__ == "__main__":
     unittest.main()
