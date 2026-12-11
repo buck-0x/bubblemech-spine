@@ -296,9 +296,13 @@ class MapTest(unittest.TestCase):
         start = text.index(head)
         body = text[start:text.index("\n### ", start + 1)]
         first = "- `(intro) / \"Issues for this repo live in Linear\"`"
+        second = "- `How to talk to Linear / \"Neither, or Linear unreachable mid-task\"`"
         self.assertIn("Members:\n", body)
         self.assertIn("\n" + first, body)
-        for changed in (body.replace("Members:\n", "Members\n"), body.replace("\n" + first, "\n  " + first)):
+        self.assertIn("\n" + second, body)
+        for changed in (body.replace("Members:\n", "Members\n"), body.replace("\n" + first, "\n  " + first),
+                        body.replace("\n" + second, "\n\nSome note.\n\n" + second),   # the list cut short
+                        body.replace("\n" + second, "\n  " + second)):                 # a continuation line
             with self.subTest(changed=changed[:200]), tempfile.TemporaryDirectory() as tmp:
                 broken = pathlib.Path(tmp, "map.md")
                 broken.write_text(text.replace(body, changed))

@@ -389,21 +389,24 @@ def _clauses(path: pathlib.Path) -> list[tuple[str, str]]:
 def _members(section: Section) -> tuple[tuple[str, ...], tuple[str, ...]]:
     lists: dict[str, list[str]] = {"Members:": [], "Exempt:": []}
     current = None
+    started = False
     for block in section.items:
         if not isinstance(block, Block) or not block.text:
             continue
         if block.kind == "para":
             if block.text.strip() in lists:
-                current = lists[block.text.strip()]
+                current, started = lists[block.text.strip()], True
             elif current is not None and not current:   # between a list label and its bullets
                 raise MapError(f"set '{section.name}': unreadable member list at: {block.text.strip()}")
             else:
-                current = None
-        elif block.kind == "item" and current is not None:
+                current = None   # prose may trail a list, but no bullet may follow it
+        elif block.kind == "item" and (current is not None or started):
             marker = ITEM.match(block.text)
-            names = _spans(block.text[marker.end():]) if marker else []
-            if not names:
-                raise MapError(f"set '{section.name}': a bullet names no block: {block.text.strip()}")
+            body = block.text[marker.end():].strip() if marker else ""
+            names = _spans(body)
+            # A member bullet is one line naming exactly one block; anything else is a list cut short.
+            if current is None or len(names) != 1 or "\n" in body:
+                raise MapError(f"set '{section.name}': unreadable member bullet: {block.text.strip()}")
             current.append(names[0])
     if not lists["Members:"]:
         raise MapError(f"set '{section.name}': no 'Members:' list, or the list is empty")
