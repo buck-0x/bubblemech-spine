@@ -622,6 +622,46 @@ class ApplyTest(unittest.TestCase):
             self.assertEqual(run("apply", str(contract), "--ids").returncode, 0)
             self.assertEqual(contract.read_bytes(), written)
 
+    def test_a_dropped_copy_is_the_unpaired_one(self):   # fix round 1, finding 1
+        blocks = {b.label: b for _, b in cu.walk(cu.parse(CURRENT))}
+        flow, needs = blocks["Status flow"], blocks["Needs Human"]
+        twice = CURRENT.replace(needs.raw, needs.raw + flow.raw, 1)
+        (dropped,) = cu.differences(twice)
+        self.assertEqual(dropped.kind, "dropped")
+        self.assertEqual(cu.apply_ids(twice, [dropped.id]).text, CURRENT)
+
+    def test_a_block_after_the_last_one_gets_its_blank_line(self):   # fix round 1, finding 2
+        path = section(cu.parse(CURRENT), "Promotion path")
+        anchor = [b for b in path.items if isinstance(b, cu.Block)][-2]
+        cut = CURRENT[:CURRENT.index(anchor.text) + len(anchor.text)]
+        for text in (cut, cut.rstrip("\n"), cut.replace("\n", "\r\n")):
+            merged = next(d for d in cu.differences(text) if d.section == "Promotion path" and d.kind == "absent"
+                          and d.block.startswith('"**Merged**'))
+            out = cu.apply_ids(text, [merged.id]).text
+            left = [d for d in cu.differences(out) if d.section == "Promotion path"]
+            self.assertEqual(left, [], repr(text[-20:]))
+            self.assertNotIn("\n\n\n", out.replace("\r\n", "\n"))
+            self.assertEqual(out.endswith("\n"), text.endswith("\n"))
+            if "\r\n" in text:
+                self.assertIsNone(re.search(r"(?<!\r)\n", out))
+
+    def test_a_section_at_the_end_of_the_file_gets_its_blank_line(self):   # fix round 1, finding 2
+        text = CURRENT[:CURRENT.index("## If this file is not enough")].rstrip("\n") + "\n"
+        (last,) = [d for d in cu.differences(text) if d.section == "If this file is not enough"]
+        out = cu.apply_ids(text, [last.id]).text
+        self.assertIn("-->\n\n## If this file is not enough\n", out)
+        self.assertFalse(out.endswith("\n\n"))
+        crlf = text.replace("\n", "\r\n")
+        (last,) = [d for d in cu.differences(crlf) if d.section == "If this file is not enough"]
+        self.assertIsNone(re.search(r"(?<!\r)\n", cu.apply_ids(crlf, [last.id]).text))
+
+    def test_a_bullet_joins_a_tight_list_tightly(self):   # fix round 1, finding 2
+        installed = fixture("0.6.0")
+        links = by_block(cu.differences(installed))[("Working conventions (every session)", "Repo links outlive branches")]
+        out = cu.apply_ids(installed, [links.id]).text
+        self.assertIn("\n" + links.template + "- ", out)
+        self.assertNotIn("\n\n" + links.template, out)
+
 
 if __name__ == "__main__":
     unittest.main()

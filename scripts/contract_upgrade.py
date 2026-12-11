@@ -573,6 +573,12 @@ def _difference(m: Map, section: str, block: str | None, kind: str, wording: str
                       installed, template if shown else None, lacks)
 
 
+def _placed(d: Difference, ks: list[int]) -> Difference:
+    """Note which of the installed section's blocks the unit is, for apply; not a field, so not in the JSON."""
+    d.placed = ks   # type: ignore[attr-defined]
+    return d
+
+
 def _set_rows(m: Map, path: str, section: Section) -> list[str]:
     """Every set that lists a block inside a section, its subsections included."""
     out = []
@@ -632,7 +638,8 @@ def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Sect
         b, t = ib[k], tb[j]
         if not fixed(t) and normalise(b.text) != normalise(t.text):
             wording = "known" if wording_hash(b.text) in known else "unknown"
-            found.append(((j, 0, 0), _difference(m, path, name_of(t), "differs", wording, b.raw, t.raw, [name_of(t)])))
+            found.append(((j, 0, 0), _placed(_difference(m, path, name_of(t), "differs", wording, b.raw, t.raw,
+                                                         [name_of(t)]), [k])))
 
     def runs(indices: list[int]) -> list[list[int]]:
         out: list[list[int]] = []
@@ -650,14 +657,14 @@ def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Sect
         if before in absent:   # the template replaced this run with another at the same place
             trun = absent.pop(before)
             t = tb[trun[0]]
-            found.append(((trun[0], 0, 0), _difference(
+            found.append(((trun[0], 0, 0), _placed(_difference(
                 m, path, name_of(t), "replaced-run", "known", "".join(ib[k].raw for k in run),
-                "".join(tb[j].raw for j in trun), [name_of(tb[j]) for j in trun])))
+                "".join(tb[j].raw for j in trun), [name_of(tb[j]) for j in trun]), run)))
             continue
         for k in run:   # after the template partner of the nearest paired block before it
             after = next((partner[p] for p in reversed(range(k)) if p in partner), -1)
-            found.append(((after, 1, k), _difference(m, path, name_of(ib[k]), "dropped", "known", ib[k].raw, None,
-                                                     [name_of(ib[k])])))
+            found.append(((after, 1, k), _placed(_difference(m, path, name_of(ib[k]), "dropped", "known", ib[k].raw,
+                                                             None, [name_of(ib[k])]), [k])))
     for j in [j for run in absent.values() for j in run] + [j for j in range(len(tb)) if j not in paired and fixed(tb[j])]:
         t = tb[j]
         found.append(((j, 0, 0), _difference(m, path, name_of(t), "absent", None, None, t.raw, [name_of(t)],
@@ -767,6 +774,15 @@ def _text(raw: str) -> str:
     return "".join(lines)
 
 
+def _gap(text: str) -> int:
+    """How many blank lines end text, which ends with a line break."""
+    lines = re.findall(r"[^\n]*\n", text)
+    n = 0
+    while n < len(lines) and _blank(lines[-1 - n]):
+        n += 1
+    return n
+
+
 def _offsets(sections: list[Section]) -> dict[int, int]:
     """id() of every section and block -> where its raw text starts."""
     at: dict[int, int] = {}
@@ -815,15 +831,8 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
     stale = [i for i in wanted if i not in by_id]
     if stale:
         raise StaleIds(stale)
-    occurrence: dict[str, int] = {}   # identical installed texts in one section are told apart by order
-    seen: collections.Counter[tuple[str, str | None]] = collections.Counter()
-    for d in found:
-        occurrence[d.id] = seen[(d.section, d.installed)]
-        seen[(d.section, d.installed)] += 1
-
     mine = parse(installed)
     at = _offsets(mine)
-    bounds = set(at.values()) | {len(installed)}
     nl = "\r\n" if "\r\n" in installed else "\n"
     markers = {b.label: b for _, b in walk(mine) if b.kind == "marker" and b.label in SECTION_MARKERS}
     edits: list[tuple[int, int, int, int, str]] = []   # start, end, insertions first, the diff's order, replacement
@@ -837,24 +846,25 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
         written.append(i)
         new = (d.template or "").replace("\n", nl)
         names = d.section.split(" > ")
-        if d.installed is not None:   # differs, replaced-run, dropped: the installed unit is in place
-            starts = [at[id(b)] for path, b in walk(mine) if b.text
-                      and (b is markers.get(d.block) if d.block in SECTION_MARKERS else path == d.section)
-                      and installed.startswith(d.installed, at[id(b)]) and at[id(b)] + len(d.installed) in bounds]
-            start = starts[occurrence[i] if d.block not in SECTION_MARKERS else 0]
+        if d.installed is not None:   # differs, replaced-run, dropped: the installed blocks the pairing named
+            placed = getattr(d, "placed", None)   # None only for a section marker, which differences matches by label
+            units = [markers[d.block]] if placed is None else [_blocks(_at(mine, names)[1])[k] for k in placed]
+            start, last = at[id(units[0])], at[id(units[-1])]
             if d.kind == "dropped":
-                edits.append((start, start + len(d.installed), 1, order, ""))
+                edits.append((start, last + len(units[-1].raw), 1, order, ""))
                 continue
-            old, new = _text(d.installed), _text(new)
+            old, new = installed[start:last + len(units[-1].text)], _text(new)
             if not old.endswith("\n") and new.endswith(nl):   # the file's missing final newline stays missing
                 new = new[:-len(nl)]
             edits.append((start, start + len(old), 1, order, new))
             continue
-        tparents, tsec = _at(_tree(t, names[0]), names)
+        template = _tree(t, names[0])
+        tparents, tsec = _at(template, names)
         iparents, isec = _at(mine, names)
         if d.block is None:   # an absent section: before the next template section the contract has
             later = tparents[[s.name for s in tparents].index(names[-1]) + 1:]
             nxt = next((s for n in later for s in iparents if s.name == n.name), None)
+            unit: Block | Section = tsec
             if nxt is not None:
                 where = at[id(nxt)]
             else:   # else at the end of its parent: the file, or the "##" section of a "###"
@@ -865,14 +875,22 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
             tb, ib = _blocks(tsec), _blocks(isec)
             partner = {j: ib[k] for k, j in _partners(m, d.section, tb, ib).items()}
             where = at[id(isec)] + (len(isec.head.raw) if isec.head else 0)
-            for b in reversed(items[:next(n for n, b in enumerate(items) if b.raw == d.template)]):
+            unit = items[next(n for n, b in enumerate(items) if b.raw == d.template)]
+            for b in reversed(items[:items.index(unit)]):
                 anchor = (markers.get(b.label) if b.kind == "marker" and b.label in SECTION_MARKERS
                           else partner.get(next(n for n, x in enumerate(tb) if x is b)))
                 if anchor is not None:
                     where = at[id(anchor)] + len(anchor.raw)
                     break
-        if where and installed[where - 1] != "\n":   # inserted at the end of a file without a final newline
-            new = nl + new
+        if where == len(installed):   # an insert at the end of the file adds no blank line there
+            new = _text(new)
+            if not installed.endswith("\n"):
+                new = new[:-len(nl)]
+        if where:   # never a smaller gap before the unit than the template has before it
+            wanted_gap = _gap("".join(s.raw for s in template)[:_offsets(template)[id(unit)]])
+            before = installed[:where]
+            gap = _gap(before) if before.endswith("\n") else -1   # -1: the last line has no line break
+            new = nl * max(0, wanted_gap - gap) + new
         edits.append((where, where, 0, order, new))
 
     out, pos = [], 0
