@@ -574,18 +574,20 @@ def _difference(m: Map, section: str, block: str | None, kind: str, wording: str
 
 
 def _set_rows(m: Map, path: str, section: Section) -> list[str]:
-    """The rows of a whole section: its own, and every set that lists a block inside it."""
-    out = list(m.rows_for(path, ""))
+    """Every set that lists a block inside a section, its subsections included."""
+    out = []
     for item in section.items:
         if isinstance(item, Section):
             out += _set_rows(m, f"{path} > {item.name}", item)
         elif item.text:
             out += [r for r in m.rows_for(path, name_of(item)) if r.startswith("set: ")]
-    return list(dict.fromkeys(out))
+    return out
 
 
 def _absent_section(m: Map, path: str, section: Section) -> Difference:
-    return _difference(m, path, None, "absent", None, None, section.raw, [""])
+    found = _difference(m, path, None, "absent", None, None, section.raw, [""])
+    found.rows = list(dict.fromkeys(found.rows + _set_rows(m, path, section)))
+    return found
 
 
 def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Section) -> list[Difference]:
@@ -669,20 +671,23 @@ def _ids(found: list[Difference]) -> None:
         return "".join(w[0] for w in re.sub(r"\([^)]*\)", " ", name).lower().split() if w[0].isalnum())
 
     bases, digests = [], []
+    seen: collections.Counter[tuple[str, ...]] = collections.Counter()
     for d in found:
         path = d.section.split(" > ")
         head = "intro" if d.section == "(intro)" else "-".join(initials(p) for p in path)
         words = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in (d.block or "").split()[:2]]
         middle = "-".join(w for w in words if w) if d.block is not None else ""
         bases.append(f"{head}-{middle or 'section'}-")
-        joined = "\0".join((d.section, d.block or "", d.installed or "", d.template or ""))
+        inputs = (d.section, d.block or "", d.installed or "", d.template or "")
+        seen[inputs] += 1   # a later difference with the same inputs adds its occurrence number
+        joined = "\0".join(inputs + ((str(seen[inputs]),) if seen[inputs] > 1 else ()))
         digests.append(hashlib.sha256(joined.encode()).hexdigest())
     ids = [b + h[:4] for b, h in zip(bases, digests)]
     size = 4
-    while len(set(ids)) < len(ids) and size < 64:   # lengthen only the ids that clash
+    while len(set(ids)) < len(ids):   # lengthen only the ids that clash
         size += 1
-        seen = collections.Counter(ids)
-        ids = [b + h[:size] if seen[i] > 1 else i for i, b, h in zip(ids, bases, digests)]
+        clashes = collections.Counter(ids)
+        ids = [b + h[:size] if clashes[i] > 1 else i for i, b, h in zip(ids, bases, digests)]
     for d, i in zip(found, ids):
         d.id = i
 

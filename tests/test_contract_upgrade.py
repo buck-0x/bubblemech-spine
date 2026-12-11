@@ -497,6 +497,32 @@ class DifferTest(unittest.TestCase):
         edited = fixture("0.10.0").replace(flow.installed, flow.installed.replace(" the ", " that ", 1))
         self.assertNotIn(flow.id, [d.id for d in cu.differences(edited)])
 
+    def test_an_absent_subsection_names_its_sets(self):
+        def without(name):
+            return re.sub(rf"(?ms)^### {re.escape(name)}\n.*?(?=^##)", "", CURRENT, count=1)
+
+        (closure,) = cu.differences(without("Closure route"))
+        self.assertEqual((closure.section, closure.block, closure.kind),
+                         ("Completion scope and release stages > Closure route", None, "absent"))
+        self.assertTrue(closure.template.startswith("### Closure route\n"))
+        self.assertTrue({"set: cross-repository text", "set: promotion path text"} <= set(closure.rows))
+        (mapping,) = cu.differences(without("Stage mapping"))
+        self.assertEqual((mapping.section, mapping.block), ("Completion scope and release stages > Stage mapping", None))
+        self.assertFalse([r for r in mapping.rows if r.startswith("set: ")])   # the map lists no member there
+
+    def test_identical_differences_get_distinct_ids(self):
+        current = cu.Templates.current()
+        bullet = next(b for _, b in cu.walk(cu.parse(current.contract)) if b.label == "Trust Linear, not memory")
+        without = cu.Templates(current.contract.replace(bullet.raw, ""), current.spine, current.wayfinding)
+        installed = next(b for _, b in cu.walk(cu.parse(CURRENT)) if b.label == "Trust Linear, not memory")
+        (single,) = cu.differences(CURRENT, templates=without)
+        twice = cu.differences(CURRENT.replace(installed.raw, installed.raw * 2, 1), templates=without)
+        self.assertEqual([d.kind for d in twice], ["dropped", "dropped"])
+        ids = [d.id for d in twice]
+        self.assertNotEqual(ids[0], ids[1])
+        self.assertTrue(all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4,}", i) for i in ids))
+        self.assertEqual(ids[0], single.id)
+
 
 class CliDiffTest(unittest.TestCase):
     def test_diff_prints_json_and_writes_nothing(self):
