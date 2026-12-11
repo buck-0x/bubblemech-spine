@@ -132,6 +132,15 @@ class SplitterTest(unittest.TestCase):
                          ["Status driver", "Also merged on this team", "Role statuses", "Secret store"])
         self.assertEqual(sum(b.kind == "code" for b in blocks), 1)
 
+    def test_an_indented_fence_opens_no_section_and_no_block(self):
+        cases = {"## A\n\nPara text.\n\n  ```\n## Inside\n- x\n  ```\n": ["Para text.\n", "  ```\n## Inside\n- x\n  ```\n"],
+                 "## A\n\nPara text\n  ```\n  a\n\n## Inside\n  ```\n": ["Para text\n  ```\n  a\n\n## Inside\n  ```\n"]}
+        for text, blocks in cases.items():
+            sections = cu.parse(text)
+            self.assertEqual("".join(s.raw for s in sections), text)
+            self.assertEqual([s.name for s in sections], ["(intro)", "A"])
+            self.assertEqual([(b.kind, b.text) for _, b in cu.walk(sections)], [("para", t) for t in blocks])
+
     def test_an_item_travels_with_its_nested_items(self):
         amend = next(b for _, b in cu.walk(sections_of(SPINE)) if b.label == "Amend only at events")
         for lead in ("**Spec approval.**", "**Plan retirement.**", "**Human request.**"):

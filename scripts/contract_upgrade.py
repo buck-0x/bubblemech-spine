@@ -140,7 +140,15 @@ def parse(text: str) -> list[Section]:
                 i += 1
         else:
             kind = "para"
-            while i < len(lines) and not _blank(lines[i]) and not _opens_block(lines[i]):
+            inner = _fence(line)   # an indented fence stays in the paragraph, closed to sections and blocks
+            while i < len(lines):
+                nxt = lines[i]
+                if inner:
+                    inner = None if _closes(nxt, inner) else inner
+                elif _blank(nxt) or _opens_block(nxt):
+                    break
+                else:
+                    inner = _fence(nxt)
                 i += 1
         body = "".join(lines[start:i])
         target.items.append(Block(kind, _label(kind, line), body, blanks()))
