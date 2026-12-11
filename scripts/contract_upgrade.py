@@ -836,6 +836,7 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
     nl = "\r\n" if "\r\n" in installed else "\n"
     markers = {b.label: b for _, b in walk(mine) if b.kind == "marker" and b.label in SECTION_MARKERS}
     edits: list[tuple[int, int, int, int, str]] = []   # start, end, insertions first, the diff's order, replacement
+    inserts: dict[int, list[tuple[int, str, int]]] = {}   # where -> (the diff's order, unit text, template gap before it)
     written, agent = [], []
     for i in wanted:
         d = by_id[i]
@@ -882,16 +883,23 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
                 if anchor is not None:
                     where = at[id(anchor)] + len(anchor.raw)
                     break
-        if where == len(installed):   # an insert at the end of the file adds no blank line there
-            new = _text(new)
-            if not installed.endswith("\n"):
-                new = new[:-len(nl)]
-        if where:   # never a smaller gap before the unit than the template has before it
-            wanted_gap = _gap("".join(s.raw for s in template)[:_offsets(template)[id(unit)]])
-            before = installed[:where]
-            gap = _gap(before) if before.endswith("\n") else -1   # -1: the last line has no line break
-            new = nl * max(0, wanted_gap - gap) + new
-        edits.append((where, where, 0, order, new))
+        wanted_gap = _gap("".join(s.raw for s in template)[:_offsets(template)[id(unit)]])
+        inserts.setdefault(where, []).append((order, new, wanted_gap))
+
+    for where, units in inserts.items():   # the units inserted at one point are written as one run, in the diff's order
+        run = ""
+        units.sort()
+        for n, (order, new, wanted_gap) in enumerate(units):
+            if where == len(installed) and n == len(units) - 1:   # the end of the file gains no blank line
+                new = _text(new)
+                if not installed.endswith("\n"):
+                    new = new[:-len(nl)]
+            before = installed[:where] + run
+            if before:   # never a smaller gap before a unit than the template has before it
+                gap = _gap(before) if before.endswith("\n") else -1   # -1: the last line has no line break
+                new = nl * max(0, wanted_gap - gap) + new
+            run += new
+        edits.append((where, where, 0, units[0][0], run))
 
     out, pos = [], 0
     for start, end, *_, new in sorted(edits):

@@ -655,6 +655,58 @@ class ApplyTest(unittest.TestCase):
         (last,) = [d for d in cu.differences(crlf) if d.section == "If this file is not enough"]
         self.assertIsNone(re.search(r"(?<!\r)\n", cu.apply_ids(crlf, [last.id]).text))
 
+    def assert_all_absent_written(self, text):
+        """Apply every absent unit; return the output after checking it holds them all, spaced."""
+        before = cu.differences(text)
+        absent = [d for d in before if d.kind == "absent" and d.template is not None]
+        out = cu.apply_ids(text, [d.id for d in absent]).text
+        after = cu.differences(out)
+        self.assertFalse({(d.section, d.block) for d in absent} & {(d.section, d.block) for d in after if d.kind == "absent"})
+        self.assertLessEqual({(d.section, d.block) for d in after if d.kind == "differs"},
+                             {(d.section, d.block) for d in before if d.kind == "differs"})
+        lf = out.replace("\r\n", "\n")
+        self.assertNotIn("\n\n\n", lf)
+        if lf.endswith("\n\n"):
+            self.assertTrue(text.replace("\r\n", "\n").endswith("\n\n"))
+        if "\r\n" in text:
+            self.assertIsNone(re.search(r"(?<!\r)\n", out))
+        return out
+
+    def endings(self, blank):
+        """A text ending in a blank line, in one newline, in none, and the first in CRLF."""
+        self.assertTrue(blank.endswith("\n\n") and not blank.endswith("\n\n\n"))
+        bare = blank.rstrip("\n")
+        return {"blank": blank, "newline": bare + "\n", "none": bare, "crlf": blank.replace("\n", "\r\n")}
+
+    def test_several_blocks_at_the_end_of_the_file(self):   # fix round 2
+        path = section(cu.parse(CURRENT), "Promotion path")
+        anchor = [b for b in path.items if isinstance(b, cu.Block)][-3]
+        cut = CURRENT[:CURRENT.index(anchor.raw) + len(anchor.raw)]
+        for name, text in self.endings(cut).items():
+            with self.subTest(name):
+                self.assert_all_absent_written(text)
+
+    def test_several_sections_at_the_end_of_the_file(self):   # fix round 2
+        cut = CURRENT[:CURRENT.index("## Retiring specs and plans")]
+        for name, text in self.endings(cut).items():
+            with self.subTest(name):
+                out = self.assert_all_absent_written(text).replace("\r\n", "\n")
+                self.assertIn("```\n\n## Retiring specs and plans\n", out)
+                self.assertIn("-->\n\n## If this file is not enough\n", out)
+                if name == "newline":
+                    self.assertEqual(out, CURRENT)
+
+    def test_several_blocks_at_one_point_in_the_middle(self):   # fix round 2
+        blocks = {cu.name_of(b): b for _, b in cu.walk(cu.parse(CURRENT))}
+        paragraphs = [b for b in section(cu.parse(CURRENT), "Promotion path").items if isinstance(b, cu.Block)][-2:]
+        bullets = [blocks["Repo links outlive branches"], blocks["Trust Linear, not memory"]]
+        for pair in (paragraphs, bullets):
+            text = CURRENT.replace(pair[0].raw + pair[1].raw, "", 1)
+            self.assertNotEqual(text, CURRENT)
+            found = cu.differences(text)
+            self.assertEqual(len(found), 2)
+            self.assertEqual(cu.apply_ids(text, [d.id for d in found]).text, CURRENT)
+
     def test_a_bullet_joins_a_tight_list_tightly(self):   # fix round 1, finding 2
         installed = fixture("0.6.0")
         links = by_block(cu.differences(installed))[("Working conventions (every session)", "Repo links outlive branches")]
