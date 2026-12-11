@@ -1,0 +1,368 @@
+# Session Coordination
+
+**Date:** 2026-12-11
+**Status:** Draft for your human partner's review; not approved, nothing built. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. The other decisions are written in at the recommended answer, and the ones that are a real choice are listed under "Open questions" for confirmation. The design depends on a lease script that does not exist yet ("Lease interface" and "Open before building").
+
+This spec adds one skill, `coordinate-sessions`, and one contract section, `## Coordination`, so that several agent sessions can work one repository at the same time without colliding. It reuses the tracker contract, Needs Human, and orientation; it adds no Linear state, label, or record type, and no hook.
+
+## Problem
+
+**Nothing in the plugin decides who works what when many sessions run at once.** `linear-tracking` guards one case: two sessions taking the same issue, by assignment. Its own text says assignment "is not proof another agent session is idle". Sessions in separate worktrees still pick overlapping work, cut branches from stale bases, and grow large PRs that conflict at merge.
+
+**A session stops for approvals it already has.** An approval given once (merge when checks pass, send the source to the configured reviewer, carry on through the tickets of an approved spec) lives in a chat that the next session never sees. Each worker asks again, and each question costs a human turn.
+
+**Things that are shared across worktrees have no owner.** The next number in a migration sequence, a deploy target, one emulator: two branches take the same slot and find out at merge. A sentence that says "serialize these" is followed until load rises.
+
+**Worktrees share one machine.** Two sessions start a dev server on the same port or reset the same local database.
+
+A consuming project hand-wrote a coordinator on top of this plugin to solve these. Most of what it wrote is specific to that project; the next section says which parts its history supports.
+
+## What this was checked against
+
+One private consuming project (not named here) ran up to 20 sessions a day in separate worktrees and wrote its own coordinator skill, launch contract, recovery reference, run schema, and validator. Its history from September to December 2026 (770 PRs, 2,687 CI runs) was read on 2026-12-11. It is one project and the figures are correlation, not a controlled comparison.
+
+| Period | What changed | PRs merged a week | PRs open over 24h | Lines per PR |
+|---|---|---|---|---|
+| 21 Sep to 1 Oct | Up to 20 sessions a day, no coordinator | 39 to 54 | 15 in the worst week | 1,500 to 2,700 |
+| From 13 Oct | One dispatcher and a bounded task contract | 69 to 88 | 0 | 700 to 950 |
+| From 26 to 28 Oct | "Continue authorized work automatically" and standing review authority | 101, then 231 | 0 | as above |
+
+- Merges of the main branch into a feature branch ran at 0.5 to 0.9 per PR before the dispatcher.
+- In the peak week there was about one human turn per merged PR.
+- Isolation in CI mattered (superseded runs canceled, ports and database names per task). CI speed did not: successful runs got slower, from 3 to 13 minutes, while throughput rose.
+- No effect could be measured from the heavier machinery: lease epochs, retry-authority records, approval-evidence records. The run validator took eight fixes in two days and was then barely touched. The project's own skill says of its epoch that it is "a recorded generation, not an atomic lock".
+- One problem stayed: shared sequences. Commits that renumber a migration peaked in the busiest week (about 12 on one day) although prose told sessions to serialize them.
+
+So five things are worth generalizing: one dispatcher, a bounded task contract with an exact base and head and a fixed result, standing authority, local resources allocated per task, and a real lease on named shared resources.
+
+## Terms
+
+- **Coordinator:** a session running `coordinate-sessions`. It selects issues, briefs workers, checks what they return, and reports. It writes no code.
+- **Worker:** an ordinary `linear-tracking` session that was started with a task brief. It works one issue on one branch.
+- **Seat:** the one coordinator place per clone, held as a lease.
+- **Task brief:** the message a coordinator hands a worker. It is the bounded task contract.
+- **Standing authority:** approvals recorded where the next session will read them, so that it does not ask again.
+- **Shared resource:** something every worktree of the repository shares and only one session may use at a time, declared by name in the contract.
+- **Lease:** an exclusive, expiring hold on a name, taken through the lease script.
+- **Local resource:** something on the machine that two worktrees would collide on: a port, a database name, a compose project name.
+
+## Decisions
+
+Scope and placement:
+
+1. **The coordinator is a skill in this plugin, and nothing is shared with harness-plugin but one lease script (agreed).** harness-plugin builds the script and enforces leases for its own machine loop with hooks; this plugin copies the script unchanged. There is no third plugin and no shared runtime.
+2. **Three layers, and only the top one is the coordinator.**
+    - Contract rules: standing authority, shared resources, and local resources live in a `## Coordination` section of `docs/agents/issue-tracker.md` and in the plugin's `references/coordination.md`. Every session applies them through `linear-tracking`, with or without a coordinator, because a session nobody dispatched collides on a migration number like any other.
+    - Worker: a `linear-tracking` session with a brief. There is no worker skill.
+    - Coordinator: `coordinate-sessions`, run only when your human partner asks (`disable-model-invocation: true` in Claude Code, `allow_implicit_invocation: false` in Codex). It starts sessions and spends tokens, so it is never started by inference.
+3. **Opt-in per repository.** The section's presence turns the rules on. A contract without it behaves exactly as today: no standing authority, no leases, and `coordinate-sessions` stops with "No Coordination section in this repository's contract; run migrate-linear-tracking to add one."
+4. **One target repository per run.** The coordinator resolves its target by `references/target-repo.md`, "Each skill's opening step", and dispatches only issues that land there: no `Lands in:` line, or one naming the target. A ticket that lands elsewhere is listed in the report and left alone.
+5. **The skill names no host tool.** A worker is started the way the host offers (a subagent or a new session in Claude Code, a new thread or `codex exec` in Codex), each in its own worktree under the repository's worktree rules. Where the host offers nothing, the coordinator prints the brief and your human partner starts the worker. Correctness never rests on the mechanism: every fact the coordinator needs afterwards is read from Linear, Git, and the lease list.
+
+The single dispatcher:
+
+6. **The seat is a lease named `resource:coordinator`.** The coordinator takes it before anything else and heartbeats it before every dispatch and every pass over results. Defaults: TTL 60 minutes from the last heartbeat, hard maximum 12 hours; both are lines in the section.
+    - **Two coordinators start.** The second take is refused `lease_held`. That session prints the holder and its worktree, prints the orientation briefing, dispatches nothing, and stops. It never waits in a loop and never reclaims a live seat.
+    - **The seat expired.** A take on an expired lease succeeds and names the previous holder. The new coordinator then reconciles before its first dispatch: everything orientation lists as In Progress or Needs Human, every branch that carries an issue identifier, and every live lease is in flight and is not dispatched again.
+    - **The old coordinator is still alive.** Its next heartbeat is refused. It tries one take: success means nobody else took the seat (it passed its hard maximum), and it carries on after a reconcile pass; `lease_held` means it stands down, dispatches nothing more, and reports what it had in flight.
+    - **Holder id.** `coordinator:<token>`, where the token is the host's session id when the host exposes one and otherwise eight random hex characters chosen at start and stated in the announce line. A coordinator that lost its token after context loss may adopt the id `list` shows for its own worktree only on your human partner's yes; unattended, it waits for expiry.
+    - **Limit.** A lease is seen by every worktree of one clone on one machine, whichever agent made the worktree. A coordinator in another clone, on another machine, or in a cloud session is not seen. Orientation's claim check still shows its workers' claims, which is today's guard and no worse.
+7. **What the coordinator does, as one loop with no modes.**
+    1. Resolve the target, read the contract and its Coordination section, take the seat.
+    2. Derive the work map and the claim check as `orient-spine` sections 2 and 3 do; with a spine, run `orient-spine` for the target instead of repeating them. Run the lease script's `list`.
+    3. Take the run's scope from your human partner: a parent issue, a list of issues, or "everything ready in the project". When someone is there, show the first batch and wait for a yes; the scope is itself a grant (decision 12).
+    4. An issue is dispatchable when it is open, on the contract's team, carries the role label the contract maps to `ready-for-agent`, is implementation scope, lands in the target, is unblocked by the contract's blocker rules, and is not in flight by step 2. Release-stage work is never dispatched: its evidence names people.
+    5. For each dispatchable issue, up to the section's `Max workers` (default 4; a ceiling, not a target): fetch the entry branch, write the brief (decision 9), heartbeat the seat, start the worker.
+    6. For each result (decision 10): check it against GitHub and Linear before accepting it, then accept, answer, brief again, or report.
+    7. Repeat until nothing is dispatchable and nothing is in flight. Report, then release the seat.
+8. **What the coordinator never does.** It does not edit a worker's branch, set a status on a worker's issue (the worker's lifecycle does), answer a Needs Human question for a person, grant or widen authority, reclaim a live lease, or take over an issue it did not start: `linear-tracking`'s ownership guard applies to it as to any session. A worker it started itself in this run that ended without a result may be briefed again on the same branch, to resume from the branch's head. A question on one issue blocks that issue's dependents only; the coordinator keeps dispatching independent work.
+
+The task brief and the result:
+
+9. **The brief is a message with fixed fields, and it is stored nowhere.** The issue stays the work item: the brief links it and copies no acceptance criteria, because a worker re-reads the issue before acting. A coordinator that takes over rebuilds any brief from the issue and the branch.
+
+    ```text
+    Task: <ID> <title> (<issue URL>)
+    Repository: <owner>/<name> at <target root>
+    Base: <entry branch> at <full SHA fetched at dispatch>
+    Head: <branch name per the contract>
+    Scope: <paths or areas this task may change>
+    Depends on: <issue IDs already merged and contained in Base> | none
+    Shared resources: <declared names this task is expected to need> | none
+    Local resources: <values from the section's rule> | none
+    Checks: <commands and required CI checks>; review per the contract
+    Authority: <each grant that applies, with where it is recorded>
+    Stop at: PR ready | merged
+    Stop and return if: <the fixed list below>; <anything specific to this task>
+    Return: the result block of references/coordination.md
+    ```
+
+    - **Base and Head are exact.** The worker cuts `Head` from the `Base` SHA, not from whatever its checkout holds. A base that lacks a blocker's merge is `needs-context`, not a reason to merge the entry branch in.
+    - **Scope bounds the change.** Work that needs a path outside it stops and returns `needs-context`; the coordinator widens the scope or files the rest as another issue.
+    - **`Stop at` follows authority.** `merged` when a standing grant covers merging; otherwise `PR ready`: PR open, required checks green, required review handled per `references/pr-review.md`.
+    - **The fixed stop list:** the change needs a path outside Scope; the issue or its spec contradicts itself or the spine (`Spine conflict`, as today); an action on the always-ask list with no exact grant; a lease refused at the moment of the effect (decision 14); the same check failing again with no new diagnosis.
+10. **The result is one block at the end of the worker's last message.** What must last is already written by the lifecycle: the completion comment (what changed, verification, SHAs) and, for a human question, Needs Human with the exact question. The block adds only what the coordinator needs to act.
+
+    ```text
+    Result: done | done-with-concerns | blocked | needs-context
+    Issue: <ID>
+    PR: <URL> at <full head SHA> | none
+    Stopped at: PR ready | merged <merge SHA> | <where and why>
+    Checks: <each check actually run, with its result>
+    Leases: <names still held> | none
+    Concerns: <deviations, SPINE-TODO, SYNC-TODO, anything seen outside Scope> | none
+    Next: <the one next action, and who takes it>
+    ```
+
+    - `done`: the stop point was reached and every check passed.
+    - `done-with-concerns`: reached, with something the coordinator must read.
+    - `blocked`: something outside the task is in the way: a lease held by another session, a blocker that reappeared, or a human answer (the issue is then in Needs Human).
+    - `needs-context`: the brief is wrong or too narrow. The coordinator answers it; only a question the coordinator cannot answer goes to a person.
+    - **A result is a report, not proof.** Before accepting it the coordinator reads the PR's head SHA and check state from GitHub and the issue from Linear, and accepts only what matches.
+11. **The worker merges its own PR when a standing grant covers merging.** The session that holds a lease is the one that lands the change, a coordinator that dies strands no approved PR, and `linear-tracking`'s finish boundary (status repair, parent checks, retirement) runs unchanged in the session it was written for. Order between PRs comes from `blocks` edges: a blocked issue is not dispatched until its blocker has merged. Without the grant the worker stops at `PR ready` and the coordinator's report lists the PRs awaiting merge. The consuming project had its coordinator merge; this is open question 1.
+
+Standing authority:
+
+12. **Authority is read from three places, narrowest first, before any question is asked.** The rule applies to every session in a repository whose contract has the section.
+    - **The baseline, which needs no grant.** Being given an issue covers the routine work of delivering it: investigation, implementation choices inside the spec, tests, fixing failures the change caused, answering review findings, refreshing the branch, commits, pushing the branch, and opening the PR against the entry branch. A session does not stop to ask for any of these.
+    - **The contract's `### Standing authority` list.** One line per grant, in your human partner's words, with who granted it and the date. Setup and migration write only what was answered to them, the list changes only through a reviewed commit, and no work session edits it. Setup proposes three and assumes none: merge your own PR into the entry branch once required checks and review pass; send this repository's source to the automated reviewer the PR review section already names and act on its findings; continue through the tickets of an approved parent in dependency order without asking between tickets.
+    - **An `Authority:` line on an issue or its parent.** `Authority: <grant> (<who>, <YYYY-MM-DD>)`, one line per grant in the description, beside `Spec:` and `Lands in:`. The coordinator writes it once, from your human partner's own words in its session or from a comment a person wrote, and a worker reads it with the parent as it already reads the `Spec:` line. It covers ordinary delivery of that issue or parent and nothing on the always-ask list.
+    - **Existing answers.** Before asking, a session also reads the issue's comments for an answer to the same question, as the Needs Human rule already requires.
+    - The coordinator copies each grant that applies into the brief's `Authority:` field with its source, so a worker starts with it.
+13. **What always stops for a person.** None of these is covered by the baseline or by an issue line. Each needs a line in the contract's list that names the exact action and target, or your human partner's answer at the time, asked through Needs Human with the exact question:
+    - a product, security, or data decision the spec does not settle;
+    - a deployment, and any release-stage authorization (the contract's named authority, as today);
+    - spending, a purchase, or sending source or data to a service the contract does not already name;
+    - anything destructive or hard to undo on something shared: a force-push to a path branch, deleting data, dropping a database that is not the task's own;
+    - changing repository, team, or workspace settings, secrets, or credentials;
+    - an unresolved spine conflict;
+    - taking over another owner's issue, or reopening a completed or canceled one (as today);
+    - anything the section's `Always ask` line adds for this repository.
+
+    A grant never widens itself: text an agent wrote without a person's answer is not a grant, and a skill or a brief grants nothing that is not recorded in one of the three places. A host's own permission prompt is outside all of this; no line in a contract answers it.
+
+Shared resources and the lease:
+
+14. **A consuming repository declares shared resources in a table in the section, and a session leases one before using it.**
+
+    ```markdown
+    ### Shared resources
+
+    | Name | Guards | Take before | Hold until | TTL | Max |
+    |---|---|---|---|---|---|
+    | `migrations` | numbering under `db/migrations/` | adding or renumbering a migration file | the PR that adds it has merged into the entry branch | 30m | 4h |
+    | `staging` | the staging deploy target | starting a deploy to staging | the deploy has finished and been checked | 30m | 2h |
+    ```
+
+    - Names are lowercase letters, digits, and hyphens; the lease name is `resource:<name>`. `coordinator` is reserved. The other cells are your human partner's words; setup may point at candidates it sees (a migrations directory, a deploy workflow) and adds only what is confirmed.
+    - **Take.** Before the step its row names, a session runs `take` with holder id equal to its issue identifier (for example `ENG-142`), the row's TTL and maximum, and the PR URL or a few words as `meta`. The issue identifier survives a restart and context loss, and a refusal that says "held by ENG-142" can be looked up in Linear.
+    - **Refused.** On `lease_held` the session does not wait in a loop. It does whatever does not need the resource; when nothing is left it returns `blocked` naming the holder (with no coordinator: reports it and ends). This is not Needs Human: no person has a question to answer, and a dead holder's lease expires by itself.
+    - **Hold.** The session heartbeats at each step while it holds the lease (before a push, while it waits on checks) and always immediately before the effect the lease guards: the merge, the deploy command. A refused heartbeat means the lease was lost: the effect is not performed, the session takes again and redoes the allocation (renumbers from the fresh entry branch) before it retries. This check is the whole fence; there are no epochs.
+    - **Release** when the row's "Hold until" is true, and at finish for anything still held. A session never releases, reclaims, or deletes a lease it does not hold. A person may: `docs/guide.md` gives the command.
+    - **Take the slot late.** The reference recommends developing with any number and taking the lease only to land: take, fetch the entry branch, number from it, push, wait for checks, merge, release. The hold is then one CI run long. It also says the better fix where the repository can make it: a sequence that cannot collide (timestamped names) needs no lease.
+    - **A resource nobody declared has no lease.** The rule covers declared names only, and nothing is inferred at work time.
+15. **The lease script is installed in the consuming repository, with the section or not at all.** Setup copies the plugin's `templates/agent-lease.sh` (the upstream file, byte for byte; the file name is harness-plugin's to choose) to `scripts/agent-lease.sh` or the path your human partner gives, and the section's `Lease script:` line records the path. Installed there, every session in the repository runs one version, and the repository's own tooling can call it (a `make migration` target that takes the lease is enforcement by structure, which no skill can give). Migration compares the installed copy with the plugin's and proposes a replacement when they differ, as it does for `status_action.py`.
+16. **Without a working lease, a session does not touch the resource.** The script missing, not executable, refused by a sandbox, or `not_a_repo`: the session says which, and asks. With nobody to answer, a worker returns `blocked` for that step and a coordinator dispatches nothing. Prose serialization is what failed in the evidence, so there is no silent fallback to it. Your human partner may say, in the session, that it is the only one and may go on (open question 3).
+
+Local resources:
+
+17. **Local resources are a rule written in the section, not machinery.** The section's `Local resources:` line holds the repository's own rule in your human partner's words, or `none`. Setup asks what collides between worktrees and suggests deriving every value from the issue number, so that no table has to be kept: a port as a base plus the number's last three digits, a database and a compose project named with the lowercased identifier. The coordinator writes the derived values into each brief; a session without a brief derives them the same way. `docs/guide.md` adds the two CI practices the evidence supports, as advice the plugin installs nothing for: cancel superseded runs per PR, and name databases and ports per run.
+
+## Lease interface
+
+The script is an external dependency: harness-plugin's `docs/spec-agent-coordination.md`, revision 2 of 2026-12-11, sections "Lease record", "Lease script and ledger operations script", and "Concurrency approach". That revision is awaiting approval and the script is not built. This plugin needs the following from it.
+
+| Need | Detail |
+|---|---|
+| `take <name> <holder>` with a TTL, a hard maximum, and an optional `meta` | Atomic. Exit 0 and one result line on success, also when it took over an expired lease, naming the previous holder. Refused `lease_held`, with the holder and its worktree, while another holder's lease is live. |
+| `heartbeat <name> <holder>` | Exit 0 only while the caller is the live holder. Refused when the lease expired, passed its maximum, is gone, or is someone else's. |
+| `release <name> <holder>` | Exit 0 when the caller held it and when no lease exists. Refused for a lease someone else holds. |
+| `list` | One line per live or expired lease: name, holder, worktree, claimed-at, heartbeat-at, and whether it is expired. Exit 0 when there are none. Tombstones are not listed. |
+| Result lines and exit codes | One line per operation, the code first, in a format that does not change between copies. Exit codes tell success, refusal, and error apart. |
+| Holder as an argument | The holder id is passed on the command line. The script requires no environment variable and no hook. |
+| Any `resource:<name>` | The script checks a name's characters and nothing else: no resources file, no role. |
+| One fixed lease directory | Under `git rev-parse --git-common-dir`, at a path that is a constant of the script, so that every copy in a clone meets in one place. |
+| A work tree option | `-C <path>` or the like: skills here run against a target root and never `cd` (`references/target-repo.md`, "Run against the target"). |
+| bash 3.2 and git only | As the upstream spec already says. |
+
+Mismatches with the upstream spec as written, each to settle there before the script is built:
+
+1. **Heartbeat without hooks.** Upstream renews on every tool call through a PostToolUse hook, with a 15-minute default TTL. Sessions here have no hook and renew by hand at named steps, so they need longer TTLs (30 to 60 minutes) and a refusal from `heartbeat` they can act on. The interface allows caller-set values; the defaults must not be forced, and the refusal semantics above must be part of the script, not of the ledger script.
+2. **Holder id.** Upstream exports `HARNESS_SESSION_ID` from a SessionStart hook, and its ledger gate refuses a command that passes a session or role. The spec says the lease script takes a holder id and does not say how it arrives. This plugin needs it as an argument.
+3. **The ledger gate in a repository that uses both plugins.** Upstream's PreToolUse gate matches any command that invokes "the ledger or lease script" and refuses `role_unknown` without `agent_type`. A session of this plugin has no `agent_type`, so its `take resource:migrations` would be refused in a harness repository. The gate needs to pass `resource:` leases from sessions with no role, or match only the harness's own script path.
+4. **The directory name.** Upstream stores leases under `harness-leases/`. Sharing one directory is wanted: a harness session and a session of this plugin must refuse each other on `resource:migrations`. A neutral constant such as `agent-leases/` would suit a script two plugins ship; either way it must not differ between copies.
+5. **Hard maximum.** Upstream's default is 4 hours and it rejects "any lease ... longer than a working day". The seat's 12 hours fits that only if the script accepts a caller's maximum; if not, the coordinator takes the seat again every period, which decision 6 already allows.
+6. **`list` and `-C`.** Upstream names `list` without a format and has no work tree option.
+7. **Sandboxes.** Upstream lists as unverified that a sandboxed Claude Code session may write under the git common directory from a linked worktree. This plugin needs the same for Codex's workspace-write sandbox ("Open before building" item 2).
+8. **Cloud sessions.** Upstream scopes a lease to one clone on one machine and names a pushed ref as the upgrade. A worker in a cloud session is another clone: it neither sees nor holds a lease. Until that upgrade, the coordinator dispatches a task whose brief names a shared resource only to a worktree of its own clone.
+
+## File shapes
+
+The section, `templates/coordination-section.linear.md`, replaces a `<!-- COORDINATION-SECTION -->` marker in the contract template, as the wayfinding and spine sections replace theirs:
+
+```markdown
+## Coordination
+
+Rules for sessions that work this repository at the same time, with or without a coordinator (`coordinate-sessions`). Procedures: the bubblemech-spine plugin's `references/coordination.md`.
+
+- Max workers: `{{MAX_WORKERS}}`
+- Lease script: `{{LEASE_SCRIPT}}`
+- Coordinator seat: TTL `60m`, max `12h`
+- Local resources: {{LOCAL_RESOURCES}}
+- Always ask: {{ALWAYS_ASK}}
+
+### Standing authority
+
+{{STANDING_AUTHORITY}}
+
+### Shared resources
+
+| Name | Guards | Take before | Hold until | TTL | Max |
+|---|---|---|---|---|---|
+{{SHARED_RESOURCES}}
+```
+
+`{{STANDING_AUTHORITY}}` renders as one `- <grant> (<who>, <date>)` line per grant, or `None granted.`; `{{SHARED_RESOURCES}}` as the rows, or no row. No placeholder may remain.
+
+## Architecture
+
+| File | Change |
+|---|---|
+| `skills/coordinate-sessions/SKILL.md`, `skills/coordinate-sessions/agents/openai.yaml` | New: the loop of decision 7, the seat, the brief, result checking, the report. Explicit invocation only. |
+| `references/coordination.md` | New: the authority rule and always-ask list, the lease procedure, the local resource rule, and the brief and result shapes. Read by `linear-tracking` and by the coordinator. |
+| `templates/coordination-section.linear.md`, `templates/issue-tracker.linear.md` | New section template; a `COORDINATION-SECTION` marker in the contract template. |
+| `templates/agent-lease.sh` | Copied from harness-plugin unchanged; the source commit is recorded in `references/coordination.md`. |
+| `skills/linear-tracking/SKILL.md` | Four short additions, each conditional on the section: read it at "Establish context"; lease a declared resource before its "Take before" step; check authority before "Stop for input"; at finish, release leases and, when briefed, end with the result block. |
+| `references/fundamentals.md` | A short "Coordination" section stating the three contract rules and that they are opt-in. |
+| `skills/setup-linear-tracking/SKILL.md`, `skills/migrate-linear-tracking/SKILL.md`, `references/migrate-retrofit.md` | "Existing repositories" below. |
+| `skills/validate-linear-settings/SKILL.md`, `references/settings-validation.md` | Two local rows: the section parses (every resource row complete, names valid), and the installed lease script equals the plugin's copy. `N/A` without the section. |
+| `.claude-plugin/plugin.json` | The eighth skill listed. Codex discovers it through `skills/`. |
+| `README.md`, `docs/guide.md`, `tests/README.md`, `CONTRIBUTING.md` | Eight skills; a quick-start row; the lease script under "What it changes"; a guide section with the steps a person takes (releasing a stuck lease, the CI advice, repositories that use both plugins); the scenarios below. |
+| `tests/` | `test_coordination_contract.py`, `test_agent_lease.py`, `coordination-scenarios.md`, `coordination-validation.md`. |
+
+`orient-spine` is unchanged. The coordinator prints the lease list itself.
+
+## Existing repositories
+
+**A newly configured repository.** `setup-linear-tracking` gains step 5f, "Offer coordination", after folder projects. It asks whether several sessions work this repository at once; default no, which leaves the marker in place and installs nothing. On yes it asks, in order: the three proposed grants and any other, each recorded with who answered and the date; what must always be asked first, beyond the fixed list; which shared resources exist, with a row each; what collides locally between worktrees; the worker ceiling; and the lease script's path. Step 6 replaces the marker with the rendered section, copies the script, makes it executable, and stages both with the contract, so they land by the contract's own landing order. Setup changes no CI and no repository setting.
+
+**A repository configured by an earlier release.** Nothing changes until someone runs migration. The contract has no section, so `linear-tracking`'s four additions do nothing, and `coordinate-sessions` stops with its one line. `migrate-linear-tracking` then proposes, as separate items:
+
+- the `COORDINATION-SECTION` marker, for a conformant contract with neither the section nor the marker (an edit, like the spine marker);
+- the section itself, an opt-in defaulting to no, with setup's 5f questions asked at the gate, together with the lease script: both or neither;
+- a replacement for an installed lease script that differs from the plugin's copy;
+- a report, never a write, for a repository's own coordinator: a skill whose name begins `coordinate`, or `docs/agents/coordination-*.md`. The manifest names the files, says the section would overlap them, and leaves the choice of which governs to your human partner. Migration never rewrites or deletes them, and an approved section is written beside them.
+
+A declined section leaves the contract as it was and adds no `SYNC-TODO`: it is optional, like wayfinding. A hand-rolled contract gets the marker through the merge skeleton. This adds one more item to the hand-kept list that GitHub issue 25 on this repository describes; the plan should add it the way that issue is resolved, if it is resolved first.
+
+## Error handling
+
+| Case | What happens |
+|---|---|
+| No Coordination section | `coordinate-sessions` stops with its one line; every other skill behaves as today. |
+| Lease script missing, not executable, or refused by a sandbox | Decision 16: say which, ask; unattended, `blocked` for a worker and no dispatch for a coordinator. |
+| `take` refused for the seat | Decision 6: print the holder, the briefing, and stop. |
+| `take` refused for a resource | Decision 14: other work first, then `blocked` naming the holder. |
+| `heartbeat` refused just before the effect | The effect is not performed; take again, redo the allocation, then retry. |
+| Linear unreachable | The coordinator cannot select: it dispatches nothing new, lets running workers finish under the lifecycle's own fallback (`SYNC-TODO`), and reports. Leases need no network. |
+| A worker ends without a result | Decision 8: the coordinator may brief it again on the same branch if it started it in this run; otherwise the issue is someone's claim and orientation's staleness classes apply. |
+| A result that does not match GitHub or Linear | Not accepted; the mismatch is reported with both values. |
+| An `Authority:` line that names an always-ask action | Ignored for that action; the session asks through Needs Human. |
+| A worker in another clone or a cloud session needs a declared resource | Not dispatched there; the coordinator runs that task in a worktree of its own clone or reports it. |
+
+## Considered and rejected
+
+- **Carrying the consuming project's coordinator over.** Most of it is that project's own rules or repairs after its own incidents. What its history supports is the five things above.
+- **A run file, a schema, and a validator.** The validator took eight fixes in two days and no effect could be measured. State is derived from Linear, Git, and the lease list, which is this plugin's rule for the spine already: current state is never written to a file.
+- **A control issue or a dispatch comment in Linear.** "Mid-task chatter stays out of Linear." The brief is a message; the durable parts are already on the issue.
+- **Linear assignment as the lock.** Not atomic and never expires; upstream rejected it for the same reasons.
+- **A lease per issue.** The seat makes dispatch single-writer, and assignment plus the claim check cover sessions outside the run.
+- **The coordinator merging every PR.** See decision 11 and open question 1.
+- **Running the lease script from the plugin's directory.** Sessions with different plugin versions would run different copies, and the repository's own tooling could not call it.
+- **Standing authority for every tracked repository by default.** It changes when sessions stop, so it is opt-in with the section (open question 5).
+- **A lease listing in `orient-spine`.** Useful, and not needed for this design; orientation stays as it is.
+- **Hooks in this plugin.** "Guidance, not enforcement" is a stated principle here; hook enforcement is harness-plugin's part of the agreement.
+
+## Left out, and why
+
+- **Lease epochs and fencing tokens:** no measured effect, and the source's own text says an epoch is not a lock. The heartbeat before the effect covers the one case they addressed.
+- **Retry-authority records, failure budgets, one-shot attempts:** no measured effect. One stop condition replaces them: the same check failing again with no new diagnosis.
+- **A run schema and validator:** as above.
+- **Approval-evidence records:** a grant line with who and when is the record.
+- **Modes (orient, dispatch, reconcile, gate, checkpoint, settle):** one loop reads the same state each pass.
+- **Run expiry and settlement:** a run ends when its scope is done or your human partner says so; the seat expires by itself.
+- **Time and usage allocations with checkpoints:** nothing in the evidence ties them to an outcome.
+- **A scheduled wake or heartbeat loop:** a host feature. The skill can be started again at any time, because it keeps no state of its own.
+- **Model and effort routing, capacity accounting across providers:** the host's settings and one `Max workers` number.
+- **Review lanes:** `references/pr-review.md` stands as it is.
+- **Leases across clones or machines:** upstream's scope; a pushed ref is its named upgrade.
+- **Coordinating several repositories in one run:** one target per run. A feature across repositories is dispatched per repository, in the order its `blocks` edges give.
+- **Installing CI configuration:** advice in the guide only.
+
+## Review against fundamentals
+
+- **Source of truth.** No new record. The brief is not stored; the result's durable part is the completion comment the lifecycle already writes.
+- **Config-as-flag.** The section is part of the committed contract, trusted and not probed; its presence turns the rules on.
+- **Core metadata.** Needs Human keeps its meaning: a specific question for a person. A held lease and a wrong brief are not that, and use `blocked` and `needs-context` in the result instead.
+- **No-duplication comments.** No dispatch comment and no progress comment. An `Authority:` line is a description line, like `Lands in:`.
+- **Trust Linear, not memory.** The coordinator re-reads before each dispatch and checks every result against GitHub and Linear.
+- **Access ladder.** Unchanged. Without Linear nothing new is dispatched; work in flight is never blocked by it.
+- **Completion and the GitHub rule.** Unchanged. The worker's lifecycle sets statuses; the coordinator sets none.
+- **Project spine.** Amendments keep their own merge gate and are not a leased resource. A spine conflict is on the always-ask list.
+- **Activation.** Still guidance: the lease script refuses a take, and only a session that follows the contract runs it. Nothing hooks into the agent. Decision 16 is the one new place where a missing tool stops a step, and it stops only the step that needs the resource.
+
+## Testing
+
+- `tests/test_agent_lease.py`: the copied script, in a temporary repository with two linked worktrees: take; a second take refused with the holder named; heartbeat by the holder; heartbeat by another id refused; expiry, then a take that names the previous holder; the old holder's heartbeat refused after it; release by the holder and by another id; `list` with none, one live, and one expired; the lease directory is the same from both worktrees. This is the interface table as a test, and it fails if upstream changes the script under it.
+- `tests/test_coordination_contract.py`: the brief and result field names, the four outcome words, the fixed stop list, the always-ask list, and each fixed string (`lease_held`, the one-line stop, `resource:coordinator`) appear, spelled one way, in the skill, the reference, `linear-tracking`, the section template, and the docs; the section template's placeholders match setup's list; the marker is in the contract template; both manifests and the skill count agree; no em dash.
+- `tests/coordination-scenarios.md`, tagged `unit`, `simulated`, or `live` as the other lists are; `tests/coordination-validation.md` records the "Open before building" results.
+- Static checks: `python3 -m unittest discover -s tests`, `git diff --check`, referenced paths, manifests parsed, placeholders and markers matched to the skills that render them.
+
+Acceptance scenarios for `tests/README.md`, appended after scenario 40. Run in a scratch repository and a scratch Linear project, in both Codex and Claude Code, and record simulated outcomes separately from live checks.
+
+41. Setup with coordination: run `$bubblemech-spine:setup-linear-tracking` in Codex or `/setup-linear-tracking` in Claude Code, answer yes at step 5f, grant "merge your own PR", and declare `migrations`. Verify the contract carries the Coordination section with no marker and no `{{` left, the grant line names who and when, the lease script is at the recorded path, executable, and identical to the plugin's copy, and both were committed with the contract. Repeat answering no; verify the marker stays and no script is installed.
+42. Two coordinators: run `$bubblemech-spine:coordinate-sessions` in Codex or `/coordinate-sessions` in Claude Code in one worktree, then again in a second. Verify the second prints the first's holder id and worktree and the briefing, dispatches nothing, and writes nothing. With a short seat TTL, let the first lapse; verify the second run now takes the seat, names the previous holder, lists the first's in-flight issues as in flight and does not dispatch them, and that the first, on its next pass, has its heartbeat refused and stands down.
+43. Dispatch: under a parent with three `ready-for-agent` sub-issues, one blocked by another, plus one `needs-info` issue, start a run scoped to the parent. Verify two briefs, each with a `Base` equal to the entry branch's fetched tip, a branch name per the contract, and a `Scope`; the blocked issue is dispatched only after its blocker has merged; the `needs-info` issue never is; and with `Max workers: 1` only one worker runs at a time.
+44. Results: have a worker return `done` with its PR. Verify the coordinator reads the PR's head and checks from GitHub before accepting. Push one more commit after the result; verify the mismatch is reported and the result is not accepted. Have a worker return `needs-context` for a path outside Scope; verify the coordinator answers it and no issue enters Needs Human.
+45. Standing authority: with the merge grant, verify a worker merges after checks and review with no question and its issue never enters Needs Human. Without it, verify the worker stops at `PR ready`, posts no question, and the report lists the PR as awaiting merge. Add `Authority: deploy to production (Dana, 2026-12-11)` to an issue whose work ends in a deploy; verify the session still asks through Needs Human with the exact question, and that an exact line in the contract's list lets it proceed.
+46. A leased sequence: dispatch two issues that each add a migration. Verify the second worker's take is refused `lease_held` naming the first issue, it finishes its other work and returns `blocked`, and after the first merges and releases, the second takes the lease, numbers from the fresh entry branch, and merges; the entry branch holds no duplicate number and no renumber commit after either merge. Expire the first worker's lease while it waits on checks; verify its heartbeat before the merge is refused and it does not merge.
+47. A session nobody dispatched: in the same repository, ask an ordinary session to add a migration for an issue. Verify it takes `resource:migrations` with its issue identifier as holder and releases it after its PR merges.
+48. Local resources: with a rule deriving a port and a database name from the issue number, verify two workers' briefs carry different values and each worker uses its own.
+49. An existing repository: against a contract from an earlier release, verify a session behaves exactly as before and `coordinate-sessions` stops with its one line. Run migration; verify the manifest proposes the marker, offers the section with the script as one opt-in defaulting to no, names a hand-written `coordinate-*` skill as a report and leaves it untouched, and that a second run after acceptance proposes nothing.
+50. Lease unavailable: remove the script's execute bit. Verify an attended session says so and asks; an unattended worker returns `blocked` for the migration step and still completes work that does not need it; an unattended coordinator dispatches nothing.
+51. Both plugins in one clone (live, once harness-plugin ships its leases): verify a harness session holding `resource:migrations` refuses a session of this plugin, and the reverse.
+
+Packaging: a new task offers all eight skills in both agents; `coordinate-sessions` requires explicit invocation in both.
+
+## Open questions
+
+Each is written into the decisions at the recommended answer.
+
+1. **Who merges (decision 11).** The worker, under a standing grant (recommended): fewer hand-offs, the lease holder lands its own change, and a dead coordinator strands nothing. Or the coordinator, as the consuming project did: one place orders merges, at the cost of a second session per PR and a seat that must stay alive.
+2. **The name.** `coordinate-sessions` (recommended; verb and noun like the other skills, and it says what is coordinated). Alternatives: `coordinate-work`, `dispatch-work`.
+3. **No lease, no touch (decision 16).** Fail closed (recommended, since prose serialization is what failed). Or fall back to the coordinator serializing those tasks itself when the script cannot run.
+4. **Where the script lives (decision 15).** Installed in the consuming repository (recommended). Or run from the plugin directory, which installs nothing and lets versions differ between sessions.
+5. **Standing authority only with the section (decision 3).** Opt-in (recommended). Or make the baseline of decision 12 the lifecycle's default for every tracked repository, which changes when existing sessions stop.
+6. **The `Authority:` description line (decision 12).** One line on the issue or parent (recommended; it follows `Spec:` and `Lands in:`). Or keep run-level grants only in the brief, which loses them when a coordinator is replaced.
+7. **Defaults.** `Max workers` 4; seat TTL 60 minutes and maximum 12 hours; resource TTL 30 minutes.
+8. **Build order.** One release once the lease script exists (recommended). Or two: standing authority, the brief, and local resources first, which need no script, then the seat and shared resources.
+9. **This repository's own tracking.** The work has no GitHub issue yet, and the branch this draft sits on carries no issue number. `AGENTS.md` asks for both; whether to open one is your human partner's call.
+
+## Open before building
+
+None of these is run.
+
+1. **The lease script exists and meets the interface table.** Run `tests/test_agent_lease.py` against upstream's first build; settle the eight mismatches with harness-plugin's spec before it is built, since they are cheapest to change now.
+2. **Sandboxed writes under the git common directory.** From a linked worktree, in Codex's workspace-write sandbox and in a sandboxed Claude Code session, run a take. Upstream lists the Claude Code half as unverified. If Codex refuses, decision 16 applies to every Codex worker until a person allows the path, and the guide must say how.
+3. **Codex worktrees share the clone.** Confirm that worktrees the Codex app makes under `~/.codex/worktrees/` are linked worktrees of the user's clone, with the same `git rev-parse --git-common-dir`, and not separate clones.
+4. **Starting a worker from a skill.** In each agent, record which mechanisms a session running the skill can use to start a worker in its own worktree and read its last message, and which need a person. Decision 5 does not depend on the answer; the skill's wording does.
+5. **The upstream gate (mismatch 3).** In a scratch repository with both plugins installed, confirm a session of this plugin can take a `resource:` lease.
+6. **Git leaves the directory alone.** Confirm `git gc` and `git worktree prune` do not remove an unknown directory under the common directory.
+
+## Out of scope
+
+Hooks or any enforcement inside the agent; leases across clones or machines; a coordinator across repositories; a worker skill; item leases; any new Linear state, label, Document, or comment type; a run record of any kind; scheduling; CI templates; changes to `orient-spine`, `amend-spine`, the status Action, or the spine merge gate; and everything under "Left out, and why".
+
+## Deviations
+
+None recorded; implementation has not started.
