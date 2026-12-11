@@ -546,5 +546,82 @@ class CliDiffTest(unittest.TestCase):
                 self.assertTrue(result.stderr.strip())
 
 
+def proposals(text):
+    """What migration proposes by default: everything but a section whose absence is valid."""
+    return [d for d in cu.differences(text) if not (d.block is None and "absence is valid" in d.rows)]
+
+
+class ApplyTest(unittest.TestCase):
+    def test_no_ids_is_byte_identical(self):   # the spec's check 6
+        for version in RENDERED:
+            for text in (fixture(version), fixture(version).replace("\n", "\r\n"), fixture(version).rstrip("\n")):
+                self.assertEqual(cu.apply_ids(text, []).text, text)
+
+    def test_the_round_trip_reaches_the_current_template(self):   # the spec's checks 4 and 5
+        upgrade_map = cu.load_map()
+        for version in RENDERED:
+            installed = fixture(version)
+            applied = cu.apply_ids(installed, [d.id for d in proposals(installed)])
+            text = fill(applied.text)
+            self.assertEqual([d for d in proposals(text) if d.template is not None], [], version)
+            self.assertNotIn("\n\n\n", text, version)
+            for where, block in cu.walk(cu.parse(installed)):
+                if upgrade_map.is_value_line(where, block.label):
+                    self.assertIn(block.text, text, f"{version}: {block.label}")
+            contract = sa.parse_contract(text, "main")
+            self.assertEqual((len(contract.steps), contract.entry_branch), (1, "main"), version)
+
+    def test_unapproved_blocks_stay_byte_for_byte(self):
+        installed = fixture("0.8.0")
+        one = by_block(cu.differences(installed))[("Working conventions (every session)", "Repo links outlive branches")]
+        applied = cu.apply_ids(installed, [one.id])
+        self.assertEqual(applied.written, [one.id])
+        before = [b.raw for _, b in cu.walk(cu.parse(installed)) if b.label != "Repo links outlive branches"]
+        after = [b.raw for _, b in cu.walk(cu.parse(applied.text)) if b.label != "Repo links outlive branches"]
+        self.assertEqual(before, after)
+        self.assertIn(one.template, applied.text)
+
+    def test_an_absent_section_lands_where_the_template_has_it(self):
+        installed = fixture("0.6.0")
+        spec = next(d for d in cu.differences(installed) if d.section == "Publishing specs (to-spec)" and d.block is None)
+        names = [s.name for s in cu.parse(cu.apply_ids(installed, [spec.id]).text)]
+        self.assertEqual(names[names.index("Publishing specs (to-spec)") + 1], "Publishing tickets (to-tickets)")
+
+    def test_a_written_section_reports_its_placeholders(self):   # Review Focus 3
+        installed = fixture("0.1.0")
+        scope = next(d for d in cu.differences(installed) if d.section == "Completion scope and release stages")
+        applied = cu.apply_ids(installed, [scope.id])
+        self.assertEqual(applied.placeholders, ["RELEASE_TRACKING"])
+        value = next(d for d in cu.differences(fixture("0.7.0")) if d.block == "Repository property")
+        left = cu.apply_ids(fixture("0.7.0"), [value.id])
+        self.assertEqual((left.written, left.agent, left.text), ([], [value.id], fixture("0.7.0")))
+
+    def test_a_changed_text_refuses(self):   # Review Focus 5
+        installed = fixture("0.10.0")
+        found = by_block(cu.differences(installed))
+        flow = found[("Working conventions (every session)", "Status flow")]
+        other = found[("Working conventions (every session)", "Completion")]
+        edited = installed.replace(flow.installed, flow.installed.replace(" the ", " that ", 1))
+        with self.assertRaises(cu.StaleIds) as caught:
+            cu.apply_ids(edited, [other.id, flow.id, "nope-0000"])
+        self.assertEqual(caught.exception.ids, [flow.id, "nope-0000"])
+
+    def test_a_second_run_refuses(self):   # Review Focus 5
+        with tempfile.TemporaryDirectory() as tmp:
+            contract = pathlib.Path(tmp, "issue-tracker.md")
+            contract.write_text(fixture("0.9.0"))
+            ids = [d["id"] for d in json.loads(run("diff", str(contract)).stdout) if d["template"]][:3]
+            first = run("apply", str(contract), "--ids", *ids)
+            self.assertEqual((first.returncode, json.loads(first.stdout)["written"]), (0, ids))
+            written = contract.read_bytes()
+            second = run("apply", str(contract), "--ids", ",".join(ids))
+            self.assertEqual(second.returncode, 3)
+            for stale in ids:
+                self.assertIn(stale, second.stderr)
+            self.assertEqual(contract.read_bytes(), written)
+            self.assertEqual(run("apply", str(contract), "--ids").returncode, 0)
+            self.assertEqual(contract.read_bytes(), written)
+
+
 if __name__ == "__main__":
     unittest.main()

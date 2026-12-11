@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
-from typing import Iterator
+from typing import Iterator, Sequence
 
 ITEM = re.compile(r"([-*+]|\d+[.)])[ \t]+")
 BOLD_LEAD = re.compile(r"\*\*(.+?)\*\*")
@@ -590,14 +590,17 @@ def _absent_section(m: Map, path: str, section: Section) -> Difference:
     return found
 
 
-def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Section) -> list[Difference]:
-    """The differences between a template section and the installed section of the same name."""
-    tb, ib = _blocks(tsec), _blocks(isec)
+def _fixed(m: Map, path: str, b: Block) -> tuple[str, str | None] | None:
+    """A value line's or configured block's kind; these never pair by text."""
+    if m.is_value_line(path, b.label):
+        return "value line", b.label
+    return ("configured block", b.kind) if m.is_configured(path, b) else None
 
-    def fixed(b: Block) -> tuple[str, str | None] | None:   # value lines and configured blocks never pair by text
-        if m.is_value_line(path, b.label):
-            return "value line", b.label
-        return ("configured block", b.kind) if m.is_configured(path, b) else None
+
+def _partners(m: Map, path: str, tb: list[Block], ib: list[Block]) -> dict[int, int]:
+    """installed index -> template index for the blocks of one section."""
+    def fixed(b: Block) -> tuple[str, str | None] | None:
+        return _fixed(m, path, b)
 
     partner: dict[int, int] = {}   # installed index -> template index
     for j, t in enumerate(tb):     # a fixed block pairs with its like; a labelled one by label
@@ -611,6 +614,17 @@ def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Sect
     rest_t = [j for j, t in enumerate(tb) if j not in paired and not fixed(t)]
     for x, y in _align([ib[k] for k in rest_i], [tb[j] for j in rest_t]):
         partner[rest_i[x]] = rest_t[y]
+    return partner
+
+
+def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Section) -> list[Difference]:
+    """The differences between a template section and the installed section of the same name."""
+    tb, ib = _blocks(tsec), _blocks(isec)
+
+    def fixed(b: Block) -> tuple[str, str | None] | None:
+        return _fixed(m, path, b)
+
+    partner = _partners(m, path, tb, ib)
     paired = set(partner.values())
 
     found: list[tuple[tuple[int, int, int], Difference]] = []
@@ -729,6 +743,147 @@ def differences(installed: str, *, templates: Templates | None = None,
     return found
 
 
+class StaleIds(Exception):
+    """Approved ids that no longer resolve: the contract or the templates changed since diff ran."""
+
+    def __init__(self, ids: list[str]):
+        super().__init__("ids no longer resolve: " + ", ".join(ids))
+        self.ids = ids
+
+
+@dataclass
+class Applied:
+    text: str
+    written: list[str]           # ids written, in the order given
+    agent: list[str]             # approved ids the agent writes (value lines, configured blocks), in the order given
+    placeholders: list[str]      # names of every {{PLACEHOLDER}} in what was written, sorted, no repeats
+
+
+def _text(raw: str) -> str:
+    """A block's raw text without its separator, the trailing blank lines."""
+    lines = re.findall(r"[^\n]*\n|[^\n]+\Z", raw)
+    while lines and _blank(lines[-1]):
+        lines.pop()
+    return "".join(lines)
+
+
+def _offsets(sections: list[Section]) -> dict[int, int]:
+    """id() of every section and block -> where its raw text starts."""
+    at: dict[int, int] = {}
+    pos = 0
+
+    def visit(item: Block | Section) -> None:
+        nonlocal pos
+        at[id(item)] = pos
+        if isinstance(item, Section):
+            pos += len(item.head.raw) if item.head else 0
+            for child in item.items:
+                visit(child)
+        else:
+            pos += len(item.raw)
+
+    for s in sections:
+        visit(s)
+    return at
+
+
+def _tree(t: Templates, top: str) -> list[Section]:
+    """The template sections a path starting at top is compared against, as differences reads them."""
+    marker = next((k for k, v in SECTION_MARKERS.items() if v == top), None)
+    return parse({"WAYFINDING-SECTION": t.wayfinding, "SPINE-SECTION": t.spine}[marker] if marker else t.contract)
+
+
+def _at(sections: list[Section], names: list[str]) -> tuple[list[Section], Section | None]:
+    """The sibling sections of the last name, and its section if there is one."""
+    siblings, found = sections, None
+    for name in names:
+        if found is not None:
+            siblings = [s for s in found.items if isinstance(s, Section)]
+        found = next((s for s in siblings if s.name == name), None)
+        if found is None:
+            break
+    return siblings, found
+
+
+def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
+    """Write the approved units into an installed contract; every other byte stays as it is."""
+    t = kwargs.get("templates") or Templates.current()
+    m = kwargs["upgrade_map"] = kwargs.get("upgrade_map") or load_map()
+    found = differences(installed, **kwargs)
+    by_id = {d.id: d for d in found}
+    wanted = list(dict.fromkeys(ids))
+    stale = [i for i in wanted if i not in by_id]
+    if stale:
+        raise StaleIds(stale)
+    occurrence: dict[str, int] = {}   # identical installed texts in one section are told apart by order
+    seen: collections.Counter[tuple[str, str | None]] = collections.Counter()
+    for d in found:
+        occurrence[d.id] = seen[(d.section, d.installed)]
+        seen[(d.section, d.installed)] += 1
+
+    mine = parse(installed)
+    at = _offsets(mine)
+    bounds = set(at.values()) | {len(installed)}
+    nl = "\r\n" if "\r\n" in installed else "\n"
+    markers = {b.label: b for _, b in walk(mine) if b.kind == "marker" and b.label in SECTION_MARKERS}
+    edits: list[tuple[int, int, int, int, str]] = []   # start, end, insertions first, the diff's order, replacement
+    written, agent = [], []
+    for i in wanted:
+        d = by_id[i]
+        order = found.index(d)
+        if d.template is None and d.kind != "dropped":
+            agent.append(i)
+            continue
+        written.append(i)
+        new = (d.template or "").replace("\n", nl)
+        names = d.section.split(" > ")
+        if d.installed is not None:   # differs, replaced-run, dropped: the installed unit is in place
+            starts = [at[id(b)] for path, b in walk(mine) if b.text
+                      and (b is markers.get(d.block) if d.block in SECTION_MARKERS else path == d.section)
+                      and installed.startswith(d.installed, at[id(b)]) and at[id(b)] + len(d.installed) in bounds]
+            start = starts[occurrence[i] if d.block not in SECTION_MARKERS else 0]
+            if d.kind == "dropped":
+                edits.append((start, start + len(d.installed), 1, order, ""))
+                continue
+            old, new = _text(d.installed), _text(new)
+            if not old.endswith("\n") and new.endswith(nl):   # the file's missing final newline stays missing
+                new = new[:-len(nl)]
+            edits.append((start, start + len(old), 1, order, new))
+            continue
+        tparents, tsec = _at(_tree(t, names[0]), names)
+        iparents, isec = _at(mine, names)
+        if d.block is None:   # an absent section: before the next template section the contract has
+            later = tparents[[s.name for s in tparents].index(names[-1]) + 1:]
+            nxt = next((s for n in later for s in iparents if s.name == n.name), None)
+            if nxt is not None:
+                where = at[id(nxt)]
+            else:   # else at the end of its parent: the file, or the "##" section of a "###"
+                parent = _at(mine, names[:-1])[1] if len(names) > 1 else None
+                where = at[id(parent)] + len(parent.raw) if parent else len(installed)
+        else:   # an absent block: after the installed partner of the nearest earlier template block that has one
+            items = [b for b in tsec.items if isinstance(b, Block) and b.text]
+            tb, ib = _blocks(tsec), _blocks(isec)
+            partner = {j: ib[k] for k, j in _partners(m, d.section, tb, ib).items()}
+            where = at[id(isec)] + (len(isec.head.raw) if isec.head else 0)
+            for b in reversed(items[:next(n for n, b in enumerate(items) if b.raw == d.template)]):
+                anchor = (markers.get(b.label) if b.kind == "marker" and b.label in SECTION_MARKERS
+                          else partner.get(next(n for n, x in enumerate(tb) if x is b)))
+                if anchor is not None:
+                    where = at[id(anchor)] + len(anchor.raw)
+                    break
+        if where and installed[where - 1] != "\n":   # inserted at the end of a file without a final newline
+            new = nl + new
+        edits.append((where, where, 0, order, new))
+
+    out, pos = [], 0
+    for start, end, *_, new in sorted(edits):
+        out += [installed[pos:start], new]
+        pos = end
+    out.append(installed[pos:])
+    placeholders = sorted({p for e in edits for p in re.findall(r"\{\{([A-Z_]+)\}\}", e[-1])})
+    return Applied("".join(out), written, agent, placeholders)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -736,7 +891,24 @@ def main(argv: list[str] | None = None) -> int:
     record.add_argument("--history", action="store_true", help="also list every committed revision's wordings")
     diff = commands.add_parser("diff", help="print as JSON how a contract differs from the templates; writes nothing")
     diff.add_argument("contract", type=pathlib.Path)
+    apply = commands.add_parser("apply", help="write the approved differences into a contract, or nothing if any id is stale")
+    apply.add_argument("contract", type=pathlib.Path)
+    apply.add_argument("--ids", nargs="*", default=[], help="approved ids, separated by spaces or commas")
     args = parser.parse_args(argv)
+    if args.command == "apply":
+        ids = [i.strip() for arg in args.ids for i in arg.split(",") if i.strip()]
+        try:
+            text = args.contract.read_bytes().decode("utf-8")
+            applied = apply_ids(text, ids)
+            if applied.text != text:
+                args.contract.write_bytes(applied.text.encode("utf-8"))
+        except StaleIds as error:
+            print(f"apply: {args.contract}: {error}; nothing written, run diff again", file=sys.stderr)
+            return 3
+        except (OSError, UnicodeDecodeError, NotAContract, MapError) as error:
+            print(f"apply: {args.contract}: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps({"written": applied.written, "agent": applied.agent, "placeholders": applied.placeholders}))
     if args.command == "diff":
         try:
             found = differences(args.contract.read_bytes().decode("utf-8"))
