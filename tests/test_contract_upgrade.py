@@ -818,6 +818,8 @@ class MigrationSkillTest(unittest.TestCase):
 
     def test_written_sections_keep_no_placeholder(self):   # Review Focus 3
         self.assertIn("a contract never keeps an unfilled placeholder", self.execute)
+        self.assertIn("{{RELEASE_TRACKING}}", self.execute)
+        self.assertIn("`{{EXTRA_PROJECTS}}` from Extra work projects", self.execute)
 
     def test_retrofit_keeps_no_contract_text_route(self):
         for gone in ("- Lifecycle text:", "- Framework bindings:", "- to-spec binding:", "- Repository property:",
