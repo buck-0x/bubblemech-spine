@@ -797,8 +797,16 @@ class MigrationTest(unittest.TestCase):
         self.assertIn("non-completed state", body)
         self.assertIn("one manifest item", body)
         for sentence in ("Status flow", "Completion", "blocker rule", "Ready for Dev",
-                         "Closing the parent", "retirement trigger"):
+                         "Closing the parent", "retirement trigger",
+                         "Commit the spec file alone", "Repo links outlive branches",
+                         "Reconcile the Deviations section",
+                         "Team settings while release tracking is on", "Amend only at events",
+                         "Branches carry the identifier", "A to-spec parent is",
+                         "A release-scope issue's description carries",
+                         "A deployment record that is also the path's release record",
+                         "An implementation PR that merges", "Feature pattern"):
             self.assertIn(sentence, body)
+        self.assertIn("offered as an insertion so the rest of the section stays as it is", body)
         self.assertIn("a contract never carries a multi-row path without them", body)
         self.assertIn("{{DEFAULT_BRANCH}}", body)
 
@@ -924,7 +932,7 @@ class PackagingTest(unittest.TestCase):
                         walk(child)
 
             walk(data)
-            self.assertEqual(versions, ["0.11.0"] * (2 if name.endswith("marketplace.json") else 1), name)
+            self.assertEqual(versions, ["0.11.1"] * (2 if name.endswith("marketplace.json") else 1), name)
 
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())

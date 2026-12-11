@@ -2,12 +2,13 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
-## Unreleased
+## 0.11.1 (2026-12-11)
 
 - Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace, and re-copy `templates/home-block.agents.md` into any home repository that has the old block.
 - Rewrote the README as an overview. Reference material moved to `docs/guide.md` and the acceptance scenarios to `tests/README.md`.
 - Added the BubbleMech plugin icon for both agents and a README header.
 - Added `CONTRIBUTING.md`, `SECURITY.md`, this changelog, issue and pull request templates, and a CI workflow that runs the unit tests.
+- Migration's promotion path set now names ten blocks that 0.9.0 reworded or added: the to-spec "Commit the spec file alone" step, "Repo links outlive branches", Retiring's "Reconcile the Deviations section" step, the Spine section's "Amend only at events" bullet, the Team settings paragraph, the "A to-spec parent is" definition, two Entry evidence paragraphs, the Closure route's "An implementation PR that merges" bullet, and the Feature pattern paragraph. It also says which bullet holds the blocker rule. The lifecycle skill no longer describes a contract by plugin version. ([#27](https://github.com/buck-0x/bubblemech-spine/pull/27))
 
 ## 0.11.0 (2026-12-09)
 

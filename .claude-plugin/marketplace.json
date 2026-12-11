@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "Marketplace for the bubblemech-spine plugin: track agent work in Linear from any skill framework.",
-    "version": "0.11.0"
+    "version": "0.11.1"
   },
   "plugins": [
     {
       "name": "bubblemech-spine",
       "source": "./",
       "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills.",
-      "version": "0.11.0",
+      "version": "0.11.1",
       "author": {
         "name": "Brad Weiers"
       },
