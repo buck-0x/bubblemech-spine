@@ -2,6 +2,13 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.12.0 (2026-12-11)
+
+- Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`.
+- A feature set is approved whole and written as whole blocks. A block in local wording is kept unless it is approved on its own line.
+- The cross-repository set is no longer applied clause by clause.
+- Migration's contract-text step needs `python3` 3.10 or later.
+
 ## 0.11.1 (2026-12-11)
 
 - Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace, and re-copy `templates/home-block.agents.md` into any home repository that has the old block.
