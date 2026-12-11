@@ -7,13 +7,16 @@ installed into a consuming repository. Standard library only; Python 3.10 or new
 from __future__ import annotations
 
 import argparse
+import collections
+import difflib
 import functools
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Iterator
 
 ITEM = re.compile(r"([-*+]|\d+[.)])[ \t]+")
@@ -34,6 +37,8 @@ KINDS = ("feature set", "decline literal", "value line", "configured block", "ab
          "never rewrite", "flagged", "runtime guard")
 CHECKED = ("decline literal", "value line", "configured block", "absence is valid")
 CROSS = "cross-repository text"
+SECTION_MARKERS = {"WAYFINDING-SECTION": "Wayfinding operations", "SPINE-SECTION": "Spine"}
+THRESHOLD = 0.4
 
 
 @dataclass
@@ -504,13 +509,236 @@ def record_wordings(path: pathlib.Path = KNOWN, history: bool = False) -> int:
             out.write(("\n" if old and not old.endswith(b"\n") else "") + "".join(d + "\n" for d in new))
     return len(new)
 
+class NotAContract(Exception):
+    """The text carries none of the contract template's structure."""
+
+
+@dataclass
+class Difference:
+    id: str
+    section: str                 # "Working conventions (every session)", "A > B" for a "###" section
+    block: str | None            # name_of the template block (the installed one when dropped); None for a whole section
+    kind: str                    # absent | differs | replaced-run | dropped
+    wording: str | None          # known | unknown for the installed text; None when absent
+    rows: list[str]
+    added: int                   # words
+    removed: int
+    installed: str | None
+    template: str | None         # None for a value line or a configured block
+    lacks: list[str]
+
+
+def _blocks(section: Section) -> list[Block]:
+    """A section's own blocks with text, the section markers left out (they are matched anywhere)."""
+    return [b for b in section.items if isinstance(b, Block) and b.text
+            and not (b.kind == "marker" and b.label in SECTION_MARKERS)]
+
+
+def _words(block: Block) -> list[str]:
+    return (block.text[ITEM.match(block.text).end():] if block.kind == "item" else block.text).split()
+
+
+def _align(a: list[Block], b: list[Block]) -> list[tuple[int, int]]:
+    """The order-keeping pairs of a and b with the greatest total similarity, each at THRESHOLD or above."""
+    sim = [[difflib.SequenceMatcher(None, _words(x), _words(y), autojunk=False).ratio() for y in b] for x in a]
+    best = [[0.0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in reversed(range(len(a))):
+        for j in reversed(range(len(b))):
+            pair = best[i + 1][j + 1] + sim[i][j] if sim[i][j] >= THRESHOLD else -1.0
+            best[i][j] = max(pair, best[i + 1][j], best[i][j + 1])
+    pairs, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        if sim[i][j] >= THRESHOLD and best[i][j] == best[i + 1][j + 1] + sim[i][j]:
+            pairs.append((i, j))
+            i, j = i + 1, j + 1
+        elif best[i][j] == best[i + 1][j]:
+            i += 1
+        else:
+            j += 1
+    return pairs
+
+
+def _difference(m: Map, section: str, block: str | None, kind: str, wording: str | None,
+                installed: str | None, template: str | None, names: list[str], shown: bool = True) -> Difference:
+    """names are the block names whose rows and phrases apply; shown is False for a value line or configured block."""
+    a, b = normalise(installed or "").split(), normalise(template or "").split()
+    same = sum(size for *_, size in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
+    rows = list(dict.fromkeys(r for n in names for r in m.rows_for(section, n)))
+    lacks = []
+    if installed is not None:
+        flat = " ".join(installed.split())
+        phrases = dict.fromkeys(p for n in names for p in m.phrases_for(section, n))
+        lacks = [p for p in phrases if " ".join(p.split()) not in flat]
+    return Difference("", section, block, kind, wording, rows, len(b) - same, len(a) - same,
+                      installed, template if shown else None, lacks)
+
+
+def _set_rows(m: Map, path: str, section: Section) -> list[str]:
+    """The rows of a whole section: its own, and every set that lists a block inside it."""
+    out = list(m.rows_for(path, ""))
+    for item in section.items:
+        if isinstance(item, Section):
+            out += _set_rows(m, f"{path} > {item.name}", item)
+        elif item.text:
+            out += [r for r in m.rows_for(path, name_of(item)) if r.startswith("set: ")]
+    return list(dict.fromkeys(out))
+
+
+def _absent_section(m: Map, path: str, section: Section) -> Difference:
+    return _difference(m, path, None, "absent", None, None, section.raw, [""])
+
+
+def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Section) -> list[Difference]:
+    """The differences between a template section and the installed section of the same name."""
+    tb, ib = _blocks(tsec), _blocks(isec)
+
+    def fixed(b: Block) -> tuple[str, str | None] | None:   # value lines and configured blocks never pair by text
+        if m.is_value_line(path, b.label):
+            return "value line", b.label
+        return ("configured block", b.kind) if m.is_configured(path, b) else None
+
+    partner: dict[int, int] = {}   # installed index -> template index
+    for j, t in enumerate(tb):     # a fixed block pairs with its like; a labelled one by label
+        key = fixed(t) or (t.label and ("label", t.label))
+        k = next((k for k, b in enumerate(ib) if key and k not in partner
+                  and (fixed(b) or (b.label and ("label", b.label))) == key), None)
+        if k is not None:
+            partner[k] = j
+    paired = set(partner.values())
+    rest_i = [k for k, b in enumerate(ib) if k not in partner and not fixed(b)]
+    rest_t = [j for j, t in enumerate(tb) if j not in paired and not fixed(t)]
+    for x, y in _align([ib[k] for k in rest_i], [tb[j] for j in rest_t]):
+        partner[rest_i[x]] = rest_t[y]
+    paired = set(partner.values())
+
+    found: list[tuple[tuple[int, int, int], Difference]] = []
+    for k, j in partner.items():
+        b, t = ib[k], tb[j]
+        if not fixed(t) and normalise(b.text) != normalise(t.text):
+            wording = "known" if wording_hash(b.text) in known else "unknown"
+            found.append(((j, 0, 0), _difference(m, path, name_of(t), "differs", wording, b.raw, t.raw, [name_of(t)])))
+
+    def runs(indices: list[int]) -> list[list[int]]:
+        out: list[list[int]] = []
+        for n in indices:
+            if out and out[-1][-1] == n - 1:
+                out[-1].append(n)
+            else:
+                out.append([n])
+        return out
+
+    absent = {run[0] - 1: run for run in runs([j for j in range(len(tb)) if j not in paired and not fixed(tb[j])])}
+    dropped = [k for k in range(len(ib)) if k not in partner and not fixed(ib[k]) and wording_hash(ib[k].text) in known]
+    for run in runs(dropped):
+        before = partner.get(run[0] - 1, -1 if run[0] == 0 else None)
+        if before in absent:   # the template replaced this run with another at the same place
+            trun = absent.pop(before)
+            t = tb[trun[0]]
+            found.append(((trun[0], 0, 0), _difference(
+                m, path, name_of(t), "replaced-run", "known", "".join(ib[k].raw for k in run),
+                "".join(tb[j].raw for j in trun), [name_of(tb[j]) for j in trun])))
+            continue
+        for k in run:   # after the template partner of the nearest paired block before it
+            after = next((partner[p] for p in reversed(range(k)) if p in partner), -1)
+            found.append(((after, 1, k), _difference(m, path, name_of(ib[k]), "dropped", "known", ib[k].raw, None,
+                                                     [name_of(ib[k])])))
+    for j in [j for run in absent.values() for j in run] + [j for j in range(len(tb)) if j not in paired and fixed(tb[j])]:
+        t = tb[j]
+        found.append(((j, 0, 0), _difference(m, path, name_of(t), "absent", None, None, t.raw, [name_of(t)],
+                                             shown=not fixed(t))))
+    out = [d for _, d in sorted(found, key=lambda pair: pair[0])]
+
+    for child in (s for s in tsec.items if isinstance(s, Section)):
+        mine = next((s for s in isec.items if isinstance(s, Section) and s.name == child.name), None)
+        where = f"{path} > {child.name}"
+        out += _compare(m, known, where, child, mine) if mine else [_absent_section(m, where, child)]
+    return out
+
+
+def _template_origin(isec: Section, tsec: Section, known: frozenset[str]) -> bool:
+    """The installed section's opening block is a known wording, or begins with the template's first sentence."""
+    opening = next((b for b in isec.items if isinstance(b, Block) and b.text), None)
+    if opening is None:
+        return False
+    first = re.match(r".+?\.(?=\s|$)", normalise(_blocks(tsec)[0].text))
+    return wording_hash(opening.text) in known or bool(first and normalise(opening.text).startswith(first[0]))
+
+
+def _ids(found: list[Difference]) -> None:
+    def initials(name: str) -> str:
+        return "".join(w[0] for w in re.sub(r"\([^)]*\)", " ", name).lower().split() if w[0].isalnum())
+
+    bases, digests = [], []
+    for d in found:
+        path = d.section.split(" > ")
+        head = "intro" if d.section == "(intro)" else "-".join(initials(p) for p in path)
+        words = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in (d.block or "").split()[:2]]
+        middle = "-".join(w for w in words if w) if d.block is not None else ""
+        bases.append(f"{head}-{middle or 'section'}-")
+        joined = "\0".join((d.section, d.block or "", d.installed or "", d.template or ""))
+        digests.append(hashlib.sha256(joined.encode()).hexdigest())
+    ids = [b + h[:4] for b, h in zip(bases, digests)]
+    size = 4
+    while len(set(ids)) < len(ids) and size < 64:   # lengthen only the ids that clash
+        size += 1
+        seen = collections.Counter(ids)
+        ids = [b + h[:size] if seen[i] > 1 else i for i, b, h in zip(ids, bases, digests)]
+    for d, i in zip(found, ids):
+        d.id = i
+
+
+def differences(installed: str, *, templates: Templates | None = None,
+                upgrade_map: Map | None = None, known: frozenset[str] | None = None) -> list[Difference]:
+    """Every difference between an installed contract and the templates, in the template's order."""
+    t = templates or Templates.current()
+    m = upgrade_map or load_map()
+    known = load_known() if known is None else known
+    mine, theirs = parse(installed), parse(t.contract)
+    markers = {b.label: b for _, b in walk(mine) if b.kind == "marker" and b.label in SECTION_MARKERS}
+    if not ({s.name for s in mine[1:]} & {s.name for s in theirs[1:]} or "WAYFINDING-SECTION" in markers):
+        raise NotAContract("neither the WAYFINDING-SECTION marker nor any '##' heading of the contract template")
+    bodies = {"WAYFINDING-SECTION": t.wayfinding, "SPINE-SECTION": t.spine}
+    found: list[Difference] = []
+    for tsec in theirs:
+        isec = next((s for s in mine if s.name == tsec.name), None)
+        if isec is None:
+            found.append(_absent_section(m, tsec.name, tsec))
+            continue
+        found += _compare(m, known, tsec.name, tsec, isec)
+        for marker in (b for b in tsec.items if isinstance(b, Block) and b.kind == "marker" and b.label in bodies):
+            name = SECTION_MARKERS[marker.label]
+            body = next(s for s in parse(bodies[marker.label]) if s.name == name)
+            installed_section = next((s for s in mine if s.name == name), None)
+            if installed_section is not None:   # the section stands for the marker; a hand-rolled one is left alone
+                if _template_origin(installed_section, body, known):
+                    found += _compare(m, known, name, body, installed_section)
+                continue
+            old = markers.get(marker.label)
+            if old is not None and normalise(old.text) != normalise(marker.text):
+                wording = "known" if wording_hash(old.text) in known else "unknown"
+                found.append(_difference(m, tsec.name, marker.label, "differs", wording, old.raw, marker.raw,
+                                         [marker.label]))
+            elif old is None and marker.label == "SPINE-SECTION":
+                found.append(_difference(m, tsec.name, marker.label, "absent", None, None, marker.raw, [marker.label]))
+    _ids(found)
+    return found
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     record = commands.add_parser("record-wordings", help="list every current template wording in " + KNOWN.name)
     record.add_argument("--history", action="store_true", help="also list every committed revision's wordings")
+    diff = commands.add_parser("diff", help="print as JSON how a contract differs from the templates; writes nothing")
+    diff.add_argument("contract", type=pathlib.Path)
     args = parser.parse_args(argv)
+    if args.command == "diff":
+        try:
+            found = differences(args.contract.read_bytes().decode("utf-8"))
+        except (OSError, UnicodeDecodeError, NotAContract, MapError) as error:
+            print(f"diff: {args.contract}: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps([asdict(d) for d in found], indent=2))
     if args.command == "record-wordings":
         try:
             added = record_wordings(history=args.history)

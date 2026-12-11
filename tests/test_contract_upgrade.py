@@ -357,5 +357,168 @@ class KnownWordingsTest(unittest.TestCase):
                       (ROOT / "AGENTS.md").read_text())
 
 
+def by_block(found):
+    return {(d.section, d.block): d for d in found}
+
+
+def with_sections(text, spine=None, wayfinding=None):
+    """Put a section where its marker is, as setup-spine and the wayfinding setup do."""
+    for marker, body in (("<!-- SPINE-SECTION", spine), ("<!-- WAYFINDING-SECTION", wayfinding)):
+        if body is not None:
+            text = re.sub(rf"(?m)^{re.escape(marker)}.*\n", lambda m: body, text, count=1)
+    return text
+
+
+class DifferTest(unittest.TestCase):
+    def test_the_current_template_has_no_differences(self):
+        self.assertEqual(cu.differences(CURRENT), [])
+        both = with_sections(CURRENT, SPINE.read_text(), WAYFINDING.read_text())
+        self.assertEqual(cu.differences(both), [])
+        self.assertEqual(cu.differences(both.replace("\n", "\r\n")), [])
+
+    def test_a_rendered_fixture_holds_only_known_wordings(self):
+        found = cu.differences(fixture("0.10.0"))
+        self.assertTrue(found)
+        self.assertFalse([d.block for d in found if d.wording == "unknown"])
+        new = by_block(found)[("Publishing tickets (to-tickets)", "Tickets that land in another repository")]
+        self.assertEqual((new.kind, new.wording, new.installed, new.removed), ("absent", None, None, 0))
+        self.assertEqual(new.rows, ["set: cross-repository text"])
+        self.assertEqual(len([d for d in found if d.template is not None]), 20)   # 18 set members and the two markers
+        flow = by_block(found)[("Working conventions (every session)", "Status flow")]
+        self.assertEqual((flow.kind, flow.wording), ("differs", "known"))
+        self.assertTrue({"set: promotion path text", "set: completion scope text", "set: cross-repository text",
+                         "literal: SYNC-TODO: status flow repair sentence not installed"} <= set(flow.rows))
+        self.assertEqual(flow.lacks, ["under a cross-repository parent a PR names its own issue and nothing else"])
+
+    def test_an_absent_section_is_one_unit(self):
+        found = cu.differences(fixture("0.1.0"))
+        scope = [d for d in found if d.section.startswith("Completion scope and release stages")]
+        self.assertEqual([(d.block, d.kind) for d in scope], [(None, "absent")])
+        self.assertTrue(scope[0].template.startswith("## Completion scope and release stages\n"))
+        self.assertIn("### Closure route", scope[0].template)
+        self.assertTrue({"set: completion scope text", "set: cross-repository text"} <= set(scope[0].rows))
+        path = [d for d in found if d.section == "Promotion path"]
+        self.assertEqual([(d.block, d.kind) for d in path], [(None, "absent")])
+        self.assertIn("absence is valid", path[0].rows)
+
+    def test_value_lines_and_configured_blocks_are_present_or_absent(self):
+        found = cu.differences(fixture("0.7.0"))
+        absent = {d.block for d in found if "value line" in d.rows}
+        self.assertEqual(absent, {"Shared with other repositories", "Also works issues from", "Repository property"})
+        self.assertTrue(all(d.kind == "absent" and d.template is None for d in found if "value line" in d.rows))
+        renamed = fixture("0.10.0").replace("- Team: `ENG`", "- Team: `OPS`")
+        renamed = renamed.replace("| `main` | the change has reached `main` |", "| `trunk` | the change has reached `trunk` |", 1)   # the fenced example holds the same row
+        self.assertEqual(renamed.count("`OPS`") + renamed.count("`trunk`"), 3)
+        self.assertEqual([d.id for d in cu.differences(renamed)], [d.id for d in cu.differences(fixture("0.10.0"))])
+
+    def test_configured_items_are_left_out_of_pairing(self):   # decision 7; Review Focus 4
+        text = CURRENT.replace("- (no overrides)\n", "- `needs-info`: `waiting`\n- Ask before closing.\n")
+        self.assertEqual(cu.differences(text), [])
+
+    def test_a_local_wording_is_shown_and_a_local_addition_is_not(self):   # Review Focus 4
+        added = CURRENT.replace("- **Trust Linear, not memory", "- **House rule:** ask Dana first.\n- **Trust Linear, not memory", 1)
+        self.assertNotEqual(added, CURRENT)
+        self.assertEqual(cu.differences(added), [])
+        edited = CURRENT.replace("**Repo links outlive branches:**", "**Repo links outlive branches:** Ask first.", 1)
+        (only,) = cu.differences(edited)
+        self.assertEqual((only.block, only.kind, only.wording), ("Repo links outlive branches", "differs", "unknown"))
+        self.assertIn("Ask first.", only.installed)
+        self.assertEqual(only.rows, ["set: promotion path text"])
+
+    def test_labelled_blocks_pair_whatever_their_order(self):   # decisions 7 and 9
+        work = section(cu.parse(CURRENT), "Working conventions (every session)")
+        first, second = [b for b in work.items if isinstance(b, cu.Block)][:2]
+        swapped = CURRENT.replace(first.raw + second.raw, second.raw + first.raw)
+        self.assertNotEqual(swapped, CURRENT)
+        self.assertEqual(cu.differences(swapped), [])
+
+    def test_an_unlabelled_block_pairs_by_similarity(self):   # decision 7
+        current = cu.Templates.current()
+        opening = "Spec and plan files live in the repo only while their work is in flight"
+        reworded = current.contract.replace(opening, "Spec and plan files stay in the repo only while their work is in flight", 1)
+        (only,) = cu.differences(CURRENT, templates=cu.Templates(reworded, current.spine, current.wayfinding))
+        self.assertEqual((only.section, only.kind, only.wording), ("Retiring specs and plans", "differs", "known"))
+        self.assertEqual((only.added, only.removed), (1, 1))
+
+    def test_a_dropped_block_and_a_replaced_run(self):
+        current = cu.Templates.current()
+        bullet = next(b for _, b in cu.walk(cu.parse(current.contract)) if b.label == "Trust Linear, not memory")
+        without = cu.Templates(current.contract.replace(bullet.raw, ""), current.spine, current.wayfinding)
+        (dropped,) = cu.differences(CURRENT, templates=without)
+        self.assertEqual((dropped.kind, dropped.wording, dropped.template), ("dropped", "known", None))
+        swapped = cu.Templates(current.contract.replace(bullet.raw, "- Entirely different words about nothing shared here.\n"),
+                               current.spine, current.wayfinding)
+        (run_,) = cu.differences(CURRENT, templates=swapped)
+        self.assertEqual(run_.kind, "replaced-run")
+        self.assertIn("Trust Linear, not memory", run_.installed)
+
+    def test_nothing_inside_a_hand_rolled_section_is_proposed(self):   # decisions 3 and 38
+        text = with_sections(fixture("0.10.0"),
+                             spine="## Spine\n\nOur own spine rules.\n\n- **Amend only at events** by asking Dana.\n\n",
+                             wayfinding="## Wayfinding operations\n\nOurs.\n\n### The map\n\n- One issue.\n\n")
+        found = cu.differences(text)
+        self.assertFalse([d for d in found if d.section.split(" > ")[0] in ("Spine", "Wayfinding operations")])
+        self.assertFalse([d for d in found if d.block in ("SPINE-SECTION", "WAYFINDING-SECTION")])
+
+    def test_a_template_origin_section_is_compared_by_block(self):
+        before_rename = SPINE.read_text().replace("(bubblemech-spine plugin)", "(linear-tracking plugin)")
+        self.assertNotEqual(before_rename, SPINE.read_text())
+        (only,) = cu.differences(with_sections(CURRENT, spine=before_rename))
+        self.assertEqual((only.section, only.block, only.kind, only.wording),
+                         ("Spine", "Read it via orientation", "differs", "known"))
+
+    def test_markers(self):
+        bare = re.sub(r"(?m)^<!-- (SPINE|WAYFINDING)-SECTION.*\n\n", "", CURRENT)
+        self.assertEqual([(d.block, d.kind) for d in cu.differences(bare)], [("SPINE-SECTION", "absent")])
+        marker = {text: next(line for line in text.splitlines() if line.startswith("<!-- SPINE-SECTION"))
+                  for text in (CURRENT, fixture("0.10.0"))}
+        old = CURRENT.replace(marker[CURRENT], marker[fixture("0.10.0")])
+        self.assertNotEqual(old, CURRENT)
+        self.assertEqual([(d.block, d.kind, d.wording) for d in cu.differences(old)], [("SPINE-SECTION", "differs", "known")])
+
+    def test_lacks_reads_through_hard_wrapping(self):   # Review Focus 2
+        key = ("Working conventions (every session)", "Status flow")
+        self.assertIn("Status repaired to", by_block(cu.differences(fixture("0.8.0")))[key].lacks)
+        base = by_block(cu.differences(fixture("0.10.0")))[key]
+        wrapped = fixture("0.10.0").replace(base.installed, base.installed.replace("Status repaired to", "Status repaired\n  to"))
+        self.assertNotEqual(wrapped, fixture("0.10.0"))
+        flow = by_block(cu.differences(wrapped))[key]
+        self.assertEqual(flow.wording, "known")
+        self.assertNotIn("Status repaired to", flow.lacks)
+
+    def test_an_id_follows_both_texts(self):
+        found = cu.differences(fixture("0.10.0"))
+        ids = [d.id for d in found]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4,}", i) for i in ids))
+        flow = by_block(found)[("Working conventions (every session)", "Status flow")]
+        self.assertTrue(flow.id.startswith("wc-status-flow-"))
+        self.assertEqual(flow.id, by_block(cu.differences(fixture("0.10.0")))[("Working conventions (every session)", "Status flow")].id)
+        edited = fixture("0.10.0").replace(flow.installed, flow.installed.replace(" the ", " that ", 1))
+        self.assertNotIn(flow.id, [d.id for d in cu.differences(edited)])
+
+
+class CliDiffTest(unittest.TestCase):
+    def test_diff_prints_json_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            contract = pathlib.Path(tmp, "issue-tracker.md")
+            contract.write_text(fixture("0.9.0"))
+            result = run("diff", str(contract))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            objects = json.loads(result.stdout)
+            self.assertEqual(set(objects[0]), {"id", "section", "block", "kind", "wording", "rows",
+                                               "added", "removed", "installed", "template", "lacks"})
+            self.assertEqual(contract.read_text(), fixture("0.9.0"))
+
+    def test_diff_refuses_what_is_not_a_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            other = pathlib.Path(tmp, "notes.md")
+            other.write_text("# Notes\n\nNothing like a tracker contract.\n")
+            for target in (other, pathlib.Path(tmp, "missing.md")):
+                result = run("diff", str(target))
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertTrue(result.stderr.strip())
+
+
 if __name__ == "__main__":
     unittest.main()
