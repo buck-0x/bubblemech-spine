@@ -757,5 +757,81 @@ class SetTest(unittest.TestCase):
         self.assertIn("Stale-copy check", absent_members("0.8.0"))
 
 
+MIGRATE = ROOT / "skills/migrate-linear-tracking/SKILL.md"
+RETROFIT = ROOT / "references/migrate-retrofit.md"
+CONTRACT_TEXT_LITERALS = [
+    "SYNC-TODO: target repository text not installed", "SYNC-TODO: folder project text not installed",
+    "SYNC-TODO: completion scope section not installed", "SYNC-TODO: to-spec binding not installed",
+    "SYNC-TODO: PR review contract guidance not upgraded", "SYNC-TODO: status flow repair sentence not installed",
+    "SYNC-TODO: promotion path not configured", "SYNC-TODO: spine merge-gate guidance not upgraded"]
+
+
+def part(text, start, end):
+    return text[text.index(start):text.index(end)]
+
+
+class MigrationSkillTest(unittest.TestCase):
+    def setUp(self):
+        self.skill = MIGRATE.read_text()
+        self.inventory = part(self.skill, "## 2. Inventory", "## 3. Confirm")
+        self.confirm = part(self.skill, "## 3. Confirm", "## 4. Execute")
+        self.execute = part(self.skill, "## 4. Execute", "## 5. Report")
+        self.report = part(self.skill, "## 5. Report", "## Common Mistakes")
+        self.retrofit = RETROFIT.read_text()
+
+    def test_inventory_runs_diff_and_execute_runs_apply(self):
+        self.assertIn("python3 <plugin>/scripts/contract_upgrade.py diff docs/agents/issue-tracker.md", self.inventory)
+        self.assertIn("python3 <plugin>/scripts/contract_upgrade.py apply docs/agents/issue-tracker.md --ids", self.execute)
+        self.assertNotIn("clause by clause", self.skill)
+        self.assertIn("return to Confirm", self.execute)
+
+    def test_missing_interpreter_is_reported(self):
+        self.assertEqual(self.skill.count("SYNC-TODO: contract text not compared (python3 3.10 or later not found)"), 1)
+        self.assertIn("never fall back to comparing by eye", self.inventory)
+
+    def test_confirm_points_at_the_map(self):
+        self.assertIn("references/contract-upgrade.md", self.confirm)
+        for literal in CONTRACT_TEXT_LITERALS[:-1]:
+            self.assertNotIn(literal, self.skill, literal)
+        self.assertEqual(self.skill.count(CONTRACT_TEXT_LITERALS[-1]), 1)   # the hand-rolled Spine lane keeps its own
+        self.assertNotIn(CONTRACT_TEXT_LITERALS[-1], self.confirm)
+        for literal in ("SYNC-TODO: status Action not installed", "SYNC-TODO: status Action files not refreshed"):
+            self.assertEqual(self.confirm.count(literal), 1, literal)
+        for phrase in ("defaults to keep", "one confirmation", "names its other sets", "merge-gate wording arrives with"):
+            self.assertIn(phrase, self.confirm)
+
+    def test_report_keeps_the_three_cross_repository_lines(self):
+        for line in ("SYNC-TODO: cross-repository text not installed",
+                     "SYNC-TODO: cross-repository text incomplete (<section> not installed)",
+                     "SYNC-TODO: cross-repository text incomplete (<clause> not placed)"):
+            self.assertEqual(self.report.count(line), 1, line)
+        self.assertIn("left in local wording", self.report)
+
+    def test_no_folder_file_without_its_set(self):
+        self.assertIn("a folder file never lands without it", self.confirm)
+        self.assertIn("no member of the set absent", self.confirm)
+
+    def test_hand_rolled_spine_keeps_its_insertions(self):   # decision 38
+        body = part(self.skill, "**Spine merge gate, when a spine exists.**", "**Promotion path and status Action, every lane.**")
+        for phrase in ("hand-rolled", "only on GitHub Enterprise", "for this repository", "references/contract-upgrade.md"):
+            self.assertIn(phrase, body)
+
+    def test_written_sections_keep_no_placeholder(self):   # Review Focus 3
+        self.assertIn("a contract never keeps an unfilled placeholder", self.execute)
+
+    def test_retrofit_keeps_no_contract_text_route(self):
+        for gone in ("- Lifecycle text:", "- Framework bindings:", "- to-spec binding:", "- Repository property:",
+                     "- PR review:", "- Status flow repair:", "**Target-repository text.**", "**Folder project text.**",
+                     "**Cross-repository text.**", "**Overlapping edit sets:**", "0.6.0 or earlier", "retirement trigger"):
+            self.assertNotIn(gone, self.retrofit, gone)
+        for literal in CONTRACT_TEXT_LITERALS:
+            self.assertNotIn(literal, self.retrofit, literal)
+            if literal != CONTRACT_TEXT_LITERALS[-1]:
+                self.assertEqual(reference_text().count(literal), 1, literal)
+        for kept in ("- Status Action:", "- Landing order:", "- Status Action files:", "- Wayfinding closed-ness:",
+                     "- Promotion path:", "branch-specific merge rule", "{{DEFAULT_BRANCH}}", "references/contract-upgrade.md"):
+            self.assertIn(kept, self.retrofit, kept)
+
+
 if __name__ == "__main__":
     unittest.main()
