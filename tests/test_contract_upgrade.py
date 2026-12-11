@@ -341,6 +341,16 @@ class KnownWordingsTest(unittest.TestCase):
             empty.write_text("")
             self.assertGreater(cu.record_wordings(empty), 100)
 
+    def test_a_list_without_a_final_newline_stays_whole(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = pathlib.Path(tmp, "known.txt")
+            copy.write_text("\n".join(cu.KNOWN.read_text().splitlines()[:-1]))
+            self.assertEqual(cu.record_wordings(copy), 1)
+            text = copy.read_text()
+            self.assertTrue(all(re.fullmatch(r"[0-9a-f]{64}", line) for line in text.splitlines()))
+            self.assertTrue(text.endswith("\n"))
+            self.assertEqual(cu.load_known(copy), cu.load_known())
+
     def test_agents_file_names_the_command(self):
         self.assertIn("After editing a template, run `python3 scripts/contract_upgrade.py record-wordings` and commit "
                       "`scripts/known-wordings.txt`; the test suite fails when a current block is missing from the list.",

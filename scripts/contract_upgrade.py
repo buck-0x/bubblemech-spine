@@ -499,8 +499,9 @@ def record_wordings(path: pathlib.Path = KNOWN, history: bool = False) -> int:
                     known.add(digest)
                     new.append(digest)
     if new:
+        old = path.read_bytes() if path.exists() else b""
         with path.open("a") as out:
-            out.write("".join(d + "\n" for d in new))
+            out.write(("\n" if old and not old.endswith(b"\n") else "") + "".join(d + "\n" for d in new))
     return len(new)
 
 
