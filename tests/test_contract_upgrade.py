@@ -310,5 +310,42 @@ class MapTest(unittest.TestCase):
                     cu.load_map(broken)
 
 
+class KnownWordingsTest(unittest.TestCase):
+    def listed(self, text):
+        known, upgrade_map = cu.load_known(), cu.load_map()
+        return [(where, cu.name_of(b)) for where, b in cu.walk(cu.parse(text))
+                if not upgrade_map.is_value_line(where, b.label) and cu.wording_hash(b.text) not in known]
+
+    def test_every_current_block_is_listed(self):
+        for path in (TEMPLATE, SPINE, WAYFINDING):
+            self.assertEqual(self.listed(path.read_text()), [], path)
+
+    def test_every_fixture_block_is_listed(self):
+        # A fixture is an old template with values filled; only blocks that carried a value differ.
+        for version, rev in RENDERED.items():
+            unknown = self.listed(fixture(version))
+            self.assertEqual([n for n in unknown if n != ("Promotion path", '"| Step | Reached when |"')], [], version)
+
+    def test_the_list_is_flat_and_has_no_repeats(self):
+        lines = cu.KNOWN.read_text().splitlines()
+        self.assertTrue(all(re.fullmatch(r"[0-9a-f]{64}", line) for line in lines))
+        self.assertEqual(len(lines), len(set(lines)))
+
+    def test_record_wordings_is_safe_to_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = pathlib.Path(tmp, "known.txt")
+            copy.write_bytes(cu.KNOWN.read_bytes())
+            self.assertEqual(cu.record_wordings(copy), 0)
+            self.assertEqual(copy.read_bytes(), cu.KNOWN.read_bytes())
+            empty = pathlib.Path(tmp, "empty.txt")
+            empty.write_text("")
+            self.assertGreater(cu.record_wordings(empty), 100)
+
+    def test_agents_file_names_the_command(self):
+        self.assertIn("After editing a template, run `python3 scripts/contract_upgrade.py record-wordings` and commit "
+                      "`scripts/known-wordings.txt`; the test suite fails when a current block is missing from the list.",
+                      (ROOT / "AGENTS.md").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

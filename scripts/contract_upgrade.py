@@ -6,10 +6,13 @@ installed into a consuming repository. Standard library only; Python 3.10 or new
 """
 from __future__ import annotations
 
+import argparse
 import functools
 import hashlib
 import pathlib
 import re
+import subprocess
+import sys
 from dataclasses import dataclass, field
 from typing import Iterator
 
@@ -24,6 +27,8 @@ CODE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 PLUGIN = pathlib.Path(__file__).resolve().parents[1]
 REFERENCE = PLUGIN / "references/contract-upgrade.md"
 CLAUSES = PLUGIN / "references/cross-repo.md"
+KNOWN = PLUGIN / "scripts/known-wordings.txt"
+TEMPLATE_FILES = ("issue-tracker.linear.md", "spine-section.linear.md", "wayfinding-section.linear.md")
 MAP_HEADER = "| Kind | Section | Block | Condition | Decline literal | Phrase | Vocabulary | Note |"
 KINDS = ("feature set", "decline literal", "value line", "configured block", "absence is valid",
          "never rewrite", "flagged", "runtime guard")
@@ -276,9 +281,7 @@ class Templates:
 
     @classmethod
     def current(cls) -> Templates:
-        read = lambda name: (PLUGIN / "templates" / name).read_text()  # noqa: E731
-        return cls(read("issue-tracker.linear.md"), read("spine-section.linear.md"),
-                   read("wayfinding-section.linear.md"))
+        return cls(*((PLUGIN / "templates" / name).read_text() for name in TEMPLATE_FILES))
 
 
 def template_sections(templates: Templates | None = None) -> list[Section]:
@@ -464,3 +467,58 @@ def load_map(reference: pathlib.Path = REFERENCE, clauses: pathlib.Path = CLAUSE
         if cross is None or name not in cross.members:
             raise MapError(f"{clauses}: clause block '{name}' is not a member of {CROSS}")
     return Map(tuple(rows), tuple(sets))
+
+
+def load_known(path: pathlib.Path = KNOWN) -> frozenset[str]:
+    return frozenset(path.read_text().split()) if path.exists() else frozenset()
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=PLUGIN, capture_output=True, text=True, check=True).stdout
+
+
+def _revisions(name: str) -> list[str]:
+    """Every committed text of templates/<name>, oldest first."""
+    path = f"templates/{name}"
+    return [_git("show", f"{rev}:{path}") for rev in _git("log", "--reverse", "--format=%H", "--", path).split()]
+
+
+def record_wordings(path: pathlib.Path = KNOWN, history: bool = False) -> int:
+    """Append the hash of every template block wording not yet listed; return how many were appended."""
+    if history and _git("rev-parse", "--is-shallow-repository").strip() == "true":
+        raise RuntimeError("a shallow clone lacks template history; run `git fetch --unshallow` first")
+    upgrade_map = load_map()
+    known = set(load_known(path))
+    new: list[str] = []
+    for name in TEMPLATE_FILES:
+        texts = (_revisions(name) if history else []) + [(PLUGIN / "templates" / name).read_text()]
+        for text in texts:
+            for where, block in walk(parse(text)):
+                digest = wording_hash(block.text)
+                if digest not in known and not upgrade_map.is_value_line(where, block.label):
+                    known.add(digest)
+                    new.append(digest)
+    if new:
+        with path.open("a") as out:
+            out.write("".join(d + "\n" for d in new))
+    return len(new)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    record = commands.add_parser("record-wordings", help="list every current template wording in " + KNOWN.name)
+    record.add_argument("--history", action="store_true", help="also list every committed revision's wordings")
+    args = parser.parse_args(argv)
+    if args.command == "record-wordings":
+        try:
+            added = record_wordings(history=args.history)
+        except (RuntimeError, MapError, subprocess.CalledProcessError) as error:
+            print(f"record-wordings: {error}", file=sys.stderr)
+            return 1
+        print(f"{added} new wordings recorded in {KNOWN.relative_to(PLUGIN)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
