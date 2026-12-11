@@ -158,7 +158,10 @@ def walk(sections: list[Section]) -> Iterator[tuple[str, Block]]:
 
 
 def name_of(block: Block) -> str:
-    return block.label or '"' + " ".join(block.text.split()[:6]) + '"'
+    if block.label:
+        return block.label
+    text = block.text[ITEM.match(block.text).end():] if block.kind == "item" else block.text
+    return '"' + " ".join(text.split()[:6]) + '"'
 
 
 def normalise(text: str) -> str:

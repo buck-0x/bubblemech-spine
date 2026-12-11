@@ -142,6 +142,11 @@ class SplitterTest(unittest.TestCase):
         bold = next(b for b in path.items if isinstance(b, cu.Block) and b.text.startswith("**Status driver** is"))
         self.assertEqual((bold.kind, bold.label), ("para", None))
         self.assertEqual(cu.name_of(bold), '"**Status driver** is `linear` (the team\'s"')
+        retiring = section(sections_of(TEMPLATE), "Retiring specs and plans")
+        delete = next(b for b in retiring.items if isinstance(b, cu.Block) and b.text.startswith("5. Delete"))
+        self.assertEqual(cu.name_of(delete), '"Delete the spec file and the"')
+        bullet = cu.parse("## S\n\n- an unlabelled bullet with seven words here\n")[1].items[0]
+        self.assertEqual(cu.name_of(bullet), '"an unlabelled bullet with seven words"')
         markers = [b.label for _, b in cu.walk(sections_of(TEMPLATE)) if b.kind == "marker"]
         self.assertEqual(markers, ["WAYFINDING-SECTION", "SPINE-SECTION"])
 
