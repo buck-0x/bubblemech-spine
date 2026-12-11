@@ -16,6 +16,7 @@ Thanks for helping. BubbleMech Spine is a set of Markdown skills, templates, and
 | `skills/` | The seven skills. Each `SKILL.md` is what the agent reads. |
 | `references/` | Rules the skills share. `references/fundamentals.md` holds the invariants; read it before changing tracking behavior. |
 | `templates/` | Files the skills render into consuming repositories, including the tracker contract and the GitHub workflows. |
+| `scripts/` | Tools that run from the plugin and are never installed into a consuming repository. |
 | `docs/guide.md` | How it works and the steps people take by hand. |
 | `docs/specs/`, `docs/plans/`, `docs/superpowers/` | Design history. Don't rewrite old designs to match current behavior; add a new spec or a superseding note instead. |
 | `tests/` | Contract tests that read the Markdown, unit tests for the shipped Python scripts, acceptance scenarios, and run records. |

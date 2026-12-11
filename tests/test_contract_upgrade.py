@@ -835,5 +835,46 @@ class MigrationSkillTest(unittest.TestCase):
             self.assertIn(kept, self.retrofit, kept)
 
 
+class PackagingTest(unittest.TestCase):
+    def test_docs_name_the_reference_and_the_script(self):
+        guide = (ROOT / "docs/guide.md").read_text()
+        for name in ("`references/contract-upgrade.md`", "`scripts/contract_upgrade.py`", "`scripts/known-wordings.txt`"):
+            self.assertIn(name, guide)
+        self.assertIn("| `scripts/` |", (ROOT / "CONTRIBUTING.md").read_text())
+        self.assertIn("test_contract_upgrade.py", (ROOT / "tests/README.md").read_text())
+
+    def test_the_acceptance_list_has_scenario_41(self):
+        testing = (ROOT / "tests/README.md").read_text()
+        nineteen = next(line for line in testing.splitlines() if line.startswith("19. "))
+        self.assertIn("references/contract-upgrade.md", nineteen)
+        self.assertNotIn("framework-binding bullets", nineteen)
+        last = next(line for line in testing.splitlines() if line.startswith("41. "))
+        for phrase in ("record-wordings", "one", "nothing else"):
+            self.assertIn(phrase, last)
+
+    def test_the_clause_list_points_at_the_map(self):
+        body = (ROOT / "references/cross-repo.md").read_text().split("## The edit set's clauses")[1]
+        opening = body.split("\n| # |")[0]
+        self.assertIn("references/contract-upgrade.md", opening)
+        self.assertNotIn("references/migrate-retrofit.md", opening)
+        self.assertIn("left in local wording", opening)
+        for line in ("SYNC-TODO: cross-repository text not installed",
+                     "SYNC-TODO: cross-repository text incomplete (<section> not installed)",
+                     "SYNC-TODO: cross-repository text incomplete (<clause> not placed)"):
+            self.assertIn(line, opening)
+
+    def test_earlier_specs_are_annotated_not_rewritten(self):
+        for path in ("docs/specs/2026-12-05-cross-repo-parents-and-home-sweep-design.md",
+                     "docs/specs/2026-11-28-target-repo-and-folder-projects-design.md"):
+            status = next(l for l in (ROOT / path).read_text().splitlines() if l.startswith(("**Status:**", "Status:")))
+            self.assertIn("2026-12-08-contract-upgrade-map-design.md", status, path)
+
+    def test_no_dashes_in_new_files(self):
+        for path in ("references/contract-upgrade.md", "scripts/contract_upgrade.py", "tests/test_contract_upgrade.py"):
+            text = (ROOT / path).read_text()
+            self.assertNotIn(chr(0x2014), text, path)
+            self.assertNotIn(chr(0x2013), text, path)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -176,10 +176,10 @@ The template's defaults name `Done` and the canonical role names, and once the s
 
 ## The edit set's clauses
 
-Migration's "cross-repository text" edit set (`references/migrate-retrofit.md`) and the audit's `Cross-repository text / contract` row read this table. The set is detected by its opening words, `**Tickets that land in another repository.**`, which open the first of the bullets it adds to "Publishing tickets (to-tickets)". Each clause is one placement: text in one bullet or paragraph, identified by its fixed phrase, which appears there verbatim and nowhere else in the file that holds it.
+Migration's "cross-repository text" feature set (`references/contract-upgrade.md`) and the audit's `Cross-repository text / contract` row read this table. Migration reads the set's state from `diff`, block by block, and approves and writes the set as whole member blocks. The audit, not migration, finds the set by its opening words, `**Tickets that land in another repository.**`, which open the first of the bullets it adds to "Publishing tickets (to-tickets)". Each clause is one fixed phrase in the block the table names; the phrase appears there verbatim and nowhere else in the file that holds it.
 
-- A clause whose section is not installed is left out, and the report carries `SYNC-TODO: cross-repository text incomplete (<section> not installed)`.
-- A clause that cannot be placed in a bullet installed in older or custom wording is left out, and the report carries `SYNC-TODO: cross-repository text incomplete (<clause> not placed)`, naming the clause by its fixed phrase.
+- A member block whose section is not installed, and not approved in the same run, is left out, and the report carries `SYNC-TODO: cross-repository text incomplete (<section> not installed)`.
+- A member block left in local wording is kept, since an approved set never overwrites it unless its own line is approved, and the report carries `SYNC-TODO: cross-repository text incomplete (<clause> not placed)` once for each fixed phrase the block lacks, naming the clause by that phrase.
 - A declined set leaves `SYNC-TODO: cross-repository text not installed`.
 - Clause 14 applies only where the contract has a `## Promotion path` section; elsewhere it is left out, reported nowhere, and not counted missing. Clause 20 applies only where the contract has a Spine section.
 
