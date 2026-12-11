@@ -848,6 +848,7 @@ class PackagingTest(unittest.TestCase):
         nineteen = next(line for line in testing.splitlines() if line.startswith("19. "))
         self.assertIn("references/contract-upgrade.md", nineteen)
         self.assertNotIn("framework-binding bullets", nineteen)
+        self.assertIn("in a hand-rolled Spine section offers only the insertions", nineteen)
         last = next(line for line in testing.splitlines() if line.startswith("41. "))
         for phrase in ("record-wordings", "one", "nothing else"):
             self.assertIn(phrase, last)
