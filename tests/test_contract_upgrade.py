@@ -850,7 +850,7 @@ class PackagingTest(unittest.TestCase):
         self.assertNotIn("framework-binding bullets", nineteen)
         self.assertIn("in a hand-rolled Spine section offers only the insertions", nineteen)
         last = next(line for line in testing.splitlines() if line.startswith("41. "))
-        for phrase in ("record-wordings", "one", "nothing else"):
+        for phrase in ("record-wordings", "one", "nothing else", "current before the change"):
             self.assertIn(phrase, last)
 
     def test_the_clause_list_points_at_the_map(self):
