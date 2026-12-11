@@ -6,7 +6,9 @@ installed into a consuming repository. Standard library only; Python 3.10 or new
 """
 from __future__ import annotations
 
+import functools
 import hashlib
+import pathlib
 import re
 from dataclasses import dataclass, field
 from typing import Iterator
@@ -17,6 +19,16 @@ VALUE_LEAD = re.compile(r"([A-Z][^:`*.\r\n]{0,39}):")
 MARKER = re.compile(r"<!--\s*([A-Z][A-Z0-9_-]*-SECTION)\b")
 FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")
 DELIMITER = re.compile(r":?-+:?")
+CODE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+PLUGIN = pathlib.Path(__file__).resolve().parents[1]
+REFERENCE = PLUGIN / "references/contract-upgrade.md"
+CLAUSES = PLUGIN / "references/cross-repo.md"
+MAP_HEADER = "| Kind | Section | Block | Condition | Decline literal | Phrase | Vocabulary | Note |"
+KINDS = ("feature set", "decline literal", "value line", "configured block", "absence is valid",
+         "never rewrite", "flagged", "runtime guard")
+CHECKED = ("decline literal", "value line", "configured block", "absence is valid")
+CROSS = "cross-repository text"
 
 
 @dataclass
@@ -195,3 +207,249 @@ def normalise(text: str) -> str:
 
 def wording_hash(text: str) -> str:
     return hashlib.sha256(normalise(text).encode()).hexdigest()
+
+
+class MapError(Exception):
+    """The map in references/contract-upgrade.md cannot be read, or names nothing the templates hold."""
+
+
+@dataclass(frozen=True)
+class Row:
+    kind: str
+    section: str
+    block: str
+    condition: str
+    literal: str
+    phrase: str
+    vocabulary: str
+    note: str
+
+
+@dataclass(frozen=True)
+class FeatureSet:
+    name: str
+    literal: str
+    vocabulary: tuple[str, ...]          # terms; for cross-repository text, the twenty fixed phrases
+    members: tuple[str, ...]             # block names as the reference writes them
+    exempt: tuple[str, ...]
+    section: str                         # the set's own section, "" when it has none
+
+
+@dataclass(frozen=True)
+class Map:
+    rows: tuple[Row, ...]
+    sets: tuple[FeatureSet, ...]
+
+    def is_value_line(self, section: str, label: str | None) -> bool:
+        return label is not None and any(
+            r.kind == "value line" and r.section == section and r.block == label for r in self.rows)
+
+    def is_configured(self, section: str, block: Block) -> bool:
+        return any(r.kind == "configured block" and r.section == section
+                   and block.kind == ("table" if r.block.startswith('"|') else "item") for r in self.rows)
+
+    def rows_for(self, section: str, name: str) -> list[str]:
+        """The map rows that cover a block, or with name "" a whole section."""
+        out = [f"set: {s.name}" for s in self.sets if _lists(s, section, name)]
+        for r in self.rows:
+            if r.kind in CHECKED and _covers(r, section, name):
+                out.append(f"literal: {r.literal}" if r.kind == "decline literal" else r.kind)
+        return out
+
+    def phrases_for(self, section: str, name: str) -> list[str]:
+        """A decline row's phrase, then the cross-repository clause phrases the template block holds."""
+        phrases = [r.phrase for r in self.rows
+                   if r.kind == "decline literal" and r.phrase and _covers(r, section, name)]
+        block = _template_index()[0].get((section, name))
+        text = " ".join(block.text.split()) if block else ""
+        for s in self.sets:
+            if s.name == CROSS:
+                phrases += [p for p in s.vocabulary if text and " ".join(p.split()) in text]
+        return phrases
+
+
+@dataclass(frozen=True)
+class Templates:
+    contract: str
+    spine: str
+    wayfinding: str
+
+    @classmethod
+    def current(cls) -> Templates:
+        read = lambda name: (PLUGIN / "templates" / name).read_text()  # noqa: E731
+        return cls(read("issue-tracker.linear.md"), read("spine-section.linear.md"),
+                   read("wayfinding-section.linear.md"))
+
+
+def template_sections(templates: Templates | None = None) -> list[Section]:
+    """The contract template with each section template standing in for its marker."""
+    t = templates or Templates.current()
+    bodies = {"WAYFINDING-SECTION": t.wayfinding, "SPINE-SECTION": t.spine}
+    text = t.contract
+    for _, block in walk(parse(text)):
+        if block.kind == "marker" and block.label in bodies:
+            text = text.replace(block.text, bodies[block.label].rstrip("\n") + "\n", 1)
+    return parse(text)
+
+
+def _bare(text: str, item: bool = False) -> str:
+    text = normalise(text)
+    return (text[2:] if item and text.startswith("- ") else text).replace("**", "")
+
+
+def _locate(sections: list[Section], name: str) -> tuple[str, Block | Section] | None:
+    if name.startswith("## "):
+        found = next((s for s in sections if s.name == name[3:]), None)
+        return (found.name, found) if found else None
+    where, _, what = name.partition(" / ")
+    quoted = len(what) > 1 and what[0] == what[-1] == '"'
+    words = _bare(what[1:-1]) if quoted else ""
+    for path, block in walk(sections):
+        if path != where or not block.text:
+            continue
+        if (_bare(block.text, block.kind == "item").startswith(words) if quoted else block.label == what):
+            return path, block
+    return None
+
+
+def find(sections: list[Section], name: str) -> Block | Section | None:
+    found = _locate(sections, name)
+    return found[1] if found else None
+
+
+@functools.lru_cache(maxsize=None)
+def _template_index() -> tuple[dict[tuple[str, str], Block], list[Section]]:
+    sections = template_sections()
+    return {(path, name_of(b)): b for path, b in walk(sections) if b.text}, sections
+
+
+@functools.lru_cache(maxsize=None)
+def _key(name: str) -> tuple[str, str] | None:
+    """A block name as (section path, name_of) in the current templates; ("## x", "") for a section."""
+    found = _locate(_template_index()[1], name)
+    if not found:
+        return None
+    path, item = found
+    return (path, "") if isinstance(item, Section) else (path, name_of(item))
+
+
+def _lists(s: FeatureSet, section: str, name: str) -> bool:
+    if name:
+        return any(_key(m) == (section, name) for m in s.members)
+    return s.section == section or any((_key(m) or ("",))[0].split(" > ")[0] == section for m in s.members)
+
+
+def _covers(r: Row, section: str, name: str) -> bool:
+    if r.section != section:
+        return False
+    if not r.block:
+        return not name or r.kind == "decline literal"
+    return r.block == name or _key(f"{r.section} / {r.block}") == (section, name)
+
+
+def _span(cell: str) -> str:
+    """A cell written as one code span, without its delimiters and one space of padding."""
+    match = CODE.fullmatch(cell)
+    if not match:
+        return cell
+    inner = match[2]
+    return inner[1:-1] if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip() else inner
+
+
+def _spans(text: str) -> list[str]:
+    return [_span(m[0]) for m in CODE.finditer(text)]
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+
+
+def _section(sections: list[Section], name: str, where: pathlib.Path) -> Section:
+    found = next((s for s in sections if s.name == name), None)
+    if found is None:
+        raise MapError(f"{where}: no section '## {name}'")
+    return found
+
+
+def _table(section: Section, where: pathlib.Path) -> list[list[str]]:
+    table = next((b for b in section.items if isinstance(b, Block) and b.kind == "table"), None)
+    if table is None:
+        raise MapError(f"{where}: no table under '## {section.name}'")
+    return [_cells(line) for line in table.text.splitlines()]
+
+
+def _clauses(path: pathlib.Path) -> list[tuple[str, str]]:
+    """(block name, fixed phrase) for each row of "The edit set's clauses"."""
+    rows = _table(_section(parse(path.read_text()), "The edit set's clauses", path), path)[2:]
+    if any(len(r) != 4 for r in rows):
+        raise MapError(f"{path}: a clause row does not have four cells")
+    return [(_span(r[1]), _span(r[3])) for r in rows]
+
+
+def _members(section: Section) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    lists: dict[str, list[str]] = {"Members:": [], "Exempt:": []}
+    current = None
+    for block in section.items:
+        if not isinstance(block, Block):
+            continue
+        if block.kind == "para":
+            current = lists.get(block.text.strip())
+        elif block.kind == "item" and current is not None:
+            names = _spans(block.text[ITEM.match(block.text).end():])
+            if not names:
+                raise MapError(f"set '{section.name}': a bullet names no block: {block.text.strip()}")
+            current.append(names[0])
+    return tuple(lists["Members:"]), tuple(lists["Exempt:"])
+
+
+def load_map(reference: pathlib.Path = REFERENCE, clauses: pathlib.Path = CLAUSES) -> Map:
+    try:
+        doc = parse(reference.read_text())
+        clause_rows = _clauses(clauses)
+    except OSError as error:
+        raise MapError(str(error)) from error
+    table = _table(_section(doc, "The map", reference), reference)
+    if not table or "|".join(table[0]) != "|".join(_cells(MAP_HEADER)):
+        raise MapError(f"{reference}: the map's header is not {MAP_HEADER}")
+    rows = []
+    for cells in table[2:]:
+        if len(cells) != 8 or cells[0] not in KINDS:
+            raise MapError(f"{reference}: unreadable map row: {' | '.join(cells)}")
+        kind, section, block, condition, literal, phrase, vocabulary, note = cells
+        rows.append(Row(kind, section, block, condition, _span(literal), _span(phrase), vocabulary, note))
+
+    headed = {s.name: s for s in _section(doc, "Feature sets", reference).items if isinstance(s, Section)}
+    sets = []
+    for r in rows:
+        if r.kind != "feature set":
+            continue
+        if r.block not in headed:
+            raise MapError(f"{reference}: no '### {r.block}' under '## Feature sets'")
+        terms = (tuple(p for _, p in clause_rows) if "references/cross-repo.md" in r.vocabulary
+                 else tuple(_spans(r.vocabulary)))
+        sets.append(FeatureSet(r.block, r.literal, terms, *_members(headed[r.block]), r.section))
+    extra = set(headed) - {s.name for s in sets}
+    if extra:
+        raise MapError(f"{reference}: '### {sorted(extra)[0]}' has no feature-set row")
+
+    template = template_sections()
+    plain = parse(Templates.current().contract)
+    for r in rows:
+        if r.kind not in CHECKED:
+            continue
+        name = f"{r.section} / {r.block}" if r.block else f"## {r.section}"
+        if find(template, name) or find(plain, name):
+            continue
+        holder = find(template, f"## {r.section}")
+        if r.kind == "value line" and holder and re.search(rf"(?m)^- {re.escape(r.block)}:", holder.raw):
+            continue   # a value line shown only inside a fenced example
+        raise MapError(f"{reference}: the {r.kind} row '{name}' names nothing in the templates")
+    for s in sets:
+        for name in s.members + s.exempt:
+            if find(template, name) is None:
+                raise MapError(f"{reference}: set '{s.name}' lists '{name}', which names nothing in the templates")
+    cross = next((s for s in sets if s.name == CROSS), None)
+    for name, _ in clause_rows:
+        if cross is None or name not in cross.members:
+            raise MapError(f"{clauses}: clause block '{name}' is not a member of {CROSS}")
+    return Map(tuple(rows), tuple(sets))

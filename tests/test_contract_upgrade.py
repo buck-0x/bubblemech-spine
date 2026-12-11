@@ -181,5 +181,115 @@ class NormaliserTest(unittest.TestCase):
         self.assertNotEqual(cu.normalise("a_b"), cu.normalise("a\\_b"))
 
 
+class MapTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.map = cu.load_map()
+        cls.template = cu.template_sections()                       # section templates in place of the markers
+        cls.plain = cu.parse(cu.Templates.current().contract)       # the markers themselves
+
+    def test_row_kinds(self):
+        kinds = collections.Counter(r.kind for r in self.map.rows)
+        self.assertEqual(dict(kinds), {"feature set": 6, "decline literal": 3, "value line": 15,
+                                       "configured block": 3, "absence is valid": 3, "never rewrite": 2,
+                                       "flagged": 1, "runtime guard": 9})
+
+    def test_set_names_literals_and_members(self):
+        self.assertEqual({s.name: s.literal for s in self.map.sets}, {
+            "promotion path text": "SYNC-TODO: promotion path not configured",
+            "completion scope text": "SYNC-TODO: completion scope section not installed",
+            "to-spec binding": "SYNC-TODO: to-spec binding not installed",
+            "target repository text": "SYNC-TODO: target repository text not installed",
+            "folder project text": "SYNC-TODO: folder project text not installed",
+            "cross-repository text": "SYNC-TODO: cross-repository text not installed"})
+        sets = {s.name: s for s in self.map.sets}
+        self.assertEqual((len(sets["promotion path text"].members), len(sets["promotion path text"].exempt)), (16, 3))
+        self.assertEqual(len(sets["cross-repository text"].members), 19)
+        self.assertEqual(len(sets["cross-repository text"].vocabulary), 20)
+        self.assertEqual(sets["promotion path text"].vocabulary, ("entry branch", "entry step"))
+        self.assertEqual(sets["folder project text"].vocabulary, ("**Which project a new item goes to.**",))
+        for name in ("completion scope text", "to-spec binding", "target repository text"):
+            self.assertEqual(sets[name].vocabulary, ())
+
+    def test_decline_literal_rows(self):
+        rows = {(r.section, r.block): (r.literal, r.phrase) for r in self.map.rows if r.kind == "decline literal"}
+        self.assertEqual(rows, {
+            ("PR review", ""): ("SYNC-TODO: PR review contract guidance not upgraded", ""),
+            ("Working conventions (every session)", "Status flow"):
+                ("SYNC-TODO: status flow repair sentence not installed", "Status repaired to"),
+            ("Spine", "Amend only at events"):
+                ("SYNC-TODO: spine merge-gate guidance not upgraded", "only on GitHub Enterprise")})
+
+    def test_value_line_rows(self):
+        lines = collections.Counter(r.section for r in self.map.rows if r.kind == "value line")
+        self.assertEqual(dict(lines), {"Where issues live": 6, "Promotion path": 5,
+                                       "Completion scope and release stages": 1,
+                                       "Completion scope and release stages > Stage mapping": 3})
+        self.assertTrue(self.map.is_value_line("Where issues live", "Also works issues from"))
+        self.assertFalse(self.map.is_value_line("Working conventions (every session)", "Status flow"))
+
+    def test_every_row_names_something_the_templates_have(self):   # the spec's check 1
+        for row in self.map.rows:
+            if row.kind in ("decline literal", "value line", "configured block", "absence is valid"):
+                name = f"{row.section} / {row.block}" if row.block else f"## {row.section}"
+                if row.block == "Release record":
+                    self.assertIn("- Release record:", section(self.template, "Promotion path").raw)
+                else:
+                    self.assertIsNotNone(cu.find(self.template, name) or cu.find(self.plain, name), name)
+        for s in self.map.sets:
+            for name in s.members + s.exempt:
+                self.assertIsNotNone(cu.find(self.template, name), f"{s.name}: {name}")
+
+    def test_vocabulary_is_covered(self):   # the spec's check 2
+        for s in self.map.sets:
+            listed = {id(cu.find(self.template, name)) for name in s.members + s.exempt}
+            for where, block in cu.walk(self.template):
+                if s.section and where.split(" > ")[0] == s.section:
+                    continue
+                text = cu.normalise(block.text).lower()
+                if any(cu.normalise(term).lower() in text for term in s.vocabulary):
+                    self.assertIn(id(block), listed, f"{s.name}: {where} / {cu.name_of(block)}")
+
+    def test_machine_read_labels_have_rows(self):   # the spec's check 3
+        source = "".join(inspect.getsource(f) for f in (sa.parse_contract, sa._shared, sa._path_steps, sa._roles))
+        read = set(re.findall(r'(?:\.get\(|_id_pair\(\w+, |bullets\[)"([A-Z][A-Za-z ]+)"', source))
+        self.assertEqual(len(read), 11)
+        marked = {r.block for r in self.map.rows if r.kind == "value line" and r.note.startswith("machine-read")}
+        self.assertEqual(read, marked)
+        tables = [r for r in self.map.rows if r.kind == "configured block" and r.note.startswith("machine-read")]
+        self.assertEqual(sorted(r.section for r in tables),
+                         ["Completion scope and release stages > Stage mapping", "Promotion path"])
+
+    def test_guard_phrases_are_in_the_lifecycle_skill(self):   # decision 20
+        skill = (ROOT / "skills/linear-tracking/SKILL.md").read_text()
+        for row in self.map.rows:
+            if row.kind == "runtime guard":
+                self.assertEqual(skill.count(row.phrase), 1, row.phrase)
+
+    def test_cross_repository_clauses_name_their_blocks(self):
+        table = (ROOT / "references/cross-repo.md").read_text().split("## The edit set's clauses")[1]
+        cells = re.findall(r"(?m)^\| (\d+) \| `([^`]+)` \|", table)
+        self.assertEqual([int(n) for n, _ in cells], list(range(1, 21)))
+        members = set(next(s for s in self.map.sets if s.name == "cross-repository text").members)
+        for _, name in cells:
+            self.assertIn(name, members)
+            self.assertIsNotNone(cu.find(self.template, name), name)
+
+    def test_hand_rolled_spine_insertions_are_listed(self):   # decision 38
+        body = reference_text().split("## A hand-rolled Spine section")[1].split("\n## ")[0]
+        for phrase in ("only on GitHub Enterprise", "for this repository",
+                       "leaves a member ticket's file list and its SPINE-TODO lines alone"):
+            self.assertIn(phrase, body)
+
+    def test_a_row_that_names_nothing_fails_to_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = pathlib.Path(tmp, "map.md")
+            text = reference_text()
+            self.assertIn("| Status flow |", text)
+            broken.write_text(text.replace("| Status flow |", "| Status flo |", 1))
+            with self.assertRaises(cu.MapError):
+                cu.load_map(broken)
+
+
 if __name__ == "__main__":
     unittest.main()
