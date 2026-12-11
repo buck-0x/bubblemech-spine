@@ -6,6 +6,7 @@ checked in because a CI checkout may be shallow. Never reformat them: the tests 
 them block by block.
 """
 
+import collections, inspect, json   # beside the existing imports
 import importlib.util
 import os
 import pathlib
@@ -35,6 +36,24 @@ def fill(text):
 
 def fixture(version):
     return (FIXTURE_DIR / f"{version}.md").read_text()
+
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import contract_upgrade as cu  # noqa: E402
+
+TEMPLATE = ROOT / "templates/issue-tracker.linear.md"
+SPINE = ROOT / "templates/spine-section.linear.md"
+WAYFINDING = ROOT / "templates/wayfinding-section.linear.md"
+SCRIPT = ROOT / "scripts/contract_upgrade.py"
+CURRENT = fill(TEMPLATE.read_text())   # the contract a fresh setup writes today
+
+
+def reference_text():
+    return (ROOT / "references/contract-upgrade.md").read_text()
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
 
 
 class FixtureTest(unittest.TestCase):
@@ -77,6 +96,75 @@ class LifecycleSkillTest(unittest.TestCase):
         self.assertNotIn("0.6.0 and earlier", skill)
         self.assertIn("a contract without it defines no to-spec parents", skill)
         self.assertIn("Whatever the contract's version", skill)
+
+
+def sections_of(path):
+    return cu.parse(pathlib.Path(path).read_text())
+
+
+def section(sections, name):
+    return next(s for s in sections if s.name == name)
+
+
+class SplitterTest(unittest.TestCase):
+    def test_raw_text_round_trips(self):
+        texts = [p.read_text() for p in (TEMPLATE, SPINE, WAYFINDING)] + [fixture(v) for v in RENDERED]
+        texts += ["", "no final newline", "a\r\n\r\n- b\r\n  c\r\n", fixture("0.10.0").replace("\n", "\r\n")]
+        for text in texts:
+            self.assertEqual("".join(s.raw for s in cu.parse(text)), text)
+
+    def test_section_names(self):
+        self.assertEqual([s.name for s in sections_of(TEMPLATE)], [
+            "(intro)", "Where issues live", "How to talk to Linear", "Triage labels",
+            "Referencing and reading issues", "Publishing specs (to-spec)",
+            "Publishing tickets (to-tickets)", "Working conventions (every session)",
+            "Promotion path", "Completion scope and release stages", "PR review",
+            "Recording deviations", "Retiring specs and plans", "If this file is not enough"])
+        scope = section(sections_of(TEMPLATE), "Completion scope and release stages")
+        self.assertEqual([s.name for s in scope.items if isinstance(s, cu.Section)], [
+            "Stage mapping", "Entry evidence", "Closure route", "Feature pattern",
+            "Team settings while release tracking is on"])
+
+    def test_a_fence_opens_no_section_and_no_block(self):   # Review Focus 1
+        path = section(sections_of(TEMPLATE), "Promotion path")
+        blocks = [b for b in path.items if isinstance(b, cu.Block)]
+        self.assertEqual([b.label for b in blocks if b.kind == "item"],
+                         ["Status driver", "Also merged on this team", "Role statuses", "Secret store"])
+        self.assertEqual(sum(b.kind == "code" for b in blocks), 1)
+
+    def test_an_item_travels_with_its_nested_items(self):
+        amend = next(b for _, b in cu.walk(sections_of(SPINE)) if b.label == "Amend only at events")
+        for lead in ("**Spec approval.**", "**Plan retirement.**", "**Human request.**"):
+            self.assertIn(lead, amend.text)
+
+    def test_only_a_list_item_has_a_label(self):
+        path = section(sections_of(TEMPLATE), "Promotion path")
+        bold = next(b for b in path.items if isinstance(b, cu.Block) and b.text.startswith("**Status driver** is"))
+        self.assertEqual((bold.kind, bold.label), ("para", None))
+        self.assertEqual(cu.name_of(bold), '"**Status driver** is `linear` (the team\'s"')
+        markers = [b.label for _, b in cu.walk(sections_of(TEMPLATE)) if b.kind == "marker"]
+        self.assertEqual(markers, ["WAYFINDING-SECTION", "SPINE-SECTION"])
+
+    def test_a_label_names_one_block_in_a_section(self):   # decision 37
+        for path in (TEMPLATE, SPINE, WAYFINDING):
+            seen = collections.Counter((name, b.label) for name, b in cu.walk(sections_of(path)) if b.label)
+            self.assertEqual([key for key, n in seen.items() if n > 1], [], path)
+
+
+class NormaliserTest(unittest.TestCase):
+    def test_layout_compares_equal(self):   # Review Focus 2
+        base = "- **Status flow:** one two three\n  four five\n"
+        for variant in (base.replace("\n", "\r\n"), "* **Status flow:** one two three four five\n",
+                        "- **Status flow:** one   two\n  three four\n  five   \n"):
+            self.assertEqual(cu.normalise(variant), cu.normalise(base))
+        self.assertEqual(cu.normalise("3. step\n"), cu.normalise("7) step\n"))
+        self.assertEqual(cu.normalise("| a | b |\n|---|:---:|\n| 1 | 2 |\n"),
+                         cu.normalise("|a|b|\n| ----- | ----- |\n|1|2|\n"))
+        self.assertEqual(cu.wording_hash(base), cu.wording_hash(base.replace("\n", "\r\n")))
+
+    def test_quotes_and_escapes_are_a_difference(self):
+        self.assertNotEqual(cu.normalise('say "yes"'), cu.normalise("say “yes”"))
+        self.assertNotEqual(cu.normalise("a_b"), cu.normalise("a\\_b"))
 
 
 if __name__ == "__main__":
