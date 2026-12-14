@@ -4,7 +4,7 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 
 ## 0.12.0 (2026-12-14)
 
-- Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`.
+- Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`. ([#30](https://github.com/buck-0x/bubblemech-spine/pull/30))
 - A feature set is approved whole and written as whole blocks. A block in local wording is kept unless it is approved on its own line.
 - The cross-repository set is no longer applied clause by clause.
 - Migration's contract-text step needs `python3` 3.10 or later.
