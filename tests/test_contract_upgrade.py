@@ -959,6 +959,36 @@ class MigrationSkillTest(unittest.TestCase):
         for phrase in ("hand-rolled", "only on GitHub Enterprise", "for this repository", "references/contract-upgrade.md"):
             self.assertIn(phrase, body)
 
+    def test_a_set_is_a_line_only_while_its_condition_holds(self):   # final review 3
+        kinds = part(reference_text(), "## The map", "| Kind | Section |")
+        for phrase in ("Condition", "a set is a manifest line only while its Condition holds",
+                       "A set that is not proposed leaves no decline literal",
+                       "each block it lists is then an ordinary unit under the default rule, unless another proposed set lists it"):
+            self.assertIn(phrase, kinds)
+        for body in (self.inventory, self.confirm, self.report, self.retrofit):
+            self.assertIn("only while its Condition holds", body)
+
+    def test_hand_rolled_spine_takes_only_the_three_insertions(self):   # final review 10
+        ref = reference_text().split("## A hand-rolled Spine section")[1].split("\n## ")[0]
+        body = part(self.skill, "**Spine merge gate, when a spine exists.**", "**Promotion path and status Action, every lane.**")
+        merge = next(line for line in self.retrofit.splitlines() if line.startswith("- **Spine section:**"))
+        for text in (ref, body):
+            self.assertIn("either lane", text)
+            self.assertIn("only the three insertions", text)
+            self.assertIn("nothing else", text)
+        self.assertIn('"A hand-rolled Spine section"', merge)
+        self.assertNotIn("separately approved merge-gate wording edit", merge)
+
+    def test_the_shared_line_arrives_with_its_set(self):   # final review 11
+        self.assertIn("except the Shared line, which arrives with folder project text", self.inventory)
+
+    def test_migration_never_moves_an_issue(self):   # final review 12
+        self.assertIn("Migration never moves an issue", self.retrofit)
+        self.assertIn("No issue is moved.", self.execute)
+
+    def test_value_lines_proceed_without_the_interpreter(self):   # deferred finding 36
+        self.assertIn("your own value-line rewrites, written from the contract values table, still proceed", self.inventory)
+
     def test_written_sections_keep_no_placeholder(self):   # Review Focus 3
         self.assertIn("a contract never keeps an unfilled placeholder", self.execute)
         self.assertIn("{{RELEASE_TRACKING}}", self.execute)
@@ -985,6 +1015,8 @@ class PackagingTest(unittest.TestCase):
             self.assertIn(name, guide)
         self.assertIn("| `scripts/` |", (ROOT / "CONTRIBUTING.md").read_text())
         self.assertIn("test_contract_upgrade.py", (ROOT / "tests/README.md").read_text())
+        prerequisites = part(guide, "## Prerequisites", "### Repository property")
+        self.assertIn("`python3` 3.10 or later", prerequisites)   # final review 16
 
     def test_the_acceptance_list_has_scenario_41(self):
         testing = (ROOT / "tests/README.md").read_text()

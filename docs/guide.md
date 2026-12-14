@@ -111,6 +111,8 @@ Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. 
 
 Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
 
+Migration's contract-text step needs `python3` 3.10 or later; without it, migration reports the contract text as not compared.
+
 The optional repository property needs the GitHub CLI (`gh`) signed in. Without it, setup and migration skip the property with a note, and the audit reports that one row unverified.
 
 For Claude Code, verify the tracking pointer is loaded using `/memory`. Native AGENTS.md support requires v2.1.277 or later and can be shadowed by CLAUDE.md files. If it is not loaded, use the Project instructions option to read both files or import `@AGENTS.md` from a root CLAUDE.md, preserving existing instructions. See [Claude Code project memory](https://code.claude.com/docs/en/memory#agentsmd).
@@ -143,7 +145,7 @@ In a repo that already tracks work somewhere (a hand-rolled Linear `issue-tracke
 
 The skill inventories what it finds and writes nothing until you approve the manifest: per-plan import scope, per-issue retrofit changes, and flagged items (tracker switches, MCP-only rule replacements) are all confirmed explicitly. Re-running is safe; provenance markers on both sides prevent duplicates.
 
-Run migration in a repository before it leads a cross-repository spec. Skills outside this plugin follow the installed contract: until its cross-repository edit set is installed, a lead's `to-tickets` creates every ticket by the lead's rules, and its last PR still says `Fixes <parent-ID>`, which can close the parent while a member's ticket is open. The audit's `Cross-repository text / contract` row fails such a lead once a migrated member's run has written a `Lands in:` line under its parent.
+Run migration in a repository before it leads a cross-repository spec. Skills outside this plugin follow the installed contract: until its cross-repository text set is installed, a lead's `to-tickets` creates every ticket by the lead's rules, and its last PR still says `Fixes <parent-ID>`, which can close the parent while a member's ticket is open. The audit's `Cross-repository text / contract` row fails such a lead once a migrated member's run has written a `Lands in:` line under its parent.
 
 ## Validating settings
 

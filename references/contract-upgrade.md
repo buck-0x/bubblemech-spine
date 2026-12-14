@@ -7,7 +7,7 @@ Read during `/migrate-linear-tracking` for a conformant tracker contract, and be
 - **Block:** one list item together with its nested items, one paragraph, one table, one fenced code block, or one marker comment. Headings delimit sections and are not blocks.
 - **Unit:** the thing migration proposes, approves and writes. A unit is one block, or one whole section when the section is absent from the installed contract.
 - **Replaced run:** adjacent installed blocks in one section that pair with no template block, standing where adjacent template blocks pair with no installed block. The two runs are one proposal, never a deletion plus an insertion.
-- **Label:** a list item's bold lead (`**Status flow**`) or, on a value line, the text before the colon (`Team`). Only a list item has a label; a paragraph that opens in bold has none. A label names one block in a section.
+- **Label:** a list item's bold lead (`**Status flow**`) or, on a value line, the text before the colon (`Team`). Only a list item has a label; a paragraph that opens in bold has none. A label names one block in a section. Where an installed section holds several blocks with one label, the first pairs by label and every later one is a local addition, never proposed for anything.
 - **Section:** a `##` or `###` heading and the blocks under it, up to the next heading. A block belongs to the section of its nearest heading. A `###` section lies inside its `##` section and is written `<## section> > <### section>`; an absent `##` section is one unit together with its `###` sections. Text before the first `##` is the section `(intro)`.
 - **Template-origin:** said of an installed Spine or Wayfinding operations section that started from this plugin's section template. A section that did not is **hand-rolled**. The test: the section's opening block is a known wording (a wording some revision of the template had), or it begins with the current section template's first sentence. A hand-rolled section is never rewritten.
 
@@ -39,7 +39,7 @@ Approving a set never overwrites a local customization. A member block in unknow
 
 The map holds only what comparing two texts cannot know. Each row is one line. Kinds:
 
-- **feature set:** a named group of whole blocks, and usually one section, approved together under one manifest line. Block holds the set's name and Section its own section, where it has one. An approved set writes every block it lists, but only where the block's section is installed or approved in the same run; a listed block whose section is absent arrives with that section. A block that two sets share updates as a whole when any approved line covers it, and its manifest line names the other sets the block belongs to.
+- **feature set:** a named group of whole blocks, and usually one section, approved together under one manifest line. Block holds the set's name and Section its own section, where it has one. Condition says when the set is proposed: a set is a manifest line only while its Condition holds. A set that is not proposed leaves no decline literal, and each block it lists is then an ordinary unit under the default rule, unless another proposed set lists it. An approved set writes every block it lists, but only where the block's section is installed or approved in the same run; a listed block whose section is absent arrives with that section. A block that two sets share updates as a whole when any approved line covers it, and its manifest line names the other sets the block belongs to.
 - **decline literal:** a unit or section that leaves its `SYNC-TODO:` literal in the report when its update is declined. With a phrase, the literal is reported only when the declined block lacks that phrase. Any other declined unit keeps its text and leaves nothing in the report; a declined set still reports its literal while a block of its own is missing or differs.
 - **value line:** a block written from repository values. It is reported only as present or absent and never compared; you write it from the migration skill's contract values table. Its Note begins `machine-read` when `parse_contract` or `entry_branch` reads its label.
 - **configured block:** a block that setup or migration writes from repository choices without a placeholder. It is reported only as present or absent and never proposed for rewrite; its items take no part in pairing.
@@ -222,7 +222,7 @@ Members:
 
 ## A hand-rolled Spine section
 
-In a conformant contract whose Spine section fails the template-origin test, the script writes nothing in that section. You still offer three kinds of insertion there, each shown as an exact diff and approved on its own, as for a set member in local wording:
+Wherever a contract's Spine section fails the template-origin test, in either lane (a conformant contract's `edits` or a hand-rolled adapter's `merge`), the script writes nothing in that section, and migration offers only the three insertions below, each on its own line, shown as an exact diff and approved on its own, as for a set member in local wording; it writes nothing else there:
 
 - the merge-gate wording, which holds the phrase `only on GitHub Enterprise`;
 - the two `for this repository` phrases of target repository text, one after `orient-spine` and one after `amend-spine`;
