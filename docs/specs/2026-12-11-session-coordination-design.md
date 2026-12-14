@@ -1,7 +1,7 @@
 # Session Coordination
 
 **Date:** 2026-12-11
-**Status:** Draft for your human partner's review; not approved, nothing built. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. The other decisions are written in at the recommended answer, and the ones that are a real choice are listed under "Open questions" for confirmation. The design depends on a lease script whose only built commit, on an unmerged harness-plugin branch, is known defective; this plugin has neither copied nor run it, and the copy waits for a fixed commit merged upstream ("Lease interface" and "Open before building").
+**Status:** Draft for your human partner's review; not approved, nothing built. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. The other decisions are written in at the recommended answer, and the ones that are a real choice are listed under "Open questions" for confirmation. The design depends on a lease script that exists only on an unmerged harness-plugin branch, where one of seven known or reported defects is fixed so far; this plugin has neither copied nor run it, and the copy waits for a fixed commit merged upstream ("Lease interface" and "Open before building").
 
 This spec adds one skill, `coordinate-sessions`, and one contract section, `## Coordination`, so that several agent sessions can work one repository at the same time without colliding. It reuses the tracker contract, Needs Human, and orientation; it adds no Linear state, label, or record type, and no hook.
 
@@ -179,7 +179,9 @@ The script is an external dependency: harness-plugin's `docs/spec-agent-coordina
 - Reported by the review and reproduced by nobody this spec can cite: names that differ only in case share one lease on a case-insensitive filesystem; an unreadable lease directory reads as no lease; a release that raced a take reports `lease_held`; a clock stepped backwards keeps a lease live past its maximum; the temporary file is named by process id alone; `list` slows with every name ever leased.
 - Upstream's selftest still passed with each of five single-line breaks made to the script, so its passing says little about the script.
 
-Fixes had not started when this was written. The copy waits for a fixed commit merged upstream, and `tests/test_agent_lease.py` ("Testing") carries the cases upstream's selftest missed.
+One fix has landed since, on the same unmerged branch: commit `acf29db` of 2026-12-14 adds one line to the script, `unset CDPATH GREP_OPTIONS GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE`, which answers the first defect above. That line is the script's only change between the two commits (the two versions were compared for this section; neither was run here), so the six reported defects are as they were. Upstream says its selftest now covers the environment case and, in the same amendment, that the selftest does not detect most single-line mutations of the script. Upstream's amendment also says a copy of the script in this plugin predates the line; there is no such copy, here or on any branch of this plugin.
+
+The copy still waits: for a commit merged upstream, and for the six reported defects to be fixed or accepted there as limits. `acf29db` is neither merged nor that. Meanwhile `tests/test_agent_lease.py` ("Testing") carries the cases upstream's selftest missed.
 
 ```
 lease.sh [-C <path>] take      <name> <holder> [--ttl <seconds>] [--max <seconds>] [--meta <string>]
@@ -383,7 +385,7 @@ Each is written into the decisions at the recommended answer.
 
 None of these is run here.
 
-1. **The lease script meets the interface table.** The script exists and revision 3 is approved, but the only built commit is known defective ("Lease interface"). This waits for a fixed commit merged upstream and for your human partner to say build: copy the script at that commit, then run `tests/test_agent_lease.py` against it, the environment-variable and case-only cases included.
+1. **The lease script meets the interface table.** The script exists and revision 3 is approved, but the first built commit is known defective and the second (`acf29db`) fixes one defect of seven on a branch not yet merged ("Lease interface"). This waits for a fixed commit merged upstream and for your human partner to say build: copy the script at that commit, then run `tests/test_agent_lease.py` against it, the environment-variable and case-only cases included.
 2. **Sandboxed writes under the git common directory.** A take publishes with a hard link (`ln`) under the git common directory. From a linked worktree, in Codex's workspace-write sandbox and in a sandboxed Claude Code session, run the script's own tests. Upstream verified all of it, the hard link included, on Claude Code 2.1.337 with the sandbox on; nothing is verified in Codex. Nobody has run the script on a filesystem without hard links either; as built it gives up after 50 failed publishes and exits 2 with `error`. If Codex refuses, decision 16 applies to every Codex worker until a person allows the path, and the guide must say how.
 3. **Codex worktrees share the clone.** Confirm that worktrees the Codex app makes under `~/.codex/worktrees/` are linked worktrees of the user's clone, with the same `git rev-parse --git-common-dir`, and not separate clones.
 4. **Starting a worker from a skill.** In each agent, record which mechanisms a session running the skill can use to start a worker in its own worktree and read its last message, and which need a person. Decision 5 does not depend on the answer; the skill's wording does.
