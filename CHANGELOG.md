@@ -2,7 +2,7 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
-## 0.12.0 (2026-12-11)
+## 0.12.0 (2026-12-14)
 
 - Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`.
 - A feature set is approved whole and written as whole blocks. A block in local wording is kept unless it is approved on its own line.

@@ -2,7 +2,9 @@
 
 This file records the checks behind the contract upgrade map (issue #25: `references/contract-upgrade.md`, `scripts/contract_upgrade.py`, and migration's contract-text route) for release 0.12.0. "The spec" is that change's design spec, and "the plan" its implementation plan; neither is in this repository at this commit. Each entry says what ran, in which agent, and what it showed; a check that did not run is listed as not run, with its reason and what it still needs.
 
-All checks below ran on 2026-12-11 at commit `38a0512` with the release edits of the commit that added this file applied on top (the four version fields, the version string in `tests/test_promotion_path_contract.py`, and the changelog entry). They ran in a Claude Code session, with Python 3.12.10, except one run of the suite with Python 3.10.17. None sent a request to Linear, GitHub, or any network host. The scratch repositories and the scratch copies of the plugin were made in a scratch directory outside this repository; a scratch copy is a plain export of the commit (`git archive HEAD`), not a git work tree.
+All checks below ran on 2026-12-11 at commit `38a0512` with the release edits of the commit that added this file applied on top (the four version fields, the version string in `tests/test_promotion_path_contract.py`, and the changelog entry). They ran in a Claude Code session, with Python 3.12.10, except one run of the suite with Python 3.10.17. None sent a request to Linear, GitHub, or any network host.
+
+After a review of the whole branch, its fixes were made and some checks ran again on 2026-12-14 at commit `33e9d98`, in a Claude Code session with Python 3.12.10, and the suite also with Python 3.10.17: the static checks, both commands by hand, and item 19's set step. Where an entry below gives two dates, the 2026-12-14 numbers are those of the branch as left; every other entry is from 2026-12-11 and was not run again. The scratch repositories and the scratch copies of the plugin were made in a scratch directory outside this repository; a scratch copy is a plain export of the commit (`git archive HEAD`), not a git work tree.
 
 ## Version
 
@@ -11,11 +13,11 @@ All checks below ran on 2026-12-11 at commit `38a0512` with the release edits of
 
 ## Static checks
 
-- `python3 -m unittest discover -s tests`: 872 tests, `OK`, with Python 3.12.10 and with Python 3.10.17.
-- `git diff --check origin/main...HEAD`: no output, exit 0.
+- `python3 -m unittest discover -s tests`: on 2026-12-11, 872 tests, `OK`; on 2026-12-14, 888 tests, `OK`; each with Python 3.12.10 and with Python 3.10.17.
+- `git diff --check origin/main...HEAD`: no output, exit 0, on 2026-12-11 and on 2026-12-14.
 - `python3 -m json.tool` on `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`: each parsed.
-- `python3 scripts/contract_upgrade.py record-wordings`: "0 new wordings recorded in scripts/known-wordings.txt"; `git status --short scripts/known-wordings.txt` printed nothing.
-- Known wordings: `scripts/known-wordings.txt` holds 230 wordings, one per line. Counted as its lines: 230, each a 64-character hexadecimal hash, with no blank or comment line.
+- `python3 scripts/contract_upgrade.py record-wordings`: "0 new wordings recorded in scripts/known-wordings.txt"; `git status --short scripts/known-wordings.txt` printed nothing. Same result on 2026-12-14.
+- Known wordings: `scripts/known-wordings.txt` holds 230 wordings, one per line. Counted as its lines: 230, each a 64-character hexadecimal hash, with no blank or comment line. Same count on 2026-12-14.
 
 ## Both commands by hand (plan Task 13, step 4)
 
@@ -26,10 +28,11 @@ Run in Claude Code, from a scratch copy of the plugin, on `tests/fixtures/contra
 - `apply` exited 0 and printed `{"written": ["wil-an-existing-ac85", "wc-repo-links-52ab", "rd-under-a-7130"], "agent": [], "placeholders": []}`. The file's changes were the two added blocks and the one rewritten block, nothing else.
 - `diff` again exited 0 and reported 37 differences: the three ids were gone, and the other 37 were identical, field for field, to the first run.
 - `apply` with an id already written exited 3 ("ids no longer resolve ... nothing written, run diff again"), and the file was byte for byte unchanged.
+- Run again on 2026-12-14 from a scratch copy of the branch as left, with the same three ids: every number and output above was the same.
 
 ## Codex (the spec's "Open before building", item 1; plan Task 13, step 5)
 
-- **Not run.** Checking it with the plugin installed means installing this unreleased branch into the maintainer's own Codex setup, which this run was not asked to change.
+- **Not run.** Checking it with the plugin installed means installing this unreleased branch into your human partner's own Codex setup, which this run was not asked to change.
 - **Still to run:** from a Codex session with this release installed, repeat the step above, reaching the script as the skill does (`python3 <plugin>/scripts/contract_upgrade.py`).
 
 ## Acceptance scenarios 19 and 41 (plan Task 13, step 6)
@@ -51,6 +54,18 @@ Simulated Confirm answers: approve target repository text, folder project text a
 - **Leaves a hand-rolled Wayfinding operations section alone:** checked. `diff` reported nothing in it, and it was byte for byte unchanged after `apply`. The flag for its closure reading is a Confirm line composed by hand from the map, not script output.
 - **In a hand-rolled Spine section offers only the insertions `references/contract-upgrade.md` lists, each on its own line:** partly checked. `diff` reported nothing in the section, and it was byte for byte unchanged after `apply`. The three insertions were composed by hand from the reference and declined; that a session offers those and nothing else is how the skill reads, not something a script showed.
 - **Declining each preserves it, and declining the to-spec section reports `SYNC-TODO: to-spec binding not installed`:** checked for contract text. After `apply`, `## Publishing specs (to-spec)` and `## Promotion path` were still absent, the two local wordings and the six blocks only promotion path text covers were unchanged, and a second `diff` reported exactly those 10 units again, each identical, field for field, to the first run. The `git diff` of the run touched only approved units. The report line for the to-spec decline comes from the map's row for that set, which carries the literal; the line was written by hand.
+#### Item 19's set step again, under the Condition rule (2026-12-14)
+
+The run above predates the rule that a feature set is a manifest line only while its Condition holds, and that a set not proposed leaves no decline literal and its blocks become ordinary units under the default rule unless another proposed set lists them (`references/contract-upgrade.md`, the feature set kind). It presented promotion path text without a live workspace to test its Condition. The set step was redone in a new scratch repository, from a scratch copy of the branch as left, on the same contract.
+
+`diff` exited 0 and reported the same 35 differences. The Conditions, read from the map: target repository text, folder project text and cross-repository text hold, since members are absent or differ; to-spec binding holds, since its section is absent; completion scope text does not hold, since its section is present; promotion path text was taken as not holding, simulating branch rules with no branch-specific merge rule and no request for it.
+
+- **A set whose Condition does not hold is not presented:** completion scope text and promotion path text got no manifest line and no decline literal.
+- **Its blocks are ordinary units:** the six blocks only promotion path text lists (`Repo links outlive branches` and five Completion scope and release stages blocks, all in a known older wording) each became a manifest line of its own under the default rule. Every other block those two sets list is also listed by a proposed set and went with it.
+- Simulated answers: approve the three text sets and the six ordinary units; decline to-spec binding; keep both local wordings. `apply` with the 31 ids those approvals cover exited 0, wrote 30 and left `wil-shared-with-5708` (a value line) under `agent`, with no placeholder.
+- A second `diff` reported 5 units, each identical, field for field, to the first run: `## Publishing specs (to-spec)`, `## Promotion path` (absence is valid, and cross-repository text never adds it), the two local wordings, and the value line left to the agent. The added paragraph and both hand-rolled sections were unchanged.
+- The report literal for the to-spec decline comes from the map's row; no literal is reported for the two sets not proposed.
+
 - **Not run:** the slash command itself; the `AGENTS.md` pointer and its second-run and malformed-marker checks; unrelated `AGENTS.md` text and its spine block under acceptance; and the items that are not contract text (contract values, provisioning, backfill, the status Action, folder files), which need a live Linear workspace or were not exercised.
 
 ### Item 41
@@ -67,8 +82,8 @@ The item's contract: one current before the change, rendered from the unchanged 
 
 ## A contract that took the cross-repository set under 0.11.0 (the spec's "Open before building", item 2; plan Task 13, step 7)
 
-- **Not checked.** The maintainer has not said to use a real contract for this release.
-- **Still to run:** with such a contract and the maintainer's go-ahead, run `diff` on a copy and compare it with the spec's "Existing repositories"; write nothing there.
+- **Not checked.** Your human partner has not said to use a real contract for this release.
+- **Still to run:** with such a contract and your human partner's go-ahead, run `diff` on a copy and compare it with the spec's "Existing repositories"; write nothing there.
 
 ## Not run, and what each still needs
 
