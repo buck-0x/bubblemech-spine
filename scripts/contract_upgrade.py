@@ -12,10 +12,12 @@ import difflib
 import functools
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, dataclass, field
 from typing import Iterator, Sequence
 
@@ -475,7 +477,9 @@ def load_map(reference: pathlib.Path = REFERENCE, clauses: pathlib.Path = CLAUSE
 
 
 def load_known(path: pathlib.Path = KNOWN) -> frozenset[str]:
-    return frozenset(path.read_text().split()) if path.exists() else frozenset()
+    if not path.exists():   # without the list every older wording would read as a local customization
+        raise MapError(f"{path} is missing; restore it from the plugin")
+    return frozenset(path.read_text().split())
 
 
 def _git(*args: str) -> str:
@@ -493,7 +497,7 @@ def record_wordings(path: pathlib.Path = KNOWN, history: bool = False) -> int:
     if history and _git("rev-parse", "--is-shallow-repository").strip() == "true":
         raise RuntimeError("a shallow clone lacks template history; run `git fetch --unshallow` first")
     upgrade_map = load_map()
-    known = set(load_known(path))
+    known = set(load_known(path)) if path.exists() else set()
     new: list[str] = []
     for name in TEMPLATE_FILES:
         texts = (_revisions(name) if history else []) + [(PLUGIN / "templates" / name).read_text()]
@@ -590,8 +594,11 @@ def _set_rows(m: Map, path: str, section: Section) -> list[str]:
     return out
 
 
-def _absent_section(m: Map, path: str, section: Section) -> Difference:
-    found = _difference(m, path, None, "absent", None, None, section.raw, [""])
+def _absent_section(m: Map, path: str, section: Section, leave: frozenset[str] = frozenset()) -> Difference:
+    """leave: section markers the contract already holds, or holds the section of; left out of the text."""
+    text = (section.head.raw if section.head else "") + "".join(
+        i.raw for i in section.items if not (isinstance(i, Block) and i.kind == "marker" and i.label in leave))
+    found = _difference(m, path, None, "absent", None, None, text, [""])
     found.rows = list(dict.fromkeys(found.rows + _set_rows(m, path, section)))
     return found
 
@@ -601,6 +608,11 @@ def _fixed(m: Map, path: str, b: Block) -> tuple[str, str | None] | None:
     if m.is_value_line(path, b.label):
         return "value line", b.label
     return ("configured block", b.kind) if m.is_configured(path, b) else None
+
+
+def _copies(ib: list[Block]) -> set[int]:
+    """Installed blocks whose label an earlier block of the section has: local additions (decision 37)."""
+    return {k for k, b in enumerate(ib) if b.label and any(x.label == b.label for x in ib[:k])}
 
 
 def _partners(m: Map, path: str, tb: list[Block], ib: list[Block]) -> dict[int, int]:
@@ -616,7 +628,8 @@ def _partners(m: Map, path: str, tb: list[Block], ib: list[Block]) -> dict[int, 
         if k is not None:
             partner[k] = j
     paired = set(partner.values())
-    rest_i = [k for k, b in enumerate(ib) if k not in partner and not fixed(b)]
+    copies = _copies(ib)
+    rest_i = [k for k, b in enumerate(ib) if k not in partner and k not in copies and not fixed(b)]
     rest_t = [j for j, t in enumerate(tb) if j not in paired and not fixed(t)]
     for x, y in _align([ib[k] for k in rest_i], [tb[j] for j in rest_t]):
         partner[rest_i[x]] = rest_t[y]
@@ -641,18 +654,26 @@ def _compare(m: Map, known: frozenset[str], path: str, tsec: Section, isec: Sect
             found.append(((j, 0, 0), _placed(_difference(m, path, name_of(t), "differs", wording, b.raw, t.raw,
                                                          [name_of(t)]), [k])))
 
-    def runs(indices: list[int]) -> list[list[int]]:
+    at = {id(b): n for n, b in enumerate(isec.items)}
+
+    def apart(k: int) -> bool:   # a section marker stands between installed blocks k - 1 and k
+        return any(isinstance(x, Block) and x.kind == "marker" and x.label in SECTION_MARKERS
+                   for x in isec.items[at[id(ib[k - 1])] + 1:at[id(ib[k])]])
+
+    def runs(indices: list[int], marked: bool = False) -> list[list[int]]:
         out: list[list[int]] = []
         for n in indices:
-            if out and out[-1][-1] == n - 1:
+            if out and out[-1][-1] == n - 1 and not (marked and apart(n)):
                 out[-1].append(n)
             else:
                 out.append([n])
         return out
 
     absent = {run[0] - 1: run for run in runs([j for j in range(len(tb)) if j not in paired and not fixed(tb[j])])}
-    dropped = [k for k in range(len(ib)) if k not in partner and not fixed(ib[k]) and wording_hash(ib[k].text) in known]
-    for run in runs(dropped):
+    copies = _copies(ib)
+    dropped = [k for k in range(len(ib)) if k not in partner and k not in copies and not fixed(ib[k])
+               and wording_hash(ib[k].text) in known]
+    for run in runs(dropped, marked=True):
         before = partner.get(run[0] - 1, -1 if run[0] == 0 else None)
         if before in absent:   # the template replaced this run with another at the same place
             trun = absent.pop(before)
@@ -727,27 +748,36 @@ def differences(installed: str, *, templates: Templates | None = None,
     found: list[Difference] = []
     for tsec in theirs:
         isec = next((s for s in mine if s.name == tsec.name), None)
-        if isec is None:
-            found.append(_absent_section(m, tsec.name, tsec))
-            continue
-        found += _compare(m, known, tsec.name, tsec, isec)
+        held: set[str] = set()   # markers the contract holds, or holds the section of
+        marked: list[Difference] = []
         for marker in (b for b in tsec.items if isinstance(b, Block) and b.kind == "marker" and b.label in bodies):
             name = SECTION_MARKERS[marker.label]
             body = next(s for s in parse(bodies[marker.label]) if s.name == name)
             installed_section = next((s for s in mine if s.name == name), None)
+            old = markers.get(marker.label)
+            if installed_section is not None or old is not None:
+                held.add(marker.label)
             if installed_section is not None:   # the section stands for the marker; a hand-rolled one is left alone
                 if _template_origin(installed_section, body, known):
-                    found += _compare(m, known, name, body, installed_section)
+                    marked += _compare(m, known, name, body, installed_section)
                 continue
-            old = markers.get(marker.label)
             if old is not None and normalise(old.text) != normalise(marker.text):
                 wording = "known" if wording_hash(old.text) in known else "unknown"
-                found.append(_difference(m, tsec.name, marker.label, "differs", wording, old.raw, marker.raw,
-                                         [marker.label]))
-            elif old is None and marker.label == "SPINE-SECTION":
-                found.append(_difference(m, tsec.name, marker.label, "absent", None, None, marker.raw, [marker.label]))
+                marked.append(_difference(m, tsec.name, marker.label, "differs", wording, old.raw, marker.raw,
+                                          [marker.label]))
+            elif old is None and marker.label == "SPINE-SECTION" and isec is not None:   # else the section brings it
+                marked.append(_difference(m, tsec.name, marker.label, "absent", None, None, marker.raw, [marker.label]))
+        if isec is None:
+            found.append(_absent_section(m, tsec.name, tsec, frozenset(held)))
+        else:
+            found += _compare(m, known, tsec.name, tsec, isec)
+        found += marked
     _ids(found)
     return found
+
+
+class Overlap(Exception):
+    """Two approved units would rewrite the same text."""
 
 
 class StaleIds(Exception):
@@ -819,6 +849,14 @@ def _at(sections: list[Section], names: list[str]) -> tuple[list[Section], Secti
         if found is None:
             break
     return siblings, found
+
+
+def _disjoint(edits: list[tuple[int, int, int, int, str]], found: list[Difference]) -> None:
+    """Refuse two edits that would rewrite the same text, before anything is written."""
+    ordered = sorted(edits)
+    for a, b in zip(ordered, ordered[1:]):
+        if b[0] < a[1]:
+            raise Overlap(f"approved units {found[a[3]].id} and {found[b[3]].id} overlap; nothing written")
 
 
 def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
@@ -901,6 +939,7 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
             run += new
         edits.append((where, where, 0, units[0][0], run))
 
+    _disjoint(edits, found)
     out, pos = [], 0
     for start, end, *_, new in sorted(edits):
         out += [installed[pos:start], new]
@@ -908,6 +947,22 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
     out.append(installed[pos:])
     placeholders = sorted({p for e in edits for p in re.findall(r"\{\{([A-Z_]+)\}\}", e[-1])})
     return Applied("".join(out), written, agent, placeholders)
+
+
+def _replace(path: pathlib.Path, data: bytes) -> None:
+    """Write beside the real file, then swap it in, so a failed write leaves the contract as it was."""
+    real = path.resolve()
+    if not os.access(real, os.W_OK):
+        raise PermissionError(f"{real} is not writable")
+    fd, tmp = tempfile.mkstemp(dir=real.parent, prefix=f".{real.name}.")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(data)
+        os.chmod(tmp, real.stat().st_mode & 0o7777)
+        os.replace(tmp, real)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -922,16 +977,16 @@ def main(argv: list[str] | None = None) -> int:
     apply.add_argument("--ids", nargs="*", default=[], help="approved ids, separated by spaces or commas")
     args = parser.parse_args(argv)
     if args.command == "apply":
-        ids = [i.strip() for arg in args.ids for i in arg.split(",") if i.strip()]
+        ids = [i for arg in args.ids for i in re.split(r"[\s,]+", arg) if i]
         try:
             text = args.contract.read_bytes().decode("utf-8")
             applied = apply_ids(text, ids)
             if applied.text != text:
-                args.contract.write_bytes(applied.text.encode("utf-8"))
+                _replace(args.contract, applied.text.encode("utf-8"))
         except StaleIds as error:
             print(f"apply: {args.contract}: {error}; nothing written, run diff again", file=sys.stderr)
             return 3
-        except (OSError, UnicodeDecodeError, NotAContract, MapError) as error:
+        except (OSError, UnicodeDecodeError, NotAContract, MapError, Overlap) as error:
             print(f"apply: {args.contract}: {error}", file=sys.stderr)
             return 2
         print(json.dumps({"written": applied.written, "agent": applied.agent, "placeholders": applied.placeholders}))

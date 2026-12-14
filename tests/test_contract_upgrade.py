@@ -11,6 +11,7 @@ import importlib.util
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -512,16 +513,33 @@ class DifferTest(unittest.TestCase):
 
     def test_identical_differences_get_distinct_ids(self):
         current = cu.Templates.current()
-        bullet = next(b for _, b in cu.walk(cu.parse(current.contract)) if b.label == "Trust Linear, not memory")
-        without = cu.Templates(current.contract.replace(bullet.raw, ""), current.spine, current.wayfinding)
-        installed = next(b for _, b in cu.walk(cu.parse(CURRENT)) if b.label == "Trust Linear, not memory")
+        para = next(b for _, b in cu.walk(cu.parse(current.contract)) if b.text.startswith("Order matters:"))
+        without = cu.Templates(current.contract.replace(para.raw, ""), current.spine, current.wayfinding)
         (single,) = cu.differences(CURRENT, templates=without)
-        twice = cu.differences(CURRENT.replace(installed.raw, installed.raw * 2, 1), templates=without)
+        twice = cu.differences(CURRENT.replace(para.raw, para.raw * 2, 1), templates=without)
         self.assertEqual([d.kind for d in twice], ["dropped", "dropped"])
         ids = [d.id for d in twice]
         self.assertNotEqual(ids[0], ids[1])
         self.assertTrue(all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{4,}", i) for i in ids))
         self.assertEqual(ids[0], single.id)
+
+    def test_a_later_block_of_one_label_is_a_local_addition(self):   # decision 37
+        current = cu.Templates.current()
+        bullet = next(b for _, b in cu.walk(cu.parse(current.contract)) if b.label == "Trust Linear, not memory")
+        without = cu.Templates(current.contract.replace(bullet.raw, ""), current.spine, current.wayfinding)
+        (single,) = cu.differences(CURRENT, templates=without)
+        twice = cu.differences(CURRENT.replace(bullet.raw, bullet.raw * 2, 1), templates=without)
+        self.assertEqual([(d.kind, d.id) for d in twice], [("dropped", single.id)])
+
+    def test_a_local_line_before_a_template_label_keeps_the_real_block(self):   # decision 37; final review 1
+        real = next(b for _, b in cu.walk(cu.parse(fixture("0.10.0"))) if b.label == "Status flow")
+        note = "- **Status flow:** In our team, also ping Dana in Slack before moving anything to Done.\n"
+        text = fixture("0.10.0").replace(real.raw, note + real.raw, 1)
+        found = cu.differences(text)
+        self.assertFalse([d for d in found if d.kind in ("dropped", "replaced-run") and real.text in d.installed])
+        out = cu.apply_ids(text, [d.id for d in found if d.wording != "unknown"]).text
+        self.assertIn(real.text, out)
+        self.assertIn(note, out)
 
 
 class CliDiffTest(unittest.TestCase):
@@ -570,6 +588,36 @@ class ApplyTest(unittest.TestCase):
                     self.assertIn(block.text, text, f"{version}: {block.label}")
             contract = sa.parse_contract(text, "main")
             self.assertEqual((len(contract.steps), contract.entry_branch), (1, "main"), version)
+
+    def test_the_round_trip_keeps_one_marker_and_every_label(self):   # final review 2
+        template = cu.template_sections()
+        spine = SPINE.read_text().replace("(bubblemech-spine plugin)", "(linear-tracking plugin)")
+        wayfinding = WAYFINDING.read_text()
+        for version in RENDERED:
+            for name, installed in (("bare", fixture(version)),
+                                    ("sections", with_sections(fixture(version), spine, wayfinding))):
+                if name == "sections" and "<!-- SPINE-SECTION" not in fixture(version):
+                    installed = installed.replace("## If this file is not enough", spine + "## If this file is not enough", 1)
+                with self.subTest(version=version, contract=name):
+                    text = fill(cu.apply_ids(installed, [d.id for d in proposals(installed)]).text)
+                    names = {s.name for s in cu.parse(text)}
+                    for marker, section_name in cu.SECTION_MARKERS.items():
+                        count = text.count("<!-- " + marker)
+                        self.assertLessEqual(count, 1, marker)
+                        self.assertFalse(count and section_name in names, marker)
+                    labels = {(where, b.label) for where, b in cu.walk(cu.parse(text)) if b.label}
+                    installed_paths = {where for where, _ in cu.walk(cu.parse(text))}
+                    upgrade_map = cu.load_map()
+                    for where, b in cu.walk(template):
+                        if b.label and b.kind != "marker" and where in installed_paths \
+                                and not upgrade_map.is_value_line(where, b.label):
+                            self.assertIn((where, b.label), labels)
+
+    def test_a_template_origin_spine_is_compared_when_the_marker_section_is_absent(self):   # final review 2
+        spine = SPINE.read_text().replace("(bubblemech-spine plugin)", "(linear-tracking plugin)")
+        text = fixture("0.1.0").replace("## If this file is not enough", spine + "## If this file is not enough", 1)
+        self.assertNotIn("## Retiring specs and plans", text)
+        self.assertIn(("Spine", "Read it via orientation"), {(d.section, d.block) for d in cu.differences(text)})
 
     def test_unapproved_blocks_stay_byte_for_byte(self):
         installed = fixture("0.8.0")
@@ -622,13 +670,108 @@ class ApplyTest(unittest.TestCase):
             self.assertEqual(run("apply", str(contract), "--ids").returncode, 0)
             self.assertEqual(contract.read_bytes(), written)
 
-    def test_a_dropped_copy_is_the_unpaired_one(self):   # fix round 1, finding 1
+    def test_ids_in_one_argument_split_on_spaces(self):   # final review 6
+        with tempfile.TemporaryDirectory() as tmp:
+            contract = pathlib.Path(tmp, "issue-tracker.md")
+            contract.write_text(fixture("0.9.0"))
+            ids = [d["id"] for d in json.loads(run("diff", str(contract)).stdout) if d["template"]][:3]
+            result = run("apply", str(contract), "--ids", " ".join(ids))
+            self.assertEqual((result.returncode, json.loads(result.stdout)["written"]), (0, ids), result.stderr)
+
+    def test_apply_replaces_the_file_and_keeps_its_mode(self):   # final review 7
+        with tempfile.TemporaryDirectory() as tmp:
+            contract = pathlib.Path(tmp, "issue-tracker.md")
+            contract.write_text(fixture("0.9.0"))
+            os.chmod(contract, 0o640)
+            link = pathlib.Path(tmp, "link.md")
+            link.symlink_to(contract)
+            ids = [d.id for d in cu.differences(fixture("0.9.0")) if d.template][:3]
+            result = run("apply", str(link), "--ids", *ids)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(contract.read_bytes(), cu.apply_ids(fixture("0.9.0"), ids).text.encode("utf-8"))
+            self.assertEqual(contract.stat().st_mode & 0o7777, 0o640)
+            self.assertEqual(sorted(os.listdir(tmp)), ["issue-tracker.md", "link.md"])
+
+    def test_a_failed_write_leaves_the_contract(self):   # final review 7
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp, "agents")
+            folder.mkdir()
+            contract = folder / "issue-tracker.md"
+            contract.write_text(fixture("0.9.0"))
+            ids = [d.id for d in cu.differences(fixture("0.9.0")) if d.template][:3]
+            for path, mode in ((folder, 0o555), (contract, 0o444)):
+                os.chmod(path, mode)
+                try:
+                    result = run("apply", str(contract), "--ids", *ids)
+                finally:
+                    os.chmod(path, 0o755 if path == folder else 0o644)
+                self.assertEqual((result.returncode, result.stdout), (2, ""), path)
+                self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+                self.assertEqual(contract.read_text(), fixture("0.9.0"))
+                self.assertEqual(os.listdir(folder), ["issue-tracker.md"])
+
+    def test_a_missing_wordings_list_is_an_error(self):   # final review 5
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("scripts", "references", "templates"):
+                shutil.copytree(ROOT / name, pathlib.Path(tmp, name), ignore=shutil.ignore_patterns("__pycache__"))
+            pathlib.Path(tmp, "scripts/known-wordings.txt").unlink()
+            contract = pathlib.Path(tmp, "issue-tracker.md")
+            contract.write_text(fixture("0.9.0"))
+            for args in (("diff", str(contract)), ("apply", str(contract), "--ids")):
+                result = subprocess.run([sys.executable, str(pathlib.Path(tmp, "scripts/contract_upgrade.py")), *args],
+                                        capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stdout), (2, ""), args)
+                self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+                self.assertIn("known-wordings.txt", result.stderr)
+            self.assertEqual(contract.read_text(), fixture("0.9.0"))
+
+    def test_a_run_breaks_at_a_section_marker(self):   # final review 8
+        current = cu.Templates.current()
+        blocks = [b for b in section(cu.parse(current.contract), "Retiring specs and plans").items
+                  if isinstance(b, cu.Block)]
+        way = next(b for b in blocks if b.label == "WAYFINDING-SECTION")
+        each = blocks[blocks.index(way) - 1]
+        self.assertTrue(each.text.startswith("Each row holds"))
+        p1 = "Retired specs are listed in the ledger, one row each, newest last.\n\n"
+        p2 = "The ledger is the only index of retired specs kept in the repository.\n\n"
+        newer = "<!-- WAYFINDING-SECTION: newer marker words. -->\n"
+        templates = cu.Templates(current.contract.replace(each.raw, "Pancakes and weather share nothing.\n\n", 1)
+                                 .replace(way.text, newer, 1), current.spine, current.wayfinding)
+        known = cu.load_known() | {cu.wording_hash(p1), cu.wording_hash(p2)}
+        installed = CURRENT.replace(each.raw, p1, 1).replace(way.raw, way.raw + p2, 1)
+        found = cu.differences(installed, templates=templates, known=known)
+        self.assertFalse([d for d in found if d.kind == "replaced-run" and p2 in d.installed])
+        out = cu.apply_ids(installed, [d.id for d in found], templates=templates, known=known).text
+        self.assertEqual(out.count("<!-- WAYFINDING-SECTION"), 1)
+        self.assertIn(newer, out)
+        self.assertEqual(cu.differences(out, templates=templates, known=known), [])
+
+    def test_overlapping_edits_are_refused(self):   # final review 8
+        found = [cu.Difference(i, "S", None, "differs", "known", [], 0, 0, "", "", []) for i in ("a-0000", "b-0000")]
+        cu._disjoint([(0, 10, 1, 0, "x"), (10, 10, 0, 1, "y")], found)   # touching is not overlapping
+        with self.assertRaisesRegex(cu.Overlap, "a-0000.*b-0000"):
+            cu._disjoint([(5, 20, 1, 1, "y"), (0, 10, 1, 0, "x")], found)
+
+    def test_a_local_addition_beside_a_changed_block(self):   # Review Focus 4; final review 17
+        installed = fixture("0.10.0")
+        flow = by_block(cu.differences(installed))[("Working conventions (every session)", "Status flow")]
+        self.assertEqual((flow.kind, flow.wording), ("differs", "known"))
+        note = "- Ping the release channel when a status is repaired.\n"
+        for text in (installed.replace(flow.installed, note + flow.installed, 1),
+                     installed.replace(flow.installed, flow.installed + note, 1)):
+            found = cu.differences(text)
+            self.assertFalse([d for d in found if (d.installed and note in d.installed) or d.kind == "dropped"])
+            self.assertEqual(by_block(found)[("Working conventions (every session)", "Status flow")].installed,
+                             flow.installed)
+            self.assertIn(note, cu.apply_ids(text, [d.id for d in found if d.wording != "unknown"]).text)
+
+    def test_a_later_copy_of_a_label_is_never_proposed(self):   # decision 37
         blocks = {b.label: b for _, b in cu.walk(cu.parse(CURRENT))}
         flow, needs = blocks["Status flow"], blocks["Needs Human"]
         twice = CURRENT.replace(needs.raw, needs.raw + flow.raw, 1)
-        (dropped,) = cu.differences(twice)
-        self.assertEqual(dropped.kind, "dropped")
-        self.assertEqual(cu.apply_ids(twice, [dropped.id]).text, CURRENT)
+        self.assertNotEqual(twice, CURRENT)
+        self.assertEqual(cu.differences(twice), [])
 
     def test_a_block_after_the_last_one_gets_its_blank_line(self):   # fix round 1, finding 2
         path = section(cu.parse(CURRENT), "Promotion path")
