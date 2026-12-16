@@ -2,12 +2,16 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
-## 0.12.0 (2026-12-14)
+## 0.12.0 (2026-12-16)
 
 - Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`. ([#30](https://github.com/buck-0x/bubblemech-spine/pull/30))
 - A feature set is approved whole and written as whole blocks. A block in local wording is kept unless it is approved on its own line.
 - The cross-repository set is no longer applied clause by clause.
 - Migration's contract-text step needs `python3` 3.10 or later.
+
+## 0.11.2 (2026-12-16)
+
+- The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#31](https://github.com/buck-0x/bubblemech-spine/pull/31))
 
 ## 0.11.1 (2026-12-11)
 

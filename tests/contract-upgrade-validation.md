@@ -6,6 +6,8 @@ All checks below ran on 2026-12-11 at commit `38a0512` with the release edits of
 
 After a review of the whole branch, its fixes were made and some checks ran again on 2026-12-14 at commit `33e9d98`, in a Claude Code session with Python 3.12.10, and the suite also with Python 3.10.17: the static checks, both commands by hand, and item 19's set step. Where an entry below gives two dates, the 2026-12-14 numbers are those of the branch as left; every other entry is from 2026-12-11 and was not run again. The scratch repositories and the scratch copies of the plugin were made in a scratch directory outside this repository; a scratch copy is a plain export of the commit (`git archive HEAD`), not a git work tree.
 
+On 2026-12-16 `main` was merged into this branch. It had moved to 0.11.2 with a change to `templates/validate-spine.py`, which is not a contract template; 0.12.0 is still the next minor version. After the merge the suite ran again with Python 3.12.10 and with Python 3.10.17 (892 tests, OK on each), `record-wordings` recorded 0 new wordings and the list still holds 230. No other check below was repeated.
+
 ## Version
 
 - `origin/main` reads 0.11.1 in both plugin manifests and in `CHANGELOG.md`; it is this branch's merge base. The release is the next minor version, 0.12.0.

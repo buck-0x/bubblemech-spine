@@ -45,6 +45,13 @@ def has_file(rev, path):
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
 
+def spine_block(rev):
+    """Every generated spine block in AGENTS.md at rev, begin marker through end marker."""
+    if not has_file(rev, BLOCK):
+        return None
+    return re.findall(r"<!-- spine:begin.*?<!-- spine:end -->", file_at(rev, BLOCK), re.S)
+
+
 def files_at(rev):
     return git("ls-tree", "-r", "--name-only", rev).splitlines()
 
@@ -135,7 +142,9 @@ def parse_args(argv):
 def check(base, head, mode="amendment"):
     changed = git("diff", "--name-only", base, head).splitlines()
     allowed = {SPINE, LOG, BLOCK}
-    spine_changed = any(p in allowed or p.startswith("docs/agents/spine/") for p in changed)
+    # AGENTS.md counts only when its generated spine block changes; other guidance there is not an amendment.
+    spine_changed = any((p in allowed and (p != BLOCK or spine_block(base) != spine_block(head)))
+                        or p.startswith("docs/agents/spine/") for p in changed)
     if mode != "amendment" and not spine_changed:
         return
     if not has_file(base, SPINE):
