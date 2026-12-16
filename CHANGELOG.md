@@ -2,6 +2,10 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.11.2 (2026-12-16)
+
+- The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#31](https://github.com/buck-0x/bubblemech-spine/pull/31))
+
 ## 0.11.1 (2026-12-11)
 
 - Renamed the plugin from `linear-tracking` to `bubblemech-spine`. Skill names are unchanged; the Codex namespace is now `$bubblemech-spine:`. Uninstall the old plugin, install the new one, and re-run `migrate-linear-tracking` in each tracked repository so its `AGENTS.md` pointer names the new namespace, and re-copy `templates/home-block.agents.md` into any home repository that has the old block.

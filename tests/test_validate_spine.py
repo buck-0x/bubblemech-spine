@@ -129,6 +129,45 @@ class SpineValidationTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.validate("--pull-request").returncode, 0)
 
+    def with_tracking_block(self, text, spine_block=None):
+        """AGENTS.md as setup writes it: the spine block plus the linear-tracking block."""
+        return ((spine_block or self.block("1.0.0")) + "\n<!-- linear-tracking:begin -->\n"
+                f"{text}\n<!-- linear-tracking:end -->\n")
+
+    def rebase_on_tracking_block(self):
+        self.write("AGENTS.md", self.with_tracking_block("Track work in Linear."))
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+
+    def test_tracking_block_edit_is_not_an_amendment(self):
+        self.rebase_on_tracking_block()
+        self.write("AGENTS.md", self.with_tracking_block("Track work in Linear; see the contract."))
+        self.commit()
+        result = self.validate("--pull-request")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_tracking_block_and_contract_edit_passes(self):
+        self.rebase_on_tracking_block()
+        self.write("AGENTS.md", self.with_tracking_block("Track work in Linear; see the contract."))
+        self.write("docs/agents/issue-tracker.md", "tracking contract, revised")
+        self.commit()
+        result = self.validate("--pull-request")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_spine_block_edit_without_log_entry_fails(self):
+        self.rebase_on_tracking_block()
+        self.write("AGENTS.md", self.with_tracking_block(
+            "Track work in Linear.", self.block("1.0.0").replace("Stay small.", "Stay tiny.")))
+        self.commit()
+        self.assertNotEqual(self.validate("--pull-request").returncode, 0)
+
+    def test_removed_spine_end_marker_fails(self):
+        self.rebase_on_tracking_block()
+        self.write("AGENTS.md", self.with_tracking_block(
+            "Track work in Linear.", self.block("1.0.0").replace("<!-- spine:end -->\n", "")))
+        self.commit()
+        self.assertNotEqual(self.validate("--pull-request").returncode, 0)
+
     def test_ratification_bootstrap(self):
         self.git("rm", "-q", "docs/agents/spine.md", "docs/agents/spine-log.md", "AGENTS.md")
         self.commit()
