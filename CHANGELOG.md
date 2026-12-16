@@ -4,7 +4,7 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 
 ## 0.11.3 (2026-12-16)
 
-- Retirement's frozen-region check finds a renamed spec's baseline. With `--before`, `git log --follow` stopped at a rename made after the parent issue was created, so the check fell back to the commit that added the file and then read it under its new name. The template now looks up the baseline commit and the file's path at that commit together, and reports `SYNC-TODO: spec baseline unreadable for <spec path>` instead of comparing when that read fails. Template changes do not reach installed contracts: in each tracked repository, replace the "Frozen-region check" bullet in `docs/agents/issue-tracker.md` with the template's.
+- Retirement's frozen-region check finds a renamed spec's baseline. With `--before`, `git log --follow` stopped at a rename made after the parent issue was created, so the check fell back to the commit that added the file and then read it under its new name. The template now looks up the baseline commit and the file's path at that commit together, and reports `SYNC-TODO: spec baseline unreadable for <spec path>` instead of comparing when that read fails. Template changes do not reach installed contracts: in each tracked repository, replace the "Frozen-region check" bullet in `docs/agents/issue-tracker.md` with the template's. ([#32](https://github.com/buck-0x/bubblemech-spine/pull/32))
 
 ## 0.11.2 (2026-12-16)
 
