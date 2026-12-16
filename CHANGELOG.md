@@ -4,7 +4,7 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 
 ## 0.11.2 (2026-12-16)
 
-- The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine.
+- The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#31](https://github.com/buck-0x/bubblemech-spine/pull/31))
 
 ## 0.11.1 (2026-12-11)
 
