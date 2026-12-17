@@ -13,6 +13,7 @@ How BubbleMech Spine works, what it installs in a repository, and the steps a pe
 | `references/target-repo.md` | Resolving the repository a piece of work belongs to, the command forms that run against it without a `cd`, the landing check, the id rules, and each skill's opening step |
 | `references/folder-projects.md` | Folder projects: the `linear-project.md` file, which copy applies, the project for a path, where a new item is created, and what the shared line narrows |
 | `references/cross-repo.md` | Cross-repository parents: the lead and its parent, the `Lands in:` line, creating a ticket for a member and its fallback, order across repositories, PR words and branches, whose issue it is, placement, listing another repository's status, and the edit set's clauses |
+| `references/contract-upgrade.md` | Upgrading an installed tracker contract's text: the block grammar, the default rule that proposes every block a contract lacks or holds in an older wording, the upgrade map and the feature sets |
 | `docs/examples/` | Example contract excerpts for a simple repository and Powertrain, plus the Powertrain release-tracking migration plan |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
@@ -24,8 +25,10 @@ How BubbleMech Spine works, what it installs in a repository, and the steps a pe
 | `templates/tracking-block.agents.md`, `references/install-tracking-pointer.md` | The AGENTS.md tracking pointer and rules for installing it while preserving existing instructions and spine blocks |
 | `templates/home-block.agents.md` | The optional home pointer, which you copy into a home repository's `AGENTS.md`; no skill installs it |
 | `templates/folder-project.md` | The folder file, rendered to `<folder>/linear-project.md` by setup, or by migration when asked, to name a folder's project |
+| `scripts/contract_upgrade.py` | Run by migration from the plugin, never installed: `diff` lists a contract's text differences from the current templates, `apply` writes the approved ones, and `record-wordings` updates the known-wordings list |
+| `scripts/known-wordings.txt` | The hashes of every wording any template revision had for a block, which `diff` reads to tell an older template wording from a local one |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
-| `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear; proposes the current contract text as named edit sets, the cross-repository one included |
+| `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear; proposes the current contract text from the upgrade map in `references/contract-upgrade.md` |
 | `skills/validate-linear-settings/` | Explicit settings audit: contract drift, auto-close, Git attachment format, branch structure, and PR automations |
 | `skills/setup-spine/` | Ratifies a repo's project spine: introspects, interviews, writes the spine files and AGENTS.md block, wires the tracker contract |
 | `skills/orient-spine/` | Prints a session briefing: stable statements plus open efforts, open maps, claim status per In Progress issue, recent amendments and retirements, plus work led elsewhere and blocked across repositories; can sweep the repositories a home repository points at into one briefing. Writes nothing |
@@ -108,6 +111,8 @@ Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. 
 
 Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
 
+Migration's contract-text step needs `python3` 3.10 or later; without it, migration reports the contract text as not compared.
+
 The optional repository property needs the GitHub CLI (`gh`) signed in. Without it, setup and migration skip the property with a note, and the audit reports that one row unverified.
 
 For Claude Code, verify the tracking pointer is loaded using `/memory`. Native AGENTS.md support requires v2.1.277 or later and can be shadowed by CLAUDE.md files. If it is not loaded, use the Project instructions option to read both files or import `@AGENTS.md` from a root CLAUDE.md, preserving existing instructions. See [Claude Code project memory](https://code.claude.com/docs/en/memory#agentsmd).
@@ -140,7 +145,7 @@ In a repo that already tracks work somewhere (a hand-rolled Linear `issue-tracke
 
 The skill inventories what it finds and writes nothing until you approve the manifest: per-plan import scope, per-issue retrofit changes, and flagged items (tracker switches, MCP-only rule replacements) are all confirmed explicitly. Re-running is safe; provenance markers on both sides prevent duplicates.
 
-Run migration in a repository before it leads a cross-repository spec. Skills outside this plugin follow the installed contract: until its cross-repository edit set is installed, a lead's `to-tickets` creates every ticket by the lead's rules, and its last PR still says `Fixes <parent-ID>`, which can close the parent while a member's ticket is open. The audit's `Cross-repository text / contract` row fails such a lead once a migrated member's run has written a `Lands in:` line under its parent.
+Run migration in a repository before it leads a cross-repository spec. Skills outside this plugin follow the installed contract: until its cross-repository text set is installed, a lead's `to-tickets` creates every ticket by the lead's rules, and its last PR still says `Fixes <parent-ID>`, which can close the parent while a member's ticket is open. The audit's `Cross-repository text / contract` row fails such a lead once a migrated member's run has written a `Lands in:` line under its parent.
 
 ## Validating settings
 

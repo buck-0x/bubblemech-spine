@@ -141,8 +141,8 @@ class CrossSurfaceTest(unittest.TestCase):
         setup = read("skills/setup-linear-tracking/SKILL.md")
         self.assertIn("### 5a. Offer release tracking", setup)
         self.assertIn("{{RELEASE_TRACKING}}", setup)
-        retrofit = read("references/migrate-retrofit.md")
-        self.assertIn("SYNC-TODO: completion scope section not installed", retrofit)
+        upgrade = read("references/contract-upgrade.md")
+        self.assertIn("SYNC-TODO: completion scope section not installed", upgrade)
         migrate = read("skills/migrate-linear-tracking/SKILL.md")
         self.assertIn("**Completion scope, every lane.**", migrate)
 
