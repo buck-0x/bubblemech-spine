@@ -2,6 +2,15 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.12.0 (2026-12-17)
+
+- Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`. ([#30](https://github.com/buck-0x/bubblemech-spine/pull/30))
+- A feature set is approved whole and written as whole blocks. A block in local wording is kept unless it is approved on its own line.
+- The cross-repository set is no longer applied clause by clause.
+- Migration's contract-text step needs `python3` 3.10 or later.
+- Do not make the hand edit the 0.11.3 entry describes; run migration, which proposes that block. If you already made it on a contract from before 0.11.0, the "Reconcile the Deviations section" block now reads as a local customization and is kept by default: approve it by its own id.
+- On a contract current at 0.11.2 that block is the only difference, and the manifest can list it under "cross-repository text", because feature sets share it. Declining that line reports `SYNC-TODO: cross-repository text not installed` even though only this block is out of date.
+
 ## 0.11.4 (2026-12-17)
 
 - The spine check (`templates/validate-spine.py`) reads a statement's continuation lines, in the spine and in the generated `AGENTS.md` block. Before, it compared only the first line, so a wrapped statement could change with no log bullet. Rewrapping a statement without changing its words is not an edit. ([#33](https://github.com/buck-0x/bubblemech-spine/pull/33))

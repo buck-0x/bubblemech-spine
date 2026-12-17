@@ -176,34 +176,34 @@ The template's defaults name `Done` and the canonical role names, and once the s
 
 ## The edit set's clauses
 
-Migration's "cross-repository text" edit set (`references/migrate-retrofit.md`) and the audit's `Cross-repository text / contract` row read this table. The set is detected by its opening words, `**Tickets that land in another repository.**`, which open the first of the bullets it adds to "Publishing tickets (to-tickets)". Each clause is one placement: text in one bullet or paragraph, identified by its fixed phrase, which appears there verbatim and nowhere else in the file that holds it.
+Migration's "cross-repository text" feature set (`references/contract-upgrade.md`) and the audit's `Cross-repository text / contract` row read this table. Migration reads the set's state from `diff`, block by block, and approves and writes the set as whole member blocks. The audit, not migration, finds the set by its opening words, `**Tickets that land in another repository.**`, which open the first of the bullets it adds to "Publishing tickets (to-tickets)". Each clause is one fixed phrase in the block the table names; the phrase appears there verbatim and nowhere else in the file that holds it.
 
-- A clause whose section is not installed is left out, and the report carries `SYNC-TODO: cross-repository text incomplete (<section> not installed)`.
-- A clause that cannot be placed in a bullet installed in older or custom wording is left out, and the report carries `SYNC-TODO: cross-repository text incomplete (<clause> not placed)`, naming the clause by its fixed phrase.
+- A member block whose section is not installed, and not approved in the same run, is left out, and the report carries `SYNC-TODO: cross-repository text incomplete (<section> not installed)`.
+- A member block left in local wording is kept, since an approved set never overwrites it unless its own line is approved, and the report carries `SYNC-TODO: cross-repository text incomplete (<clause> not placed)` once for each fixed phrase the block lacks, naming the clause by that phrase.
 - A declined set leaves `SYNC-TODO: cross-repository text not installed`.
 - Clause 14 applies only where the contract has a `## Promotion path` section; elsewhere it is left out, reported nowhere, and not counted missing. Clause 20 applies only where the contract has a Spine section.
 
-| # | Where it goes | Needs installed | Fixed phrase |
+| # | Block | Needs installed | Fixed phrase |
 |---|---|---|---|
-| 1 | "Where issues live", the "Children follow their parent" bullet | the folder-project text | except a ticket that lands in another repository, which takes the project that repository's rules give |
-| 2 | "Publishing tickets (to-tickets)", the bullet that begins "If the source is an existing Linear issue" | the framework bindings | a ticket that lands in another repository is still a sub-issue of this source and takes that repository's project |
-| 3 | the same bullet | the framework bindings and the to-spec binding | a source whose `Spec:` permalink names another repository |
-| 4 | "Publishing tickets (to-tickets)", "Spine walk before publishing" | the to-spec binding | walk those tickets' scope against that repository's spine |
-| 5 | "Publishing specs (to-spec)", "Finding and reading a spec parent" | the to-spec binding | read the spec on the lead's entry branch |
-| 6 | the same bullet | the to-spec binding | works only the sub-issues that land in this repository |
-| 7 | "Working conventions", "Status flow" | the framework bindings | under a cross-repository parent a PR names its own issue and nothing else |
-| 8 | "Working conventions", "Completion" | the framework bindings | the PR of an issue under a cross-repository parent carries no word for the parent |
-| 9 | "Closure route", the bullet that allows `Related to <ID>` | the Completion scope item | Under a cross-repository parent it is not at all |
-| 10 | "Working conventions", "Branches carry the identifier" | the framework bindings | under a cross-repository parent it carries only the feature slug |
-| 11 | "Publishing specs (to-spec)", "Closing the parent" | the to-spec binding | Under a cross-repository parent no PR switches to `Fixes <parent-ID>` |
-| 12 | "Completion", the clause for a parent that is not a to-spec parent | the framework bindings | a parent whose `Spec:` permalink names another repository is left to its lead |
-| 13 | "Closure route", the bullet on the last implementation dependency | the Completion scope item | only a session whose target is the lead records that stage |
-| 14 | the paragraph under `**Also merged on this team**` | a `## Promotion path` section | repositories on another team whose issues block, or are sub-issues of, this repository's |
-| 15 | "Recording deviations" | the to-spec binding | a deviation found in a member repository lands in the lead's spec file |
-| 16 | "Retiring specs and plans", the trigger paragraph | the to-spec binding | wherever it lands |
-| 17 | "Retiring specs and plans", step 1, the comment sweep | the to-spec binding | appends any `Deviation not yet in spec:` bullet that the section lacks |
-| 18 | step 1, the open-PR listing | the to-spec binding | `gh pr list --state open --limit <n> --json number,title,files` |
-| 19 | step 1, a member ticket's PR | the to-spec binding | `gh pr view <number> -R <owner>/<name>` |
-| 20 | the Spine section, the plan-retirement bullet | a Spine section | leaves a member ticket's file list and its SPINE-TODO lines alone |
+| 1 | `Where issues live / Children follow their parent` | folder project text | except a ticket that lands in another repository, which takes the project that repository's rules give |
+| 2 | `Publishing tickets (to-tickets) / "If the source is an existing Linear issue"` | `## Publishing tickets (to-tickets)` | a ticket that lands in another repository is still a sub-issue of this source and takes that repository's project |
+| 3 | `Publishing tickets (to-tickets) / "If the source is an existing Linear issue"` | `## Publishing tickets (to-tickets)` and the to-spec binding | a source whose `Spec:` permalink names another repository |
+| 4 | `Publishing tickets (to-tickets) / Spine walk before publishing` | the to-spec binding | walk those tickets' scope against that repository's spine |
+| 5 | `Publishing specs (to-spec) / Finding and reading a spec parent` | the to-spec binding | read the spec on the lead's entry branch |
+| 6 | `Publishing specs (to-spec) / Finding and reading a spec parent` | the to-spec binding | works only the sub-issues that land in this repository |
+| 7 | `Working conventions (every session) / Status flow` | `## Working conventions (every session)` | under a cross-repository parent a PR names its own issue and nothing else |
+| 8 | `Working conventions (every session) / Completion` | `## Working conventions (every session)` | the PR of an issue under a cross-repository parent carries no word for the parent |
+| 9 | `Completion scope and release stages > Closure route / "Release-scope issues never complete through PR events"` | completion scope text | Under a cross-repository parent it is not at all |
+| 10 | `Working conventions (every session) / Branches carry the identifier` | `## Working conventions (every session)` | under a cross-repository parent it carries only the feature slug |
+| 11 | `Publishing specs (to-spec) / Closing the parent` | the to-spec binding | Under a cross-repository parent no PR switches to `Fixes <parent-ID>` |
+| 12 | `Working conventions (every session) / Completion` | `## Working conventions (every session)` | a parent whose `Spec:` permalink names another repository is left to its lead |
+| 13 | `Completion scope and release stages > Closure route / "An implementation PR that merges"` | completion scope text | only a session whose target is the lead records that stage |
+| 14 | `Promotion path / "**Also merged on this team** names"` | a `## Promotion path` section | repositories on another team whose issues block, or are sub-issues of, this repository's |
+| 15 | `Recording deviations / "Under a cross-repository parent, a deviation found"` | the to-spec binding | a deviation found in a member repository lands in the lead's spec file |
+| 16 | `Retiring specs and plans / "Spec and plan files live"` | the to-spec binding | wherever it lands |
+| 17 | `Retiring specs and plans / Reconcile the Deviations section` | the to-spec binding | appends any `Deviation not yet in spec:` bullet that the section lacks |
+| 18 | `Retiring specs and plans / Reconcile the Deviations section` | the to-spec binding | `gh pr list --state open --limit <n> --json number,title,files` |
+| 19 | `Retiring specs and plans / Reconcile the Deviations section` | the to-spec binding | `gh pr view <number> -R <owner>/<name>` |
+| 20 | `Spine / Amend only at events` | a Spine section | leaves a member ticket's file list and its SPINE-TODO lines alone |
 
-The bullets that open with the set's words in "Publishing tickets (to-tickets)" are the set's first placement and need the framework bindings; they carry the line, the five causes and the fallback, the `blocks` and status report lines, the PR words, and the grant line.
+The bullets that open with the set's words in "Publishing tickets (to-tickets)" are the set's first placement and need `## Publishing tickets (to-tickets)`; they carry the line, the five causes and the fallback, the `blocks` and status report lines, the PR words, and the grant line.

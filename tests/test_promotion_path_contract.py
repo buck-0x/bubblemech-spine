@@ -791,30 +791,6 @@ class MigrationTest(unittest.TestCase):
         self.assertIn("then the default branch", body)
         self.assertIn("contract-only PR", body)
 
-    def test_path_proposal_comes_with_sentence_set_and_action(self):
-        body = self.item("- Promotion path:")
-        self.assertIn("branch-specific merge rule", body)
-        self.assertIn("non-completed state", body)
-        self.assertIn("one manifest item", body)
-        for sentence in ("Status flow", "Completion", "blocker rule", "Ready for Dev",
-                         "Closing the parent", "retirement trigger",
-                         "Commit the spec file alone", "Repo links outlive branches",
-                         "Reconcile the Deviations section",
-                         "Team settings while release tracking is on", "Amend only at events",
-                         "Branches carry the identifier", "A to-spec parent is",
-                         "A release-scope issue's description carries",
-                         "A deployment record that is also the path's release record",
-                         "An implementation PR that merges", "Feature pattern"):
-            self.assertIn(sentence, body)
-        self.assertIn("offered as an insertion so the rest of the section stays as it is", body)
-        self.assertIn("a contract never carries a multi-row path without them", body)
-        self.assertIn("{{DEFAULT_BRANCH}}", body)
-
-    def test_status_flow_repair_sentence_is_its_own_item(self):
-        body = self.item("- Status flow repair:")
-        self.assertIn("independently of the path", body)
-        self.assertIn("never set them manually", body)
-
     def test_file_comparison_renders_safely_and_proposes_replacements(self):
         body = self.item("- Status Action files:")
         self.assertIn("--render-workflow", body)
@@ -873,14 +849,6 @@ class MigrationTest(unittest.TestCase):
         self.assertIn("never a write", flagged)
         self.assertIn("reported for a person and never approved as a write", self.retro)
 
-    def test_declines_have_distinct_sync_todos(self):
-        confirm = self.skill[self.skill.index("## 3. Confirm"):self.skill.index("## 4. Execute")]
-        for line in ("SYNC-TODO: status Action not installed",
-                     "SYNC-TODO: promotion path not configured",
-                     "SYNC-TODO: status Action files not refreshed",
-                     "SYNC-TODO: status flow repair sentence not installed"):
-            self.assertEqual(confirm.count(line), 1, line)
-
     def test_skill_inventories_the_promotion_items_and_stays_read_only(self):
         body = self.skill[self.skill.index("**Promotion path and status Action, every lane.**"):]
         body = body[:body.index("**Retrofit, when detected:**")]
@@ -932,7 +900,7 @@ class PackagingTest(unittest.TestCase):
                         walk(child)
 
             walk(data)
-            self.assertEqual(versions, ["0.11.4"] * (2 if name.endswith("marketplace.json") else 1), name)
+            self.assertEqual(versions, ["0.12.0"] * (2 if name.endswith("marketplace.json") else 1), name)
 
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
