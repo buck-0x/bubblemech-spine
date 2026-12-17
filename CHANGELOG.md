@@ -4,7 +4,7 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 
 ## 0.11.5 (2026-12-17)
 
-- The spine check (`templates/validate-spine.py`) requires a superseded statement and its log bullet to name the same replacement. Before, it checked only that each named a new statement, so an amendment adding A-10 and A-11 could mark A-1 `(superseded by A-10 ...)` while the log said `- Superseded A-1 by A-11:`. A statement with two `Superseded` bullets is rejected too. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine.
+- The spine check (`templates/validate-spine.py`) requires a superseded statement and its log bullet to name the same replacement. Before, it checked only that each named a new statement, so an amendment adding A-10 and A-11 could mark A-1 `(superseded by A-10 ...)` while the log said `- Superseded A-1 by A-11:`. A statement with two `Superseded` bullets is rejected too. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#34](https://github.com/buck-0x/bubblemech-spine/pull/34))
 
 ## 0.11.4 (2026-12-17)
 
