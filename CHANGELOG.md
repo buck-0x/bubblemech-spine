@@ -2,6 +2,14 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.12.2 (2026-12-17)
+
+- The spine check (`templates/validate-spine.py`) accepts a `(superseded by ...)` or `(withdrawn ...)` marker inside a Vocabulary row's last cell, where the table shows it. Before, only a marker after the row's closing pipe passed, and Markdown does not render that one. Both placements pass now; `amend-spine` puts the marker inside the cell.
+- The spine check rejects an `Edited` log bullet for a statement whose line gains a retirement marker. Before, an amendment could withdraw or supersede a `P` or `C` statement under an `Edited` bullet, so the statement left the `AGENTS.md` block without the major version a retirement needs.
+- The spine check reads a plain `- P-1. text` statement the same way in the spine and in the `AGENTS.md` block. Before, a spine written without bold IDs could never match its block.
+- The spine check skips an HTML comment that starts its own line. Before, the template comment left in a spine failed with "duplicate statement ID".
+- `amend-spine` no longer offers to trim the `AGENTS.md` block to 40 lines. The check requires every live `P` and `C` statement, so a trimmed block failed it; the skill now says when the block passes 40 lines. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine.
+
 ## 0.12.1 (2026-12-17)
 
 - The spine check (`templates/validate-spine.py`) requires a superseded statement and its log bullet to name the same replacement. Before, it checked only that each named a new statement, so an amendment adding A-10 and A-11 could mark A-1 `(superseded by A-10 ...)` while the log said `- Superseded A-1 by A-11:`. A statement with two `Superseded` bullets is rejected too. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#34](https://github.com/buck-0x/bubblemech-spine/pull/34))

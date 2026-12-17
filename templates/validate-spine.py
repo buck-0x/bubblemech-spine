@@ -15,6 +15,9 @@ VERSION = re.compile(r"^Version:\s*(\d+)\.(\d+)\.(\d+)\b", re.M)
 ENTRY = re.compile(r"^## \d{4}-\d{2}-\d{2} · (\d+\.\d+\.\d+) · .+$", re.M)
 MARKER = re.compile(r"<!-- spine:begin generated from docs/agents/spine\.md version (\d+\.\d+\.\d+) -->")
 LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
+# Only a comment that starts its own line: comment markers quoted inside a statement are its text.
+COMMENT = re.compile(r"^<!--.*?-->[ \t]*$", re.M | re.S)
+RETIRED = ("(superseded by", "(withdrawn")  # a statement carrying either is no longer live
 
 
 CONTRACT = "docs/agents/issue-tracker.md"
@@ -62,9 +65,11 @@ def spine_files(rev):
 
 
 def statement_lines(content):
-    """(ID, text) per statement, its continuation lines joined on: the rest of its paragraph, then indented text."""
+    """(ID, text) per statement, its continuation lines joined on: the rest of its paragraph, then indented text.
+
+    HTML comments are skipped, so a template comment left in the file adds no statements."""
     found, is_open, after_blank = [], False, False
-    for raw in content.splitlines():
+    for raw in COMMENT.sub("", content).splitlines():
         if match := LINE.match(raw) or ROW_ID.match(raw):
             found.append((match.group(1), raw))
             is_open = True
@@ -94,11 +99,18 @@ def check_excerpt(rev, live_statements, expected_version):
     if not end or marker.group(1) != expected_version:
         raise Invalid("AGENTS.md spine block version or markers mismatch")
     for prefix in ("P-", "C-"):
-        live = {key: raw for key, (_, raw) in live_statements.items() if key.startswith(prefix) and "(superseded by" not in raw and "(withdrawn" not in raw}
+        live = {key: raw for key, (_, raw) in live_statements.items() if key.startswith(prefix) and not any(mark in raw for mark in RETIRED)}
         found = {key: LINE.match(raw).group(2).strip() for key, raw in statement_lines(excerpt) if key.startswith(prefix)}
-        expected_lines = {key: re.sub(r"^-\s*\*\*" + re.escape(key) + r"\.\*\*\s*", "", raw).strip() for key, raw in live.items()}
+        expected_lines = {key: LINE.match(raw).group(2).strip() for key, raw in live.items()}  # bold ID or plain
         if found != expected_lines:
             raise Invalid(f"AGENTS.md {prefix} lines do not match live spine")
+
+
+def retires(old_line, new_line, marker):
+    """new_line is old_line with marker appended or, in a table row, put inside the last cell, where it renders."""
+    row = re.fullmatch(r"(\|.*?)\s*\|", old_line.rstrip())
+    return new_line.startswith(old_line + marker) or bool(
+        row and new_line.startswith(row.group(1) + marker) and new_line.rstrip().endswith("|"))
 
 
 def version(content):
@@ -217,14 +229,14 @@ def check(base, head, mode="amendment"):
     for key in sorted(changed_old):
         old_line = before[key][1]
         new_line = after[key][1]
-        if f"- Edited {key}:" in new_entry:
-            continue  # Meaning preservation requires PR review.
-        if f"- Withdrew {key}:" in new_entry and new_line.startswith(old_line + " (withdrawn "):
+        if f"- Edited {key}:" in new_entry and not any(mark in new_line and mark not in old_line for mark in RETIRED):
+            continue  # Meaning preservation requires PR review; a retirement needs its own bullet and bump.
+        if f"- Withdrew {key}:" in new_entry and retires(old_line, new_line, " (withdrawn "):
             continue
         if logged := re.findall(rf"^- Superseded {re.escape(key)} by ([PCAVW]-\d+):", new_entry, re.M):
-            match = re.search(r"\(superseded by ([PCAVW]-\d+) on \d{4}-\d{2}-\d{2}\)$", new_line)
+            match = re.search(r"\(superseded by ([PCAVW]-\d+) on \d{4}-\d{2}-\d{2}\)(?:\s*\|)?$", new_line)
             # The statement and its one log bullet must name the same replacement.
-            if match and new_line.startswith(old_line + " (superseded by ") and match.group(1) in added and logged == [match.group(1)]:
+            if match and retires(old_line, new_line, " (superseded by ") and match.group(1) in added and logged == [match.group(1)]:
                 continue
         raise Invalid(f"existing {key} changed without a valid edit, withdrawal, or supersession")
 

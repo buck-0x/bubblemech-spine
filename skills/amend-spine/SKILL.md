@@ -33,6 +33,7 @@ Work section by section; statements keep their order.
 - **add**: next unused number for that section's prefix (highest existing number plus one, counting superseded and withdrawn statements); append as the section's last statement. If the section body is `None ratified yet.`, replace that line with the new statement. Vocabulary adds are table rows `| V-n | term | meaning | Linear | code |`; when the Vocabulary body is `None ratified yet.`, replace it with the table header (`| ID | Term | Means here | In Linear | In code |` then `|---|---|---|---|---|`) followed by the row.
 - **supersede**: append ` (superseded by <new ID> on <today>)` to the old statement's line, then add the replacement as above. Never delete or reword the old line.
 - **withdraw**: append ` (withdrawn <today>)` to the line. Never delete it.
+- A Vocabulary row takes either marker inside the row's last cell, before the closing pipe, where the table shows it.
 - **edit**: change the text in place. Allowed only when the meaning is unchanged (typo, moved path, renamed file). If the meaning changes, use supersede instead.
 - **header Linear project**: in the header block, replace the value after `Linear project:` with the URL. No statement changes.
 - `Last amended:` in the header becomes today.
@@ -76,7 +77,7 @@ Render `templates/spine-block.agents.md` (at the plugin root, two directories up
 - AGENTS.md exists without markers: append one blank line and the block at the end.
 - AGENTS.md missing: create it containing only the block.
 
-The rendered block must stay under 40 lines. If it does not, tell your human partner the `P` and `C` sections have outgrown the excerpt and ask which statements to keep in it; the full spine is unaffected.
+The block carries every live `P` and `C` statement, and the spine check fails a block that leaves one out. When the rendered block passes 40 lines, tell your human partner the `P` and `C` sections have outgrown the excerpt; it shortens only when an amendment supersedes or withdraws statements.
 
 ### 6. Split when oversized (trigger `split` only)
 
