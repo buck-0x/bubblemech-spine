@@ -8,6 +8,8 @@ After a review of the whole branch, its fixes were made and some checks ran agai
 
 On 2026-12-16 `main` was merged into this branch. It had moved to 0.11.2 with a change to `templates/validate-spine.py`, which is not a contract template; 0.12.0 is still the next minor version. After the merge the suite ran again with Python 3.12.10 and with Python 3.10.17 (892 tests, OK on each), `record-wordings` recorded 0 new wordings and the list still holds 230. No other check below was repeated.
 
+On 2026-12-17 `main` was merged again. It had moved to 0.11.3, which rewords the "Reconcile the Deviations section" block of `templates/issue-tracker.linear.md` (its "Frozen-region check" bullet). `record-wordings` recorded that one new wording, so the list holds 231, and a second run recorded 0. `diff` on the 0.9.0 and 0.10.0 fixtures reports the block as `differs` with a `known` wording. The suite ran again with Python 3.12.10 and with Python 3.10.17 (899 tests, OK on each). No other check below was repeated, and counts below that name 230 wordings predate this merge.
+
 ## Version
 
 - `origin/main` reads 0.11.1 in both plugin manifests and in `CHANGELOG.md`; it is this branch's merge base. The release is the next minor version, 0.12.0.
