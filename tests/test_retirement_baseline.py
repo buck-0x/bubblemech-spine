@@ -72,6 +72,10 @@ class RenamedSpecBaselineTest(unittest.TestCase):
     def test_baseline_before_a_rename_keeps_the_old_path(self):
         self.assertEqual(self.baseline("2026-01-03T00:00:00.000Z"), ("review edit", "docs/specs/old.md"))
 
+    def test_a_commit_in_the_same_second_as_the_parent_counts_as_before_it(self):
+        # Git prints whole seconds and Linear milliseconds; a trailing Z on Git's side sorts after ".500Z".
+        self.assertEqual(self.baseline("2026-01-02T00:00:00.500Z"), ("review edit", "docs/specs/old.md"))
+
     def test_baseline_at_the_rename_takes_the_new_path(self):
         self.assertEqual(self.baseline("2026-01-04T12:00:00.000Z"), ("rename", "docs/specs/new.md"))
 
