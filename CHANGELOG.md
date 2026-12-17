@@ -2,6 +2,10 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.11.3 (2026-12-16)
+
+- Retirement's frozen-region check finds a renamed spec's baseline. With `--before`, `git log --follow` stopped at a rename made after the parent issue was created, so the check fell back to the commit that added the file and then read it under its new name. The template now looks up the baseline commit and the file's path at that commit together, and reports `SYNC-TODO: spec baseline unreadable for <spec path>` instead of comparing when that read fails. Template changes do not reach installed contracts: in each tracked repository, replace the "Frozen-region check" bullet in `docs/agents/issue-tracker.md` with the template's. ([#32](https://github.com/buck-0x/bubblemech-spine/pull/32))
+
 ## 0.11.2 (2026-12-16)
 
 - The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#31](https://github.com/buck-0x/bubblemech-spine/pull/31))
