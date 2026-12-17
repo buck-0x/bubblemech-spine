@@ -19,7 +19,7 @@ class SpineValidationTest(unittest.TestCase):
         self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n")
         self.write("AGENTS.md", self.block("1.0.0"))
         self.commit()
-        self.base = self.git("rev-parse", "HEAD").strip()
+        self.start = self.base = self.git("rev-parse", "HEAD").strip()
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo, text=True)
@@ -178,6 +178,73 @@ class SpineValidationTest(unittest.TestCase):
         self.write("docs/agents/issue-tracker.md", "tracking contract")
         self.commit()
         self.assertEqual(self.validate("--pull-request").returncode, 0, self.validate("--pull-request").stderr)
+
+    def wrap_constraint(self, *continuation, version="1.0.0"):
+        """C-1 continued on later lines in the spine, and its one-line form in the excerpt."""
+        self.write("docs/agents/spine.md", self.spine(version, "").replace(
+            "Stay small.\n", "Stay small\n" + "".join(f"{line}\n" for line in continuation)))
+        self.write("AGENTS.md", self.block(version).replace(
+            "Stay small.", " ".join(["Stay small", *(line.strip() for line in continuation if line)])))
+
+    def log_patch(self, bullet):
+        path = self.repo / "docs/agents/spine-log.md"
+        path.write_text(path.read_text() + f"\n## 2026-01-02 · 1.0.1 · human request\n\n{bullet}- Why: requested.\n")
+
+    def assert_rejected(self, message, mode=None):
+        result = self.validate(mode)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(message, result.stderr)
+
+    def test_wrapped_statement_edit_needs_its_log_bullet(self):
+        # Indented, unindented, and after a blank line: each still belongs to C-1 in Markdown.
+        for before, after in ((["  and safe."], ["  and quick."]), (["and safe."], ["and quick."]),
+                              (["", "  and safe."], ["", "  and quick."]), (["  and safe."], [])):
+            with self.subTest(before=before, after=after):
+                self.git("checkout", "-q", "--detach", self.start)
+                self.wrap_constraint(*before)
+                self.commit()
+                self.base = self.git("rev-parse", "HEAD").strip()
+                self.wrap_constraint(*after, version="1.0.1")
+                self.log_patch("- Regenerated AGENTS.md block.\n")
+                self.commit()
+                self.assert_rejected("existing C-1 changed without a valid edit")
+                self.git("reset", "-q", "--hard", self.base)
+                self.wrap_constraint(*after, version="1.0.1")
+                self.log_patch("- Edited C-1: reworded.\n")
+                self.commit()
+                result = self.validate()
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rewrapping_alone_is_not_an_edit(self):
+        self.wrap_constraint("  and safe.")
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.wrap_constraint("  and", "  safe.", version="1.0.1")
+        self.log_patch("- Regenerated AGENTS.md block.\n")
+        self.commit()
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_excerpt_continuation_line_must_match(self):
+        self.amend()
+        self.write("AGENTS.md", self.block("1.1.0").replace("Stay small.\n", "Stay small.\n  Unless rushed.\n"))
+        self.commit()
+        self.assert_rejected("AGENTS.md C- lines do not match live spine")
+
+    def test_ratification_checks_the_excerpt(self):
+        good = self.block("1.0.0")
+        self.git("rm", "-q", "docs/agents/spine.md", "docs/agents/spine-log.md", "AGENTS.md")
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", self.start, "--", ".")
+        for name, block, message in (
+                ("missing line", good.replace("- C-1. Stay small.\n", ""), "C- lines do not match live spine"),
+                ("stale line", good.replace("Do one thing.", "Do two things."), "P- lines do not match live spine"),
+                ("no end marker", good.replace("<!-- spine:end -->\n", ""), "block version or markers mismatch")):
+            with self.subTest(name):
+                self.write("AGENTS.md", block)
+                self.commit()
+                self.assert_rejected(message, "--pull-request")
 
     def test_supersede_and_split(self):
         self.write("docs/agents/spine.md", self.spine("1.1.0", "").replace(
