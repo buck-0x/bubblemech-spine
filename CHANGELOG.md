@@ -2,6 +2,10 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.12.1 (2026-12-17)
+
+- The spine check (`templates/validate-spine.py`) requires a superseded statement and its log bullet to name the same replacement. Before, it checked only that each named a new statement, so an amendment adding A-10 and A-11 could mark A-1 `(superseded by A-10 ...)` while the log said `- Superseded A-1 by A-11:`. A statement with two `Superseded` bullets is rejected too. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#34](https://github.com/buck-0x/bubblemech-spine/pull/34))
+
 ## 0.12.0 (2026-12-17)
 
 - Migration now compares an installed contract with the templates block by block and proposes every block the contract lacks or holds in an older template wording. New `references/contract-upgrade.md` and `scripts/contract_upgrade.py`. ([#30](https://github.com/buck-0x/bubblemech-spine/pull/30))

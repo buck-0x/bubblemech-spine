@@ -221,9 +221,10 @@ def check(base, head, mode="amendment"):
             continue  # Meaning preservation requires PR review.
         if f"- Withdrew {key}:" in new_entry and new_line.startswith(old_line + " (withdrawn "):
             continue
-        if re.search(rf"^- Superseded {re.escape(key)} by ([PCAVW]-\d+):", new_entry, re.M):
+        if logged := re.findall(rf"^- Superseded {re.escape(key)} by ([PCAVW]-\d+):", new_entry, re.M):
             match = re.search(r"\(superseded by ([PCAVW]-\d+) on \d{4}-\d{2}-\d{2}\)$", new_line)
-            if match and new_line.startswith(old_line + " (superseded by ") and match.group(1) in added:
+            # The statement and its one log bullet must name the same replacement.
+            if match and new_line.startswith(old_line + " (superseded by ") and match.group(1) in added and logged == [match.group(1)]:
                 continue
         raise Invalid(f"existing {key} changed without a valid edit, withdrawal, or supersession")
 

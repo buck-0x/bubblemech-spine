@@ -255,6 +255,25 @@ class SpineValidationTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.validate().returncode, 0, self.validate().stderr)
 
+    def test_supersession_names_one_replacement_in_statement_and_log(self):
+        # A-1's suffix names A-2; the log bullet must name A-2 too, not the other new statement.
+        for name, bullets, valid in (
+                ("log names the other new ID", "- Added A-2: New part.\n- Superseded A-1 by A-3: replaced.\n", False),
+                ("log names the same ID", "- Superseded A-1 by A-2: replaced.\n- Added A-3: Other part.\n", True),
+                ("two bullets for A-1", "- Superseded A-1 by A-2: replaced.\n- Superseded A-1 by A-3: replaced.\n", False)):
+            with self.subTest(name):
+                self.write("docs/agents/spine.md", self.spine("1.1.0", "- **A-2.** New part.\n- **A-3.** Other part.\n").replace(
+                    "- **A-1.** Core.", "- **A-1.** Core. (superseded by A-2 on 2026-01-02)"))
+                self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n"
+                           f"\n## 2026-01-02 · 1.1.0 · human request\n\n{bullets}- Why: requested.\n")
+                self.write("AGENTS.md", self.block("1.1.0"))
+                self.commit()
+                if valid:
+                    result = self.validate()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assert_rejected("existing A-1 changed without a valid edit, withdrawal, or supersession")
+
     def test_split_only(self):
         self.write("docs/agents/spine.md", self.spine("1.0.1", "").replace(
             "- **A-1.** Core.", "See docs/agents/spine/architecture.md"))
