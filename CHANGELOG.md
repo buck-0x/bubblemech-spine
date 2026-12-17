@@ -2,6 +2,11 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.11.4 (2026-12-17)
+
+- The spine check (`templates/validate-spine.py`) reads a statement's continuation lines, in the spine and in the generated `AGENTS.md` block. Before, it compared only the first line, so a wrapped statement could change with no log bullet. Rewrapping a statement without changing its words is not an edit.
+- The spine check compares the `AGENTS.md` block with the spine at ratification too. Before, it checked only the block's version marker, so a first spine could merge with missing or stale `P` and `C` lines or no closing marker. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine.
+
 ## 0.11.2 (2026-12-16)
 
 - The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#31](https://github.com/buck-0x/bubblemech-spine/pull/31))

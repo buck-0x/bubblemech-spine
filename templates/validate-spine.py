@@ -61,18 +61,44 @@ def spine_files(rev):
     return [SPINE] + sorted(p for p in paths if p.startswith("docs/agents/spine/") and p.endswith(".md"))
 
 
+def statement_lines(content):
+    """(ID, text) per statement, its continuation lines joined on: the rest of its paragraph, then indented text."""
+    found, is_open, after_blank = [], False, False
+    for raw in content.splitlines():
+        if match := LINE.match(raw) or ROW_ID.match(raw):
+            found.append((match.group(1), raw))
+            is_open = True
+        elif raw.strip():
+            is_open = is_open and not raw.startswith("#") and (raw[0].isspace() or not after_blank)
+            if is_open:
+                found[-1] = (found[-1][0], f"{found[-1][1].rstrip()} {raw.strip()}")
+        after_blank = not raw.strip()
+    return found
+
+
 def statements(rev):
     result = {}
     for path in spine_files(rev):
-        for raw in file_at(rev, path).splitlines():
-            match = LINE.match(raw)
-            row = ROW_ID.match(raw)
-            key = match.group(1) if match else (row.group(1) if row else None)
-            if key:
-                if key in result:
-                    raise Invalid(f"duplicate statement ID {key}")
-                result[key] = (path, raw)
+        for key, text in statement_lines(file_at(rev, path)):
+            if key in result:
+                raise Invalid(f"duplicate statement ID {key}")
+            result[key] = (path, text)
     return result
+
+
+def check_excerpt(rev, live_statements, expected_version):
+    """The generated AGENTS.md block at rev carries the version and every live P and C statement."""
+    block = file_at(rev, BLOCK)
+    marker = MARKER.search(block)
+    excerpt, end, _ = block[marker.end():].partition("<!-- spine:end -->") if marker else ("", "", "")
+    if not end or marker.group(1) != expected_version:
+        raise Invalid("AGENTS.md spine block version or markers mismatch")
+    for prefix in ("P-", "C-"):
+        live = {key: raw for key, (_, raw) in live_statements.items() if key.startswith(prefix) and "(superseded by" not in raw and "(withdrawn" not in raw}
+        found = {key: LINE.match(raw).group(2).strip() for key, raw in statement_lines(excerpt) if key.startswith(prefix)}
+        expected_lines = {key: re.sub(r"^-\s*\*\*" + re.escape(key) + r"\.\*\*\s*", "", raw).strip() for key, raw in live.items()}
+        if found != expected_lines:
+            raise Invalid(f"AGENTS.md {prefix} lines do not match live spine")
 
 
 def version(content):
@@ -150,11 +176,10 @@ def check(base, head, mode="amendment"):
     if not has_file(base, SPINE):
         if mode == "amendment" or not all(has_file(head, path) for path in (SPINE, LOG, BLOCK)):
             raise Invalid("spine is missing from the base; only ratification may bootstrap it")
-        statements(head)
+        ratified = statements(head)
         if version(file_at(head, SPINE)) != (1, 0, 0) or entries(file_at(head, LOG))[-1][0] != "1.0.0":
             raise Invalid("ratification must start at version 1.0.0")
-        if not MARKER.search(file_at(head, BLOCK)) or MARKER.search(file_at(head, BLOCK)).group(1) != "1.0.0":
-            raise Invalid("ratification block version mismatch")
+        check_excerpt(head, ratified, "1.0.0")
         return
     if not changed or (mode != "queue" and any(p not in allowed and not re.fullmatch(r"docs/agents/spine/(purpose|constraints|architecture|vocabulary|working)\.md", p) for p in changed)):
         raise Invalid("amendment changes an unrelated path or changes nothing")
@@ -221,17 +246,7 @@ def check(base, head, mode="amendment"):
     if current_version != expected:
         raise Invalid(f"wrong version bump: expected {'.'.join(map(str, expected))}")
 
-    block = file_at(head, BLOCK)
-    marker = MARKER.search(block)
-    if not marker or marker.group(1) != new_version or "<!-- spine:end -->" not in block:
-        raise Invalid("AGENTS.md spine block version or markers mismatch")
-    excerpt = block[marker.end():block.index("<!-- spine:end -->", marker.end())]
-    for prefix in ("P-", "C-"):
-        live = {key: raw for key, (_, raw) in after.items() if key.startswith(prefix) and "(superseded by" not in raw and "(withdrawn" not in raw}
-        found = {m.group(1): m.group(2).strip() for line in excerpt.splitlines() if (m := LINE.match(line)) and m.group(1).startswith(prefix)}
-        expected_lines = {key: re.sub(r"^-\s*\*\*" + re.escape(key) + r"\.\*\*\s*", "", raw).strip() for key, raw in live.items()}
-        if found != expected_lines:
-            raise Invalid(f"AGENTS.md {prefix} lines do not match live spine")
+    check_excerpt(head, after, new_version)
 
 
 if __name__ == "__main__":
