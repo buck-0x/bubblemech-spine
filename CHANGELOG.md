@@ -7,6 +7,10 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 - The spine check (`templates/validate-spine.py`) reads a statement's continuation lines, in the spine and in the generated `AGENTS.md` block. Before, it compared only the first line, so a wrapped statement could change with no log bullet. Rewrapping a statement without changing its words is not an edit. ([#33](https://github.com/buck-0x/bubblemech-spine/pull/33))
 - The spine check compares the `AGENTS.md` block with the spine at ratification too. Before, it checked only the block's version marker, so a first spine could merge with missing or stale `P` and `C` lines or no closing marker. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#33](https://github.com/buck-0x/bubblemech-spine/pull/33))
 
+## 0.11.3 (2026-12-16)
+
+- Retirement's frozen-region check finds a renamed spec's baseline. With `--before`, `git log --follow` stopped at a rename made after the parent issue was created, so the check fell back to the commit that added the file and then read it under its new name. The template now looks up the baseline commit and the file's path at that commit together, and reports `SYNC-TODO: spec baseline unreadable for <spec path>` instead of comparing when that read fails. Template changes do not reach installed contracts: in each tracked repository, replace the "Frozen-region check" bullet in `docs/agents/issue-tracker.md` with the template's. ([#32](https://github.com/buck-0x/bubblemech-spine/pull/32))
+
 ## 0.11.2 (2026-12-16)
 
 - The spine check (`templates/validate-spine.py`) counts an `AGENTS.md` change as a spine amendment only when the generated spine block, from `<!-- spine:begin` to `<!-- spine:end -->`, differs. A pull request that edits only the `linear-tracking` block or other guidance in `AGENTS.md`, with or without `docs/agents/issue-tracker.md`, no longer fails for a missing spine log entry or an unrelated path. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#31](https://github.com/buck-0x/bubblemech-spine/pull/31))
