@@ -396,6 +396,63 @@ class SpineValidationTest(unittest.TestCase):
         self.commit()
         self.assert_rejected("old statement IDs removed: A-2")
 
+    def regenerated(self, spine):
+        """A patch amendment whose log claims no statement change."""
+        self.git("reset", "-q", "--hard", self.base)
+        self.write("docs/agents/spine.md", spine)
+        self.log_entry("1.0.1", "- Regenerated AGENTS.md block.\n")
+        self.write("AGENTS.md", self.block("1.0.1"))
+        self.commit()
+
+    def test_comment_that_closes_mid_line_hides_nothing(self):
+        # Markdown ends such a comment at its first `-->`: the text after it and the lines below are still shown.
+        for name, spine, message in (
+                ("new statement", self.spine("1.0.1", "<!-- note --> See also:\n- **A-2.** Hidden part.\n<!-- end -->\n"),
+                 "new A-2 lacks log bullet"),
+                ("retirement", self.spine("1.0.1", "").replace(
+                    "Do one thing.\n", "Do one thing.\n<!-- x --> (withdrawn 2026-01-02)\n<!-- -->\n"),
+                 "existing P-1 changed without a valid edit, withdrawal, or supersession")):
+            with self.subTest(name):
+                self.regenerated(spine)
+                self.assert_rejected(message)
+
+    def test_text_after_a_comment_does_not_hide_the_statements_below_it(self):
+        noted = lambda version, extra: self.spine(version, extra).replace(
+            "- **P-1.**", "<!-- owner: dana --> Reviewed quarterly.\n- **P-1.**").replace(
+            "Stay small.\n", "Stay small.\n\n<!-- constraints end -->\n")
+        self.rebase_on(noted("1.0.0", ""))
+        self.write("docs/agents/spine.md", noted("1.1.0", "- **A-2.** New part.\n"))
+        self.log_entry("1.1.0", "- Added A-2: New part.\n")
+        self.write("AGENTS.md", self.block("1.1.0"))
+        self.commit()
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_comment_markers_inside_a_code_fence_hide_nothing(self):
+        # Inside a fence Markdown shows `<!--` as text, so the statement between the two fences is live.
+        self.regenerated(self.spine("1.0.1", "\n```\n<!--\n```\n- **A-2.** Hidden part.\n```\n-->\n```\n"))
+        self.assert_rejected("new A-2 lacks log bullet")
+
+    def test_trailing_spaces_and_an_empty_cell_do_not_block_a_row_retirement(self):
+        new = "| V-2 | Sprocket | A part. | label | `sprocket/` |\n"
+        empty = self.ROW.replace("`widget/` |\n", "|\n")
+        for name, base_row, row, added, bullets in (
+                ("spaces after the retired row", self.ROW, self.ROW.replace(" |\n", " (superseded by V-2 on 2026-01-02) |  \n"),
+                 new, "- Superseded V-1 by V-2: renamed.\n"),
+                ("spaces after the base row", self.ROW.replace(" |\n", " |  \n"), self.ROW.replace(" |\n", " | (withdrawn 2026-01-02)\n"),
+                 "", "- Withdrew V-1: unused.\n"),
+                ("empty last cell", empty, empty.replace("| |\n", "| (withdrawn 2026-01-02) |\n"), "", "- Withdrew V-1: unused.\n")):
+            with self.subTest(name):
+                self.git("reset", "-q", "--hard", self.start)
+                self.rebase_on(self.vocabulary("1.0.0", self.ROWS.replace(self.ROW, base_row)))
+                self.git("reset", "-q", "--hard", self.base)
+                self.write("docs/agents/spine.md", self.vocabulary("1.1.0", self.ROWS.replace(self.ROW, row) + added))
+                self.log_entry("1.1.0", bullets)
+                self.write("AGENTS.md", self.block("1.1.0"))
+                self.commit()
+                result = self.validate()
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_amend_skill_says_what_the_check_enforces(self):
         skill = (VALIDATOR.parents[1] / "skills/amend-spine/SKILL.md").read_text()
         self.assertNotIn("which statements to keep", skill)

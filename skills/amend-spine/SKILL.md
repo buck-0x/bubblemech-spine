@@ -77,7 +77,7 @@ Render `templates/spine-block.agents.md` (at the plugin root, two directories up
 - AGENTS.md exists without markers: append one blank line and the block at the end.
 - AGENTS.md missing: create it containing only the block.
 
-The block carries every live `P` and `C` statement, and the spine check fails a block that leaves one out. When the rendered block passes 40 lines, tell your human partner the `P` and `C` sections have outgrown the excerpt; it shortens only when an amendment supersedes or withdraws statements.
+The block carries every live `P` and `C` statement, and the spine check fails a block that leaves one out. When the rendered block passes 40 lines, tell your human partner the `P` and `C` sections have outgrown the excerpt; only an amendment that withdraws statements, or supersedes several with one, shortens it.
 
 ### 6. Split when oversized (trigger `split` only)
 

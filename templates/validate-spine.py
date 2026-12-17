@@ -15,8 +15,9 @@ VERSION = re.compile(r"^Version:\s*(\d+)\.(\d+)\.(\d+)\b", re.M)
 ENTRY = re.compile(r"^## \d{4}-\d{2}-\d{2} · (\d+\.\d+\.\d+) · .+$", re.M)
 MARKER = re.compile(r"<!-- spine:begin generated from docs/agents/spine\.md version (\d+\.\d+\.\d+) -->")
 LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
-# Only a comment that starts its own line: comment markers quoted inside a statement are its text.
-COMMENT = re.compile(r"^<!--.*?-->[ \t]*$", re.M | re.S)
+# A comment that starts a line and whose own close ends a line; markers quoted inside a statement are its text.
+COMMENT = re.compile(r"^<!--(?:(?!-->).)*-->[ \t]*$", re.M | re.S)
+FENCE = re.compile(r"^[ \t]*(?:```|~~~)", re.M)
 RETIRED = ("(superseded by", "(withdrawn")  # a statement carrying either is no longer live
 
 
@@ -64,14 +65,20 @@ def spine_files(rev):
     return [SPINE] + sorted(p for p in paths if p.startswith("docs/agents/spine/") and p.endswith(".md"))
 
 
-def statement_lines(content):
-    """(ID, text) per statement, its continuation lines joined on: the rest of its paragraph, then indented text.
+def uncommented(content):
+    """content without the HTML comments Markdown hides whole, so a template comment left in a spine adds no statements.
 
-    HTML comments are skipped, so a template comment left in the file adds no statements."""
+    A comment with text after its close, or below a code fence (where it may be shown as code), is kept and read."""
+    fence = FENCE.search(content)
+    return COMMENT.sub(lambda match: match.group() if fence and fence.start() < match.start() else "", content)
+
+
+def statement_lines(content):
+    """(ID, text) per statement, its continuation lines joined on: the rest of its paragraph, then indented text."""
     found, is_open, after_blank = [], False, False
-    for raw in COMMENT.sub("", content).splitlines():
+    for raw in uncommented(content).splitlines():
         if match := LINE.match(raw) or ROW_ID.match(raw):
-            found.append((match.group(1), raw))
+            found.append((match.group(1), raw.rstrip()))
             is_open = True
         elif raw.strip():
             is_open = is_open and not raw.startswith("#") and (raw[0].isspace() or not after_blank)
@@ -108,9 +115,9 @@ def check_excerpt(rev, live_statements, expected_version):
 
 def retires(old_line, new_line, marker):
     """new_line is old_line with marker appended or, in a table row, put inside the last cell, where it renders."""
-    row = re.fullmatch(r"(\|.*?)\s*\|", old_line.rstrip())
+    row = re.fullmatch(r"(\|.*?)\s*\|", old_line)
     return new_line.startswith(old_line + marker) or bool(
-        row and new_line.startswith(row.group(1) + marker) and new_line.rstrip().endswith("|"))
+        row and new_line.startswith(row.group(1) + marker) and new_line.endswith("|"))
 
 
 def version(content):
