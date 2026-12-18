@@ -2,6 +2,13 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.13.0 (2026-12-18)
+
+- The tracker contract can name the environment variable that holds the Linear personal API key: an optional `API key variable` line under "Where issues live", such as ``- API key variable: `ACME_LINEAR_API_KEY` ``. A personal key belongs to one workspace, so a developer with two workspaces could not make the one hardcoded `LINEAR_API_KEY` right for every repository. A contract without the line reads as `LINEAR_API_KEY`, so existing contracts work unchanged. ([#40](https://github.com/buck-0x/bubblemech-spine/pull/40))
+- The GraphQL base invocation in `references/graphql.md` reads the line itself and accepts only a plain environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`). A line that is anything else stops the call and is never used as a name or placed in a command; `validate-linear-settings` reports it as `FAIL` in the new `API key variable / local` row. When the named variable is unset, the message names that variable, and no other variable's key is sent.
+- `setup-linear-tracking` accepts a variable name and writes the line, with `LINEAR_API_KEY` when none is given; it asks only when the GraphQL rung is needed and `LINEAR_API_KEY` is unset. `migrate-linear-tracking` proposes the line for a contract that lacks it, and the reworded second rung of "How to talk to Linear".
+- To use another variable in a repository that already has a contract: add the line to `docs/agents/issue-tracker.md`, and re-copy `references/graphql.md` to `docs/agents/linear-graphql.md`, because an older copy sends `$LINEAR_API_KEY` whatever the contract says. Every developer on that repository then exports the key under the named variable.
+
 ## 0.12.2 (2026-12-17)
 
 - The spine check (`templates/validate-spine.py`) accepts a `(superseded by ...)` or `(withdrawn ...)` marker inside a Vocabulary row's last cell, where the table shows it. Before, only a marker after the row's closing pipe passed, and Markdown does not render that one. Both placements pass now; `amend-spine` puts the marker inside the cell. ([#37](https://github.com/buck-0x/bubblemech-spine/pull/37))
