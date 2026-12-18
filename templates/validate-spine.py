@@ -15,8 +15,8 @@ VERSION = re.compile(r"^Version:\s*(\d+)\.(\d+)\.(\d+)\b", re.M)
 ENTRY = re.compile(r"^## \d{4}-\d{2}-\d{2} · (\d+\.\d+\.\d+) · .+$", re.M)
 MARKER = re.compile(r"<!-- spine:begin generated from docs/agents/spine\.md version (\d+\.\d+\.\d+) -->")
 LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
-# From a line that opens a comment to the next close; markers quoted inside a statement do not open one.
-COMMENT = re.compile(r"^[ \t]*<!--.*?-->", re.M | re.S)
+# From a line that opens a comment to its close, as a browser ends one; markers quoted in a statement open none.
+COMMENT = re.compile(r"^[ \t]*<!--(?!-?>).*?--!?>", re.M | re.S)
 RETIRED = ("(superseded by", "(withdrawn")  # a statement carrying either is no longer live
 
 
@@ -79,13 +79,13 @@ def statement_lines(content):
     return found
 
 
-def statements(rev):
+def statements(rev, fix="remove the comment"):
     result = {}
     for path in spine_files(rev):
         content = file_at(rev, path)
         # Rejected, not skipped: what a page shows of a comment varies, and agents read the raw file.
         if any(LINE.match(raw) or ROW_ID.match(raw) for comment in COMMENT.findall(content) for raw in comment.splitlines()):
-            raise Invalid(f"{path} has statement lines inside an HTML comment; remove the comment")
+            raise Invalid(f"{path} has statement lines inside an HTML comment; {fix}")
         for key, text in statement_lines(content):
             if key in result:
                 raise Invalid(f"duplicate statement ID {key}")
@@ -200,7 +200,7 @@ def check(base, head, mode="amendment"):
 
     before_spine = file_at(base, SPINE)
     after_spine = file_at(head, SPINE)
-    before = statements(base)
+    before = statements(base, "it is on the base branch, so an administrator must merge its removal without this check")
     after = statements(head)
     removed = set(before) - set(after)
     if removed:

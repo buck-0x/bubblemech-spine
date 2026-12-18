@@ -396,6 +396,13 @@ class SpineValidationTest(unittest.TestCase):
         self.commit()
         self.assert_rejected("docs/agents/spine.md " + self.COMMENTED, "--pull-request")
 
+    def test_comment_already_on_the_base_names_the_way_out(self):
+        # The base cannot be read, so not even the amendment that removes the comment passes: say what does.
+        self.rebase_on(self.spine("1.0.0", "") + "\n<!--\n- **A-7.** Draft.\n-->\n")
+        self.regenerated(self.spine("1.0.1", ""))
+        self.assert_rejected("docs/agents/spine.md has statement lines inside an HTML comment; it is on the base "
+                             "branch, so an administrator must merge its removal without this check")
+
     def test_quoted_comment_markers_do_not_hide_statements(self):
         # Comment markers quoted inside statements are text: every statement between them is still read.
         quoted = lambda version, extra: self.spine(version, extra).replace("Core.", "Core `<!-- x`.").replace("Follow AGENTS.md.", "Follow `-->`.")
@@ -417,7 +424,8 @@ class SpineValidationTest(unittest.TestCase):
     def test_comment_that_closes_mid_line_hides_nothing(self):
         # Markdown ends such a comment on its opening line: the text after it and the lines below are still shown.
         for name, spine, message in (
-                ("closes at once", self.spine("1.0.1", "\n<!-->\n- **A-2.** Shown part.\n<!-- -->\n"), self.COMMENTED),
+                ("closes at once", self.spine("1.0.1", "\n<!-->\n- **A-2.** Shown part.\n<!-- -->\n"), "new A-2 lacks log bullet"),
+                ("closes with --!>", self.spine("1.0.1", "\n<!-- x --!>\n- **A-2.** Shown part.\n<!-- -->\n"), "new A-2 lacks log bullet"),
                 ("new statement", self.spine("1.0.1", "<!-- note --> See also:\n- **A-2.** Hidden part.\n<!-- end -->\n"),
                  "new A-2 lacks log bullet"),
                 ("retirement", self.spine("1.0.1", "").replace(
