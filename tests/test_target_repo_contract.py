@@ -222,7 +222,7 @@ class PackagingTest(unittest.TestCase):
                        "at user level, or in the home repository"):
             self.assertIn(phrase, readme)
         numbers = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", section(testing, "## Acceptance test"))]
-        self.assertEqual(sorted(numbers), list(range(1, 42)))
+        self.assertEqual(sorted(numbers), list(range(1, 43)))
 
     def test_scenario_files_are_tagged(self):
         known = test_names()

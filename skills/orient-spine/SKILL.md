@@ -29,7 +29,7 @@ Print a briefing: what this project is and must not do, what is in flight, who h
 
 ### 2. Work map from Linear
 
-Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine", whose release-scope recipe, team-id filters, project `in` filter, tie-test fields, relations recipe (`### Relations and ties`), and open-parents sub-issue fields an older copy may lack; if that file lacks the section or any of these, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to section 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
+Follow the access ladder in the tracker contract (MCP tools first; else GraphQL per `docs/agents/linear-graphql.md`, section "Spine", whose release-scope recipe, team-id filters, project `in` filter, tie-test fields, relations recipe (`### Relations and ties`), open-parents sub-issue fields, and base invocation that reads the contract's `API key variable` line an older copy may lack; if that file lacks the section or any of these, use the plugin's `references/graphql.md` at the plugin root, two directories up from this SKILL.md, and tell your human partner the repo copy is stale). If neither is available, or Linear errors, queue `Linear unavailable`, skip to section 4, and print the volatile parts as `unavailable`. Never guess at Linear state.
 
 The views below, other than extra work projects, run across this repository's projects from section 1 step 4, in the recipes' one `in` filter, and keep each issue's `project { id }` for the briefing's `Project` column.
 

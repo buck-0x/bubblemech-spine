@@ -10,6 +10,7 @@ A hosted-service repository (here called Powertrain) with release tracking on. T
 - Also works issues from: none
 - GitHub integration installed: `true`
 - Repository property: team `linear-team`, project `none`
+- API key variable: `LINEAR_API_KEY`
 
 ## Completion scope and release stages
 

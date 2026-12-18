@@ -107,9 +107,9 @@ To install from a local checkout, add the checkout's path as the marketplace: `/
 
 ## Prerequisites
 
-Both agents need Linear MCP tools in the session, or `LINEAR_API_KEY` exported. This plugin packages skills, templates, and references; configure Linear access separately. Install any framework skills you want to use (such as `to-tickets` or `wayfinder`) separately as well. The mattpocock-skills binding was last checked against mattpocock-skills 1.3.2 plus the unreleased changes on its `main` branch through 2026-11-27.
+Both agents need Linear MCP tools in the session, or a Linear personal API key exported. The key's variable is `LINEAR_API_KEY` unless the contract's `API key variable` line under "Where issues live" names another; a personal key belongs to one workspace, so a developer with two workspaces gives each repository's contract its own variable name. The line holds a plain environment variable name, never a key, and every developer on that repository exports the key under that name. This plugin packages skills, templates, and references; configure Linear access separately. Install any framework skills you want to use (such as `to-tickets` or `wayfinder`) separately as well. The mattpocock-skills binding was last checked against mattpocock-skills 1.3.2 plus the unreleased changes on its `main` branch through 2026-11-27.
 
-Settings validation needs an authorized tool that executes read-only GraphQL or an existing `LINEAR_API_KEY`; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
+Settings validation needs an authorized tool that executes read-only GraphQL or an existing API key in the contract's variable; ordinary MCP issue tools may not expose settings. Without permitted GraphQL access, it reports local checks and leaves live settings unverified.
 
 Migration's contract-text step needs `python3` 3.10 or later; without it, migration reports the contract text as not compared.
 
