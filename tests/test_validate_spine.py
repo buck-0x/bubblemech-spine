@@ -375,19 +375,29 @@ class SpineValidationTest(unittest.TestCase):
         result = self.validate()
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_leftover_template_comment_is_not_read_as_statements(self):
+    COMMENTED = "has statement lines inside an HTML comment; remove the comment"
+
+    def test_leftover_template_comment_is_rejected_by_name(self):
+        # Its example lines read as statements; the message names the cause, where "duplicate statement ID" did not.
         comment = re.search(r"<!--.*?-->\n", (VALIDATOR.parent / "spine.md").read_text(), re.S).group(0)
         self.assertIn("- **P-1.**", comment)
-        self.rebase_on(self.spine("1.0.0", "") + "\n" + comment)
         self.write("docs/agents/spine.md", self.spine("1.1.0", "- **A-2.** New part.\n") + "\n" + comment)
         self.log_entry("1.1.0", "- Added A-2: New part.\n")
         self.write("AGENTS.md", self.block("1.1.0"))
         self.commit()
-        result = self.validate()
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_rejected("docs/agents/spine.md " + self.COMMENTED)
+        # At ratification too: setup is where the comment gets left in.
+        self.git("rm", "-rq", "--cached", ".")
+        self.git("commit", "-qm", "empty", "--allow-empty")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/agents/spine.md", self.spine("1.0.0", "") + "\n" + comment)
+        self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n")
+        self.write("AGENTS.md", self.block("1.0.0"))
+        self.commit()
+        self.assert_rejected("docs/agents/spine.md " + self.COMMENTED, "--pull-request")
 
     def test_quoted_comment_markers_do_not_hide_statements(self):
-        # Only a comment that starts its own line is skipped; markers quoted inside statements are text.
+        # Comment markers quoted inside statements are text: every statement between them is still read.
         quoted = lambda version, extra: self.spine(version, extra).replace("Core.", "Core `<!-- x`.").replace("Follow AGENTS.md.", "Follow `-->`.")
         self.rebase_on(quoted("1.0.0", "- **A-2.** Middle.\n"))
         self.write("docs/agents/spine.md", quoted("1.0.1", ""))
@@ -405,8 +415,9 @@ class SpineValidationTest(unittest.TestCase):
         self.commit()
 
     def test_comment_that_closes_mid_line_hides_nothing(self):
-        # Markdown ends such a comment at its first `-->`: the text after it and the lines below are still shown.
+        # Markdown ends such a comment on its opening line: the text after it and the lines below are still shown.
         for name, spine, message in (
+                ("closes at once", self.spine("1.0.1", "\n<!-->\n- **A-2.** Shown part.\n<!-- -->\n"), self.COMMENTED),
                 ("new statement", self.spine("1.0.1", "<!-- note --> See also:\n- **A-2.** Hidden part.\n<!-- end -->\n"),
                  "new A-2 lacks log bullet"),
                 ("retirement", self.spine("1.0.1", "").replace(
@@ -431,7 +442,7 @@ class SpineValidationTest(unittest.TestCase):
     def test_comment_markers_inside_a_code_fence_hide_nothing(self):
         # Inside a fence Markdown shows `<!--` as text, so the statement between the two fences is live.
         self.regenerated(self.spine("1.0.1", "\n```\n<!--\n```\n- **A-2.** Hidden part.\n```\n-->\n```\n"))
-        self.assert_rejected("new A-2 lacks log bullet")
+        self.assert_rejected(self.COMMENTED)
 
     def test_trailing_spaces_and_an_empty_cell_do_not_block_a_row_retirement(self):
         new = "| V-2 | Sprocket | A part. | label | `sprocket/` |\n"

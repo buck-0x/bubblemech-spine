@@ -15,9 +15,8 @@ VERSION = re.compile(r"^Version:\s*(\d+)\.(\d+)\.(\d+)\b", re.M)
 ENTRY = re.compile(r"^## \d{4}-\d{2}-\d{2} · (\d+\.\d+\.\d+) · .+$", re.M)
 MARKER = re.compile(r"<!-- spine:begin generated from docs/agents/spine\.md version (\d+\.\d+\.\d+) -->")
 LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
-# A comment that starts a line and whose own close ends a line; markers quoted inside a statement are its text.
-COMMENT = re.compile(r"^<!--(?:(?!-->).)*-->[ \t]*$", re.M | re.S)
-FENCE = re.compile(r"^[ \t]*(?:```|~~~)", re.M)
+# From a line that opens a comment to the next close; markers quoted inside a statement do not open one.
+COMMENT = re.compile(r"^[ \t]*<!--.*?-->", re.M | re.S)
 RETIRED = ("(superseded by", "(withdrawn")  # a statement carrying either is no longer live
 
 
@@ -65,18 +64,10 @@ def spine_files(rev):
     return [SPINE] + sorted(p for p in paths if p.startswith("docs/agents/spine/") and p.endswith(".md"))
 
 
-def uncommented(content):
-    """content without the HTML comments Markdown hides whole, so a template comment left in a spine adds no statements.
-
-    A comment with text after its close, or below a code fence (where it may be shown as code), is kept and read."""
-    fence = FENCE.search(content)
-    return COMMENT.sub(lambda match: match.group() if fence and fence.start() < match.start() else "", content)
-
-
 def statement_lines(content):
     """(ID, text) per statement, its continuation lines joined on: the rest of its paragraph, then indented text."""
     found, is_open, after_blank = [], False, False
-    for raw in uncommented(content).splitlines():
+    for raw in content.splitlines():
         if match := LINE.match(raw) or ROW_ID.match(raw):
             found.append((match.group(1), raw.rstrip()))
             is_open = True
@@ -91,7 +82,11 @@ def statement_lines(content):
 def statements(rev):
     result = {}
     for path in spine_files(rev):
-        for key, text in statement_lines(file_at(rev, path)):
+        content = file_at(rev, path)
+        # Rejected, not skipped: what a page shows of a comment varies, and agents read the raw file.
+        if any(LINE.match(raw) or ROW_ID.match(raw) for comment in COMMENT.findall(content) for raw in comment.splitlines()):
+            raise Invalid(f"{path} has statement lines inside an HTML comment; remove the comment")
+        for key, text in statement_lines(content):
             if key in result:
                 raise Invalid(f"duplicate statement ID {key}")
             result[key] = (path, text)
