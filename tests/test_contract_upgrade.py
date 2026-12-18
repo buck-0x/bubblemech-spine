@@ -192,7 +192,7 @@ class MapTest(unittest.TestCase):
 
     def test_row_kinds(self):
         kinds = collections.Counter(r.kind for r in self.map.rows)
-        self.assertEqual(dict(kinds), {"feature set": 6, "decline literal": 3, "value line": 16,
+        self.assertEqual(dict(kinds), {"feature set": 6, "decline literal": 3, "value line": 17,
                                        "configured block": 3, "absence is valid": 3, "never rewrite": 2,
                                        "flagged": 1, "runtime guard": 9})
 
@@ -222,11 +222,19 @@ class MapTest(unittest.TestCase):
             ("Spine", "Amend only at events"):
                 ("SYNC-TODO: spine merge-gate guidance not upgraded", "only on GitHub Enterprise")})
 
+    def test_a_decline_phrase_is_in_its_template_block(self):
+        rows = [r for r in self.map.rows if r.kind == "decline literal" and r.phrase]
+        self.assertEqual(len(rows), 2)
+        for row in rows:   # a template that drops the phrase would offer its own wording to nobody
+            unit = cu.find(self.template, f"{row.section} / {row.block}" if row.block else f"## {row.section}")
+            self.assertIn(row.phrase, " ".join(unit.raw.split()), f"{row.section} / {row.block}")
+
     def test_value_line_rows(self):
         lines = collections.Counter(r.section for r in self.map.rows if r.kind == "value line")
         self.assertEqual(dict(lines), {"Where issues live": 7, "Promotion path": 5,
                                        "Completion scope and release stages": 1,
-                                       "Completion scope and release stages > Stage mapping": 3})
+                                       "Completion scope and release stages > Stage mapping": 3, "Spine": 1})
+        self.assertTrue(self.map.is_value_line("Spine", "Claim staleness window"))
         self.assertTrue(self.map.is_value_line("Where issues live", "Also works issues from"))
         self.assertFalse(self.map.is_value_line("Working conventions (every session)", "Status flow"))
 
@@ -462,6 +470,18 @@ class DifferTest(unittest.TestCase):
         found = cu.differences(text)
         self.assertFalse([d for d in found if d.section.split(" > ")[0] in ("Spine", "Wayfinding operations")])
         self.assertFalse([d for d in found if d.block in ("SPINE-SECTION", "WAYFINDING-SECTION")])
+
+    def test_a_repository_s_own_staleness_window_is_not_a_difference(self):
+        own = SPINE.read_text().replace("72 hours", "48 hours")
+        self.assertNotEqual(own, SPINE.read_text())
+        self.assertEqual(cu.differences(with_sections(CURRENT, spine=own)), [])
+        bullet = next(line + "\n" for line in SPINE.read_text().splitlines() if "Claim staleness window" in line)
+        without = with_sections(CURRENT, spine=SPINE.read_text().replace(bullet, ""))
+        (only,) = cu.differences(without)
+        self.assertEqual((only.section, only.block, only.kind, only.template, only.rows),
+                         ("Spine", "Claim staleness window", "absent", None, ["value line"]))
+        left = cu.apply_ids(without, [only.id])   # the agent writes the bullet from the section template
+        self.assertEqual((left.written, left.agent, left.text), ([], [only.id], without))
 
     def test_a_template_origin_section_is_compared_by_block(self):
         before_rename = SPINE.read_text().replace("(bubblemech-spine plugin)", "(linear-tracking plugin)")
