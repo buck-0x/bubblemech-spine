@@ -102,8 +102,9 @@ def check_excerpt(rev, live_statements, expected_version):
         raise Invalid("AGENTS.md spine block version or markers mismatch")
     for prefix in ("P-", "C-"):
         live = {key: raw for key, (_, raw) in live_statements.items() if key.startswith(prefix) and not any(mark in raw for mark in RETIRED)}
-        found = {key: LINE.match(raw).group(2).strip() for key, raw in statement_lines(excerpt) if key.startswith(prefix)}
-        expected_lines = {key: LINE.match(raw).group(2).strip() for key, raw in live.items()}  # bold ID or plain
+        # Pairs, not a dict: an ID on two `- ` lines must not pass on its last line alone.
+        found = sorted((key, LINE.match(raw).group(2).strip()) for key, raw in statement_lines(excerpt) if key.startswith(prefix))
+        expected_lines = sorted((key, LINE.match(raw).group(2).strip()) for key, raw in live.items())  # bold ID or plain
         if found != expected_lines:
             raise Invalid(f"AGENTS.md {prefix} lines do not match live spine")
 
@@ -231,8 +232,8 @@ def check(base, head, mode="amendment"):
     for key in sorted(changed_old):
         old_line = before[key][1]
         new_line = after[key][1]
-        if f"- Edited {key}:" in new_entry and not any(mark in new_line and mark not in old_line for mark in RETIRED):
-            continue  # Meaning preservation requires PR review; a retirement needs its own bullet and bump.
+        if f"- Edited {key}:" in new_entry and not any((mark in new_line) != (mark in old_line) for mark in RETIRED):
+            continue  # Meaning preservation requires PR review; a retirement needs its own bullet and bump, and none is undone.
         if f"- Withdrew {key}:" in new_entry and retires(old_line, new_line, " (withdrawn "):
             continue
         if logged := re.findall(rf"^- Superseded {re.escape(key)} by ([PCAVW]-\d+):", new_entry, re.M):

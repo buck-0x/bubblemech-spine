@@ -351,6 +351,35 @@ class SpineValidationTest(unittest.TestCase):
                 self.commit()
                 self.assert_rejected("existing P-1 changed without a valid edit, withdrawal, or supersession")
 
+    def test_edited_bullet_cannot_revive_a_retired_statement(self):
+        # Losing the marker under an edit would put a retired statement back in force at a patch bump.
+        for name, key, text, retired, amended, valid in (
+                ("withdrawn", "P-1", "Do one thing.", "Do one thing. (withdrawn 2026-01-01)", "Do one thing.", False),
+                ("superseded", "A-1", "Core.", "Core. (superseded by A-2 on 2026-01-01)\n- **A-2.** New core.",
+                 "Core.\n- **A-2.** New core.", False),
+                ("reworded, still retired", "A-1", "Core.", "Core. (withdrawn 2026-01-01)", "Kernel. (withdrawn 2026-01-01)", True)):
+            with self.subTest(name):
+                self.git("reset", "-q", "--hard", self.start)
+                self.rebase_on(self.spine("1.0.0", "").replace(text, retired))
+                self.write("docs/agents/spine.md", self.spine("1.0.1", "").replace(text, amended))
+                self.log_entry("1.0.1", f"- Edited {key}: reworded.\n")
+                self.write("AGENTS.md", self.block("1.0.1"))
+                self.commit()
+                if valid:
+                    result = self.validate()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assert_rejected(f"existing {key} changed without a valid edit, withdrawal, or supersession")
+
+    def test_excerpt_holds_one_line_per_statement(self):
+        # Agents read both lines, so one that differs from the spine must not pass behind one that matches.
+        self.amend()
+        for first in ("Do anything.", "Do one thing."):
+            with self.subTest(first):
+                self.write("AGENTS.md", self.block("1.1.0").replace("- P-1. Do one thing.\n", f"- P-1. {first}\n- P-1. Do one thing.\n"))
+                self.commit()
+                self.assert_rejected("AGENTS.md P- lines do not match live spine")
+
     def test_withdrawing_a_purpose_statement_is_a_major_bump(self):
         for version, valid in (("2.0.0", True), ("1.0.1", False)):
             with self.subTest(version):
