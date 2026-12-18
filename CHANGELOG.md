@@ -2,6 +2,16 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.12.2 (2026-12-17)
+
+- The spine check (`templates/validate-spine.py`) accepts a `(superseded by ...)` or `(withdrawn ...)` marker inside a Vocabulary row's last cell, where the table shows it. Before, only a marker after the row's closing pipe passed, and Markdown does not render that one. Both placements pass now; `amend-spine` puts the marker inside the cell. ([#37](https://github.com/buck-0x/bubblemech-spine/pull/37))
+- The spine check rejects an `Edited` log bullet for a statement whose line gains a retirement marker. Before, an amendment could withdraw or supersede a `P` or `C` statement under an `Edited` bullet, so the statement left the `AGENTS.md` block without the major version a retirement needs. An edit that only quotes `(withdrawn` or `(superseded by` in a statement is rejected too, because a line carrying either is read as retired. An edit that removes a marker, real or quoted, is rejected as well: it would put a retired statement back in force at a patch version.
+- The spine check rejects an `AGENTS.md` block that holds two lines for one statement. Before, only the last line for an ID was compared, so a line that differed from the spine passed when a matching line followed it.
+- The spine check reads a plain `- P-1. text` statement the same way in the spine and in the `AGENTS.md` block. Before, a spine written without bold IDs could never match its block.
+- The spine check rejects a spine file that holds statement lines inside an HTML comment, such as the template's comment left in after setup: `<file> has statement lines inside an HTML comment; remove the comment`. Before, those lines were read as statements: the template's comment failed with "duplicate statement ID", and a commented line with an unused ID passed as a statement. If the base branch already holds such a comment, every amendment fails, and the message says an administrator must merge the comment's removal without the check.
+- Spaces after a statement or a Vocabulary row are not part of it. Before, a row with trailing spaces could not be retired with the marker after its closing pipe.
+- `amend-spine` no longer offers to trim the `AGENTS.md` block to 40 lines. The check requires every live `P` and `C` statement, so a trimmed block failed it; the skill now says when the block passes 40 lines. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine.
+
 ## 0.12.1 (2026-12-17)
 
 - The spine check (`templates/validate-spine.py`) requires a superseded statement and its log bullet to name the same replacement. Before, it checked only that each named a new statement, so an amendment adding A-10 and A-11 could mark A-1 `(superseded by A-10 ...)` while the log said `- Superseded A-1 by A-11:`. A statement with two `Superseded` bullets is rejected too. Re-copy the template to `.github/scripts/validate-spine.py` in each repository with a spine. ([#34](https://github.com/buck-0x/bubblemech-spine/pull/34))

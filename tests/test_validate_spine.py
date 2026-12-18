@@ -1,4 +1,5 @@
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -282,6 +283,229 @@ class SpineValidationTest(unittest.TestCase):
         self.write("AGENTS.md", self.block("1.0.1"))
         self.commit()
         self.assertEqual(self.validate().returncode, 0, self.validate().stderr)
+
+    ROW = "| V-1 | Widget | A part. | label | `widget/` |\n"
+    ROWS = "| ID | Term | Means here | In Linear | In code |\n|---|---|---|---|---|\n" + ROW
+
+    def log_entry(self, version, bullets):
+        self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n"
+                   f"\n## 2026-01-02 · {version} · human request\n\n{bullets}- Why: requested.\n")
+
+    def rebase_on(self, spine):
+        """Make spine (at 1.0.0) the base the next amendment is checked against."""
+        self.write("docs/agents/spine.md", spine)
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD").strip()
+
+    def vocabulary(self, version, rows):
+        return self.spine(version, "").replace("None ratified yet.\n", rows)
+
+    def retire_row(self, row, added="", bullets="- Withdrew V-1: unused.\n"):
+        self.git("reset", "-q", "--hard", self.base)
+        self.write("docs/agents/spine.md", self.vocabulary("1.1.0", self.ROWS.replace(self.ROW, row) + added))
+        self.log_entry("1.1.0", bullets)
+        self.write("AGENTS.md", self.block("1.1.0"))
+        self.commit()
+        return self.validate()
+
+    def test_vocabulary_row_retires_inside_its_last_cell_or_after_it(self):
+        # Inside the last cell the table renders the marker; after the closing pipe stays valid for existing spines.
+        self.rebase_on(self.vocabulary("1.0.0", self.ROWS))
+        new = "| V-2 | Sprocket | A part. | label | `sprocket/` |\n"
+        superseded = "- Superseded V-1 by V-2: renamed.\n"
+        for name, row, added, bullets in (
+                ("withdrawn inside", self.ROW.replace(" |\n", " (withdrawn 2026-01-02) |\n"), "", "- Withdrew V-1: unused.\n"),
+                ("withdrawn after", self.ROW.replace(" |\n", " | (withdrawn 2026-01-02)\n"), "", "- Withdrew V-1: unused.\n"),
+                ("superseded inside", self.ROW.replace(" |\n", " (superseded by V-2 on 2026-01-02) |\n"), new, superseded),
+                ("superseded after", self.ROW.replace(" |\n", " | (superseded by V-2 on 2026-01-02)\n"), new, superseded)):
+            with self.subTest(name):
+                result = self.retire_row(row, added, bullets)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_vocabulary_row_retirement_cannot_reword_the_row(self):
+        self.rebase_on(self.vocabulary("1.0.0", self.ROWS))
+        for name, row in (
+                ("cell reworded", self.ROW.replace("`widget/` |\n", "`gadget/` (withdrawn 2026-01-02) |\n")),
+                ("marker in an earlier cell", self.ROW.replace("A part.", "A part. (withdrawn 2026-01-02)"))):
+            with self.subTest(name):
+                result = self.retire_row(row)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("existing V-1 changed without a valid edit, withdrawal, or supersession", result.stderr)
+
+    def test_edited_bullet_cannot_retire_a_statement(self):
+        # Logged as an edit, a retirement would skip its version bump and leave the excerpt unseen.
+        for name, version, spine, block, bullets in (
+                ("withdrawn", "1.0.1",
+                 self.spine("1.0.1", "").replace("Do one thing.", "Do one thing. (withdrawn 2026-01-02)"),
+                 self.block("1.0.1").replace("- P-1. Do one thing.", "- None ratified yet."),
+                 "- Edited P-1: retired.\n"),
+                ("superseded", "1.1.0",
+                 self.spine("1.1.0", "").replace("Do one thing.", "Do one thing. (superseded by P-2 on 2026-01-02)\n- **P-2.** Do two things."),
+                 self.block("1.1.0").replace("- P-1. Do one thing.", "- P-2. Do two things."),
+                 "- Edited P-1: replaced.\n- Added P-2: Do two things.\n")):
+            with self.subTest(name):
+                self.git("reset", "-q", "--hard", self.base)
+                self.write("docs/agents/spine.md", spine)
+                self.log_entry(version, bullets)
+                self.write("AGENTS.md", block)
+                self.commit()
+                self.assert_rejected("existing P-1 changed without a valid edit, withdrawal, or supersession")
+
+    def test_edited_bullet_cannot_revive_a_retired_statement(self):
+        # Losing the marker under an edit would put a retired statement back in force at a patch bump.
+        for name, key, text, retired, amended, valid in (
+                ("withdrawn", "P-1", "Do one thing.", "Do one thing. (withdrawn 2026-01-01)", "Do one thing.", False),
+                ("superseded", "A-1", "Core.", "Core. (superseded by A-2 on 2026-01-01)\n- **A-2.** New core.",
+                 "Core.\n- **A-2.** New core.", False),
+                ("reworded, still retired", "A-1", "Core.", "Core. (withdrawn 2026-01-01)", "Kernel. (withdrawn 2026-01-01)", True)):
+            with self.subTest(name):
+                self.git("reset", "-q", "--hard", self.start)
+                self.rebase_on(self.spine("1.0.0", "").replace(text, retired))
+                self.write("docs/agents/spine.md", self.spine("1.0.1", "").replace(text, amended))
+                self.log_entry("1.0.1", f"- Edited {key}: reworded.\n")
+                self.write("AGENTS.md", self.block("1.0.1"))
+                self.commit()
+                if valid:
+                    result = self.validate()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assert_rejected(f"existing {key} changed without a valid edit, withdrawal, or supersession")
+
+    def test_excerpt_holds_one_line_per_statement(self):
+        # Agents read both lines, so one that differs from the spine must not pass behind one that matches.
+        self.amend()
+        for first in ("Do anything.", "Do one thing."):
+            with self.subTest(first):
+                self.write("AGENTS.md", self.block("1.1.0").replace("- P-1. Do one thing.\n", f"- P-1. {first}\n- P-1. Do one thing.\n"))
+                self.commit()
+                self.assert_rejected("AGENTS.md P- lines do not match live spine")
+
+    def test_withdrawing_a_purpose_statement_is_a_major_bump(self):
+        for version, valid in (("2.0.0", True), ("1.0.1", False)):
+            with self.subTest(version):
+                self.git("reset", "-q", "--hard", self.base)
+                self.write("docs/agents/spine.md", self.spine(version, "").replace("Do one thing.", "Do one thing. (withdrawn 2026-01-02)"))
+                self.log_entry(version, "- Withdrew P-1: retired.\n")
+                self.write("AGENTS.md", self.block(version).replace("- P-1. Do one thing.", "- None ratified yet."))
+                self.commit()
+                if valid:
+                    result = self.validate()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assert_rejected("wrong version bump: expected 2.0.0")
+
+    def test_plain_statement_ids_match_the_excerpt(self):
+        # `- P-1. text` without bold is read as a statement, so the excerpt comparison must read it the same way.
+        self.rebase_on(self.spine("1.0.0", "").replace("**", ""))
+        self.write("docs/agents/spine.md", self.spine("1.1.0", "- A-2. New part.\n").replace("**", ""))
+        self.log_entry("1.1.0", "- Added A-2: New part.\n")
+        self.write("AGENTS.md", self.block("1.1.0"))
+        self.commit()
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    COMMENTED = "has statement lines inside an HTML comment; remove the comment"
+
+    def test_leftover_template_comment_is_rejected_by_name(self):
+        # Its example lines read as statements; the message names the cause, where "duplicate statement ID" did not.
+        comment = re.search(r"<!--.*?-->\n", (VALIDATOR.parent / "spine.md").read_text(), re.S).group(0)
+        self.assertIn("- **P-1.**", comment)
+        self.write("docs/agents/spine.md", self.spine("1.1.0", "- **A-2.** New part.\n") + "\n" + comment)
+        self.log_entry("1.1.0", "- Added A-2: New part.\n")
+        self.write("AGENTS.md", self.block("1.1.0"))
+        self.commit()
+        self.assert_rejected("docs/agents/spine.md " + self.COMMENTED)
+        # At ratification too: setup is where the comment gets left in.
+        self.git("rm", "-rq", "--cached", ".")
+        self.git("commit", "-qm", "empty", "--allow-empty")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/agents/spine.md", self.spine("1.0.0", "") + "\n" + comment)
+        self.write("docs/agents/spine-log.md", "# Spine log\n\n## 2026-01-01 · 1.0.0 · ratified\n\n- Ratified.\n")
+        self.write("AGENTS.md", self.block("1.0.0"))
+        self.commit()
+        self.assert_rejected("docs/agents/spine.md " + self.COMMENTED, "--pull-request")
+
+    def test_comment_already_on_the_base_names_the_way_out(self):
+        # The base cannot be read, so not even the amendment that removes the comment passes: say what does.
+        self.rebase_on(self.spine("1.0.0", "") + "\n<!--\n- **A-7.** Draft.\n-->\n")
+        self.regenerated(self.spine("1.0.1", ""))
+        self.assert_rejected("docs/agents/spine.md has statement lines inside an HTML comment; it is on the base "
+                             "branch, so an administrator must merge its removal without this check")
+
+    def test_quoted_comment_markers_do_not_hide_statements(self):
+        # Comment markers quoted inside statements are text: every statement between them is still read.
+        quoted = lambda version, extra: self.spine(version, extra).replace("Core.", "Core `<!-- x`.").replace("Follow AGENTS.md.", "Follow `-->`.")
+        self.rebase_on(quoted("1.0.0", "- **A-2.** Middle.\n"))
+        self.write("docs/agents/spine.md", quoted("1.0.1", ""))
+        self.log_entry("1.0.1", "- Regenerated AGENTS.md block.\n")
+        self.write("AGENTS.md", self.block("1.0.1"))
+        self.commit()
+        self.assert_rejected("old statement IDs removed: A-2")
+
+    def regenerated(self, spine):
+        """A patch amendment whose log claims no statement change."""
+        self.git("reset", "-q", "--hard", self.base)
+        self.write("docs/agents/spine.md", spine)
+        self.log_entry("1.0.1", "- Regenerated AGENTS.md block.\n")
+        self.write("AGENTS.md", self.block("1.0.1"))
+        self.commit()
+
+    def test_comment_that_closes_mid_line_hides_nothing(self):
+        # Markdown ends such a comment on its opening line: the text after it and the lines below are still shown.
+        for name, spine, message in (
+                ("closes at once", self.spine("1.0.1", "\n<!-->\n- **A-2.** Shown part.\n<!-- -->\n"), "new A-2 lacks log bullet"),
+                ("closes with --!>", self.spine("1.0.1", "\n<!-- x --!>\n- **A-2.** Shown part.\n<!-- -->\n"), "new A-2 lacks log bullet"),
+                ("new statement", self.spine("1.0.1", "<!-- note --> See also:\n- **A-2.** Hidden part.\n<!-- end -->\n"),
+                 "new A-2 lacks log bullet"),
+                ("retirement", self.spine("1.0.1", "").replace(
+                    "Do one thing.\n", "Do one thing.\n<!-- x --> (withdrawn 2026-01-02)\n<!-- -->\n"),
+                 "existing P-1 changed without a valid edit, withdrawal, or supersession")):
+            with self.subTest(name):
+                self.regenerated(spine)
+                self.assert_rejected(message)
+
+    def test_text_after_a_comment_does_not_hide_the_statements_below_it(self):
+        noted = lambda version, extra: self.spine(version, extra).replace(
+            "- **P-1.**", "<!-- owner: dana --> Reviewed quarterly.\n- **P-1.**").replace(
+            "Stay small.\n", "Stay small.\n\n<!-- constraints end -->\n")
+        self.rebase_on(noted("1.0.0", ""))
+        self.write("docs/agents/spine.md", noted("1.1.0", "- **A-2.** New part.\n"))
+        self.log_entry("1.1.0", "- Added A-2: New part.\n")
+        self.write("AGENTS.md", self.block("1.1.0"))
+        self.commit()
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_comment_markers_inside_a_code_fence_hide_nothing(self):
+        # Inside a fence Markdown shows `<!--` as text, so the statement between the two fences is live.
+        self.regenerated(self.spine("1.0.1", "\n```\n<!--\n```\n- **A-2.** Hidden part.\n```\n-->\n```\n"))
+        self.assert_rejected(self.COMMENTED)
+
+    def test_trailing_spaces_and_an_empty_cell_do_not_block_a_row_retirement(self):
+        new = "| V-2 | Sprocket | A part. | label | `sprocket/` |\n"
+        empty = self.ROW.replace("`widget/` |\n", "|\n")
+        for name, base_row, row, added, bullets in (
+                ("spaces after the retired row", self.ROW, self.ROW.replace(" |\n", " (superseded by V-2 on 2026-01-02) |  \n"),
+                 new, "- Superseded V-1 by V-2: renamed.\n"),
+                ("spaces after the base row", self.ROW.replace(" |\n", " |  \n"), self.ROW.replace(" |\n", " | (withdrawn 2026-01-02)\n"),
+                 "", "- Withdrew V-1: unused.\n"),
+                ("empty last cell", empty, empty.replace("| |\n", "| (withdrawn 2026-01-02) |\n"), "", "- Withdrew V-1: unused.\n")):
+            with self.subTest(name):
+                self.git("reset", "-q", "--hard", self.start)
+                self.rebase_on(self.vocabulary("1.0.0", self.ROWS.replace(self.ROW, base_row)))
+                self.git("reset", "-q", "--hard", self.base)
+                self.write("docs/agents/spine.md", self.vocabulary("1.1.0", self.ROWS.replace(self.ROW, row) + added))
+                self.log_entry("1.1.0", bullets)
+                self.write("AGENTS.md", self.block("1.1.0"))
+                self.commit()
+                result = self.validate()
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_amend_skill_says_what_the_check_enforces(self):
+        skill = (VALIDATOR.parents[1] / "skills/amend-spine/SKILL.md").read_text()
+        self.assertNotIn("which statements to keep", skill)
+        self.assertIn("every live `P` and `C` statement", skill)
+        self.assertIn("inside the row's last cell", skill)
 
     def contract(self, *steps):
         rows = "".join(f"| `{step}` | the change has reached `{step}` | `In {step}` |\n" for step in steps)

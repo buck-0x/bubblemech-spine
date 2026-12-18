@@ -15,6 +15,9 @@ VERSION = re.compile(r"^Version:\s*(\d+)\.(\d+)\.(\d+)\b", re.M)
 ENTRY = re.compile(r"^## \d{4}-\d{2}-\d{2} · (\d+\.\d+\.\d+) · .+$", re.M)
 MARKER = re.compile(r"<!-- spine:begin generated from docs/agents/spine\.md version (\d+\.\d+\.\d+) -->")
 LINE = re.compile(r"^\s*-\s*(?:\*\*)?([PCAVW]-\d+)\.\s*(?:\*\*)?\s*(.*)$")
+# From a line that opens a comment to its close, as a browser ends one; markers quoted in a statement open none.
+COMMENT = re.compile(r"^[ \t]*<!--(?!-?>).*?--!?>", re.M | re.S)
+RETIRED = ("(superseded by", "(withdrawn")  # a statement carrying either is no longer live
 
 
 CONTRACT = "docs/agents/issue-tracker.md"
@@ -66,7 +69,7 @@ def statement_lines(content):
     found, is_open, after_blank = [], False, False
     for raw in content.splitlines():
         if match := LINE.match(raw) or ROW_ID.match(raw):
-            found.append((match.group(1), raw))
+            found.append((match.group(1), raw.rstrip()))
             is_open = True
         elif raw.strip():
             is_open = is_open and not raw.startswith("#") and (raw[0].isspace() or not after_blank)
@@ -76,10 +79,14 @@ def statement_lines(content):
     return found
 
 
-def statements(rev):
+def statements(rev, fix="remove the comment"):
     result = {}
     for path in spine_files(rev):
-        for key, text in statement_lines(file_at(rev, path)):
+        content = file_at(rev, path)
+        # Rejected, not skipped: what a page shows of a comment varies, and agents read the raw file.
+        if any(LINE.match(raw) or ROW_ID.match(raw) for comment in COMMENT.findall(content) for raw in comment.splitlines()):
+            raise Invalid(f"{path} has statement lines inside an HTML comment; {fix}")
+        for key, text in statement_lines(content):
             if key in result:
                 raise Invalid(f"duplicate statement ID {key}")
             result[key] = (path, text)
@@ -94,11 +101,19 @@ def check_excerpt(rev, live_statements, expected_version):
     if not end or marker.group(1) != expected_version:
         raise Invalid("AGENTS.md spine block version or markers mismatch")
     for prefix in ("P-", "C-"):
-        live = {key: raw for key, (_, raw) in live_statements.items() if key.startswith(prefix) and "(superseded by" not in raw and "(withdrawn" not in raw}
-        found = {key: LINE.match(raw).group(2).strip() for key, raw in statement_lines(excerpt) if key.startswith(prefix)}
-        expected_lines = {key: re.sub(r"^-\s*\*\*" + re.escape(key) + r"\.\*\*\s*", "", raw).strip() for key, raw in live.items()}
+        live = {key: raw for key, (_, raw) in live_statements.items() if key.startswith(prefix) and not any(mark in raw for mark in RETIRED)}
+        # Pairs, not a dict: an ID on two `- ` lines must not pass on its last line alone.
+        found = sorted((key, LINE.match(raw).group(2).strip()) for key, raw in statement_lines(excerpt) if key.startswith(prefix))
+        expected_lines = sorted((key, LINE.match(raw).group(2).strip()) for key, raw in live.items())  # bold ID or plain
         if found != expected_lines:
             raise Invalid(f"AGENTS.md {prefix} lines do not match live spine")
+
+
+def retires(old_line, new_line, marker):
+    """new_line is old_line with marker appended or, in a table row, put inside the last cell, where it renders."""
+    row = re.fullmatch(r"(\|.*?)\s*\|", old_line)
+    return new_line.startswith(old_line + marker) or bool(
+        row and new_line.startswith(row.group(1) + marker) and new_line.endswith("|"))
 
 
 def version(content):
@@ -186,7 +201,7 @@ def check(base, head, mode="amendment"):
 
     before_spine = file_at(base, SPINE)
     after_spine = file_at(head, SPINE)
-    before = statements(base)
+    before = statements(base, "it is on the base branch, so an administrator must merge its removal without this check")
     after = statements(head)
     removed = set(before) - set(after)
     if removed:
@@ -217,14 +232,14 @@ def check(base, head, mode="amendment"):
     for key in sorted(changed_old):
         old_line = before[key][1]
         new_line = after[key][1]
-        if f"- Edited {key}:" in new_entry:
-            continue  # Meaning preservation requires PR review.
-        if f"- Withdrew {key}:" in new_entry and new_line.startswith(old_line + " (withdrawn "):
+        if f"- Edited {key}:" in new_entry and not any((mark in new_line) != (mark in old_line) for mark in RETIRED):
+            continue  # Meaning preservation requires PR review; a retirement needs its own bullet and bump, and none is undone.
+        if f"- Withdrew {key}:" in new_entry and retires(old_line, new_line, " (withdrawn "):
             continue
         if logged := re.findall(rf"^- Superseded {re.escape(key)} by ([PCAVW]-\d+):", new_entry, re.M):
-            match = re.search(r"\(superseded by ([PCAVW]-\d+) on \d{4}-\d{2}-\d{2}\)$", new_line)
+            match = re.search(r"\(superseded by ([PCAVW]-\d+) on \d{4}-\d{2}-\d{2}\)(?:\s*\|)?$", new_line)
             # The statement and its one log bullet must name the same replacement.
-            if match and new_line.startswith(old_line + " (superseded by ") and match.group(1) in added and logged == [match.group(1)]:
+            if match and retires(old_line, new_line, " (superseded by ") and match.group(1) in added and logged == [match.group(1)]:
                 continue
         raise Invalid(f"existing {key} changed without a valid edit, withdrawal, or supersession")
 
