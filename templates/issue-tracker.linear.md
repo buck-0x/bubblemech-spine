@@ -10,6 +10,7 @@ Issues for this repo live in Linear. This file is the tracker contract that trac
 - Also works issues from: {{EXTRA_PROJECTS}}
 - GitHub integration installed: `{{GITHUB_INTEGRATION}}`
 - Repository property: team `{{TEAM_PROPERTY}}`, project `{{PROJECT_PROPERTY}}`: names of optional GitHub repository custom properties (`none`: not used). Only setup, migration, and `validate-linear-settings` read them, as a default and a cross-check for the values above; Linear wins when they disagree, and no work session reads GitHub for them
+- API key variable: `{{API_KEY_VARIABLE}}`
 
 The team is derived from the project: it is the project's team in Linear, recorded here so sessions need no lookup. Setup and migration derive it, and `validate-linear-settings` checks it against the project's teams; after a team move, `migrate-linear-tracking` proposes the corrected Team line.
 
@@ -31,7 +32,7 @@ The plugin reference `references/folder-projects.md` has the detail, including w
 Try in order; never silently drop tracking:
 
 1. Linear MCP tools available in the session: use them.
-2. No MCP but `LINEAR_API_KEY` is set: use the GraphQL API via curl. Exact queries and mutations: `docs/agents/linear-graphql.md` (read it before your first call).
+2. No MCP but the API key variable is set: use the GraphQL API via curl. The variable is the one the `API key variable` line under "Where issues live" names, `LINEAR_API_KEY` when the line is absent; it holds a Linear personal API key, which belongs to one workspace. A line that is not a plain environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`) is reported and never used as a name. Exact queries and mutations: `docs/agents/linear-graphql.md` (read it before your first call).
 3. Neither, or Linear unreachable mid-task: tell your human partner, fall back to local ticket files under this repository's `.scratch/<feature-slug>/issues/` after confirming Git ignores that path (`git check-ignore -q`; when it does not, write the files anyway, stage nothing, and say so), record each file's intended project as a `Project: <name> (id <id>)` line, and leave a `SYNC-TODO:` line naming this repository and the absolute path in your final report so the tickets get uploaded when access returns.
 
 Work is never blocked on Linear availability.

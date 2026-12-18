@@ -28,7 +28,8 @@ RENDERED = {"0.1.0": "56221d6", "0.6.0": "7a1ca00", "0.7.0": "f33f81f",
 VALUES = {"TEAM_KEY": "ENG", "TEAM_ID": "team-uuid", "PROJECT_NAME": "Example",
           "PROJECT_ID": "project-uuid", "PROJECT_SHARED": "no", "EXTRA_PROJECTS": "none",
           "GITHUB_INTEGRATION": "true", "TEAM_PROPERTY": "linear-team",
-          "PROJECT_PROPERTY": "none", "RELEASE_TRACKING": "off", "DEFAULT_BRANCH": "main"}
+          "PROJECT_PROPERTY": "none", "RELEASE_TRACKING": "off", "DEFAULT_BRANCH": "main",
+          "API_KEY_VARIABLE": "LINEAR_API_KEY"}
 
 
 def fill(text):
@@ -191,7 +192,7 @@ class MapTest(unittest.TestCase):
 
     def test_row_kinds(self):
         kinds = collections.Counter(r.kind for r in self.map.rows)
-        self.assertEqual(dict(kinds), {"feature set": 6, "decline literal": 3, "value line": 15,
+        self.assertEqual(dict(kinds), {"feature set": 6, "decline literal": 3, "value line": 16,
                                        "configured block": 3, "absence is valid": 3, "never rewrite": 2,
                                        "flagged": 1, "runtime guard": 9})
 
@@ -223,7 +224,7 @@ class MapTest(unittest.TestCase):
 
     def test_value_line_rows(self):
         lines = collections.Counter(r.section for r in self.map.rows if r.kind == "value line")
-        self.assertEqual(dict(lines), {"Where issues live": 6, "Promotion path": 5,
+        self.assertEqual(dict(lines), {"Where issues live": 7, "Promotion path": 5,
                                        "Completion scope and release stages": 1,
                                        "Completion scope and release stages > Stage mapping": 3})
         self.assertTrue(self.map.is_value_line("Where issues live", "Also works issues from"))
@@ -384,7 +385,7 @@ class DifferTest(unittest.TestCase):
         new = by_block(found)[("Publishing tickets (to-tickets)", "Tickets that land in another repository")]
         self.assertEqual((new.kind, new.wording, new.installed, new.removed), ("absent", None, None, 0))
         self.assertEqual(new.rows, ["set: cross-repository text"])
-        self.assertEqual(len([d for d in found if d.template is not None]), 20)   # 18 set members and the two markers
+        self.assertEqual(len([d for d in found if d.template is not None]), 21)   # 18 set members, the two markers, the API key rung
         flow = by_block(found)[("Working conventions (every session)", "Status flow")]
         self.assertEqual((flow.kind, flow.wording), ("differs", "known"))
         self.assertTrue({"set: promotion path text", "set: completion scope text", "set: cross-repository text",
@@ -405,7 +406,8 @@ class DifferTest(unittest.TestCase):
     def test_value_lines_and_configured_blocks_are_present_or_absent(self):
         found = cu.differences(fixture("0.7.0"))
         absent = {d.block for d in found if "value line" in d.rows}
-        self.assertEqual(absent, {"Shared with other repositories", "Also works issues from", "Repository property"})
+        self.assertEqual(absent, {"Shared with other repositories", "Also works issues from", "Repository property",
+                                  "API key variable"})
         self.assertTrue(all(d.kind == "absent" and d.template is None for d in found if "value line" in d.rows))
         renamed = fixture("0.10.0").replace("- Team: `ENG`", "- Team: `OPS`")
         renamed = renamed.replace("| `main` | the change has reached `main` |", "| `trunk` | the change has reached `trunk` |", 1)   # the fenced example holds the same row

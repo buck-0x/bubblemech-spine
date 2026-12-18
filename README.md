@@ -24,7 +24,7 @@ Already tracking work somewhere else? `migrate-linear-tracking` brings a hand-ro
 
 ## Install
 
-Install the plugin in each agent you use. Both need Linear access in the session: the Linear MCP server, or `LINEAR_API_KEY` exported.
+Install the plugin in each agent you use. Both need Linear access in the session: the Linear MCP server, or a Linear personal API key exported as `LINEAR_API_KEY` (or as the variable the repository's contract names on its `API key variable` line).
 
 ### Claude Code
 

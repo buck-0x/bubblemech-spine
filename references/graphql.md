@@ -1,15 +1,29 @@
 # Linear GraphQL Recipes
 
-Fallback when no Linear MCP tools are available. Requires `LINEAR_API_KEY` in the environment (a personal API key; passed directly, no `Bearer` prefix).
+Fallback when no Linear MCP tools are available. Requires a Linear personal API key in the environment (passed directly, no `Bearer` prefix), in the variable the tracker contract names on its `API key variable` line under "Where issues live", `LINEAR_API_KEY` when it names none. A personal key belongs to one workspace, so each repository's contract can name the variable that holds its workspace's key.
 
-Base invocation (all examples below substitute the `query` value):
+Base invocation (all examples below substitute the `query` value). It reads the variable's name from the contract and accepts only a plain environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`). The name comes from a file in the repository, so nothing read from that line is ever typed into a command by hand: a line that fails the check stops the call, and the fix is to correct the line. The key's value is never printed, logged, or echoed.
 
 ```bash
-curl -s https://api.linear.app/graphql \
-  -H "Content-Type: application/json" \
-  -H "Authorization: $LINEAR_API_KEY" \
-  -d '{"query": "query { viewer { id name } }"}'
+contract=docs/agents/issue-tracker.md  # the target repository's contract
+key_var=LINEAR_API_KEY                 # used when the contract has no line
+key_line=$(grep -m 1 '^- API key variable:' "$contract" 2>/dev/null)
+if [ -n "$key_line" ]; then
+  key_var=$(printf '%s\n' "$key_line" | sed 's/^- API key variable:[[:space:]]*//; s/[[:space:]]*$//; s/^`\(.*\)`$/\1/')
+fi
+if ! printf '%s\n' "$key_var" | grep -Eqx '[A-Za-z_][A-Za-z0-9_]*'; then
+  echo "The API key variable line in $contract is not a plain environment variable name; correct the line." >&2; false
+elif [ -z "$(printenv "$key_var")" ]; then
+  echo "$key_var is not set in the environment; $contract names it as the Linear API key variable." >&2; false
+else
+  curl -s https://api.linear.app/graphql \
+    -H "Content-Type: application/json" \
+    -H "Authorization: $(printenv "$key_var")" \
+    -d '{"query": "query { viewer { id name } }"}'
+fi
 ```
+
+Run it from the target repository's root, or set `contract` to the contract's absolute path. Before a contract exists (setup, or migration with no adapter), `key_var=` holds the name your human partner gave instead of `LINEAR_API_KEY`; the same check applies to it. Once the block has passed its check in a session, later calls may write the checked name directly, as `-H "Authorization: $LINEAR_API_KEY"` with that name in place. An unset variable is the ladder's next rung, reported under the variable's own name.
 
 Always capture the returned `id` fields; every mutation below takes IDs, not names or keys.
 
