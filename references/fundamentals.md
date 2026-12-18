@@ -50,7 +50,7 @@ One comment per work item at completion: what was done, a verification output su
 Try in order; never silently drop tracking:
 
 1. Linear MCP tools available in the session (tool names contain `Linear` or `linear`): use them.
-2. No MCP but `LINEAR_API_KEY` is set: use the GraphQL API via curl. Exact queries and mutations live in the binding's GraphQL reference; read it before the first call.
+2. No MCP but the API key variable is set (the variable the contract names on its `API key variable` line, `LINEAR_API_KEY` when it names none, whatever an older ladder wording says): use the GraphQL API via curl. The name is used only when it is a plain environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`); a malformed line is reported, and an unset variable is reported under its own name. Exact queries and mutations live in the binding's GraphQL reference; read it before the first call.
 3. Neither, or Linear unreachable mid-task: tell your human partner, fall back to the framework's file-based tracking for the artifacts, and leave a `SYNC-TODO:` line in your final report so the artifacts get uploaded when access returns.
 
 Work is never blocked on Linear availability.

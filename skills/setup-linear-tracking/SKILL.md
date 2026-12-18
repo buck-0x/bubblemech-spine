@@ -17,7 +17,7 @@ Resolve the target per the plugin's `references/target-repo.md`, "Each skill's o
 
 Read the existing tracker contract and `AGENTS.md` before proceeding. If the contract already names Linear, route to `migrate-linear-tracking`. If it names another tracker, confirm the switch before provisioning. Preserve unrelated working-tree changes and stage only this run's approved edits.
 
-Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with `LINEAR_API_KEY` (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). If neither works, stop and tell your human partner what is missing; do not write any files.
+Follow the ladder: Linear MCP tools if present; otherwise GraphQL via curl with the API key variable (recipes: `references/graphql.md` at the plugin root, two directories up from this SKILL.md). The variable is `LINEAR_API_KEY` unless your human partner names another for this workspace's personal key; accept a name whenever one is offered, ask for one only when this rung is needed and `LINEAR_API_KEY` is unset, and otherwise use the default without a question. Ask for the variable's name, never the key. Use a name only when it is a plain environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`), and record it for step 6. If neither works, stop and tell your human partner what is missing; do not write any files.
 
 ### 1a. Read the repository property
 
@@ -95,6 +95,7 @@ Then ask whether any folder of this repository belongs to a different project of
    - `{{EXTRA_PROJECTS}}`: step 5b's picks as `` `<name>` (id `<id>`) `` entries separated by commas, or `none`
    - `{{GITHUB_INTEGRATION}}`: step 4's `true` or `false`
    - `{{TEAM_PROPERTY}}`, `{{PROJECT_PROPERTY}}`: the property names recorded in step 1a, or `none`
+   - `{{API_KEY_VARIABLE}}`: the variable name recorded in step 1, or `LINEAR_API_KEY`
    - `{{RELEASE_TRACKING}}`: `on` or `off` (step 5a)
    - `{{DEFAULT_BRANCH}}`: the remote default resolved with `git ls-remote --symref <remote> HEAD`, never assumed to be `main`
 

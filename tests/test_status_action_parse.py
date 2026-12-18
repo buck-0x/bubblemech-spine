@@ -35,7 +35,7 @@ NO_BRANCH_ROW = TABLE_HEAD + RELEASE_ROW + "\n" + TAGS_RECORD
 SINGLE_ROW = TABLE_HEAD + "| `main` | the change has reached `main` | `Done` |\n"
 SCOPE_LABEL_LEAD = "- Scope label: `scope:release` (override: `none`;"
 VALUES = {"TEAM_KEY": "ENG", "TEAM_ID": "team-1", "PROJECT_NAME": "Proj", "PROJECT_ID": "proj-1",
-          "PROJECT_SHARED": "no", "GITHUB_INTEGRATION": "true"}
+          "PROJECT_SHARED": "no", "GITHUB_INTEGRATION": "true", "API_KEY_VARIABLE": "LINEAR_API_KEY"}
 
 
 def contract_text(path, release_tracking=False, default_branch="main"):

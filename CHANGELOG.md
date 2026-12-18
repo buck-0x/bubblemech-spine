@@ -2,13 +2,20 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
-## 0.12.3 (2026-12-18)
+## 0.13.1 (2026-12-18)
 
 - The status Action (`templates/status_action.py`) reads a scope label recorded as the `override:` value of the contract's `Scope label` line. Before, it read only the leading `scope:release`, so an issue carrying the team's own release label was moved along the promotion path as implementation work. An override reading `none` still means the leading label; an override the Action cannot read (no backticks, empty, or wrapped onto the next line) stops it with a contract error that names the line. ([#39](https://github.com/buck-0x/bubblemech-spine/pull/39))
 - A contract without a `## Completion scope and release stages` section reads as release tracking off in the status Action, as the lifecycle skill and the settings audit already read it. Before, the Action treated an issue labelled `scope:release` as release scope and left its status alone; on such a contract it now moves that issue like any other.
 - A contract whose release tracking is `off` no longer needs a `Scope label` line. Before, the Action stopped with a contract error, and the simple example contract (`docs/examples/issue-tracker.simple.md`) did not parse.
 - Migration no longer reports a repository's own claim staleness window in the Spine section as a local customization. The line is a value line in `references/contract-upgrade.md`: reported only when absent.
 - A contract rendered from the template needs no change. A repository gets the new script through migration, which proposes replacing an installed `.github/scripts/status_action.py` that differs from the template.
+
+## 0.13.0 (2026-12-18)
+
+- The tracker contract can name the environment variable that holds the Linear personal API key: an optional `API key variable` line under "Where issues live", such as ``- API key variable: `ACME_LINEAR_API_KEY` ``. A personal key belongs to one workspace, so a developer with two workspaces could not make the one hardcoded `LINEAR_API_KEY` right for every repository. A contract without the line reads as `LINEAR_API_KEY`, so existing contracts work unchanged. ([#40](https://github.com/buck-0x/bubblemech-spine/pull/40))
+- The GraphQL base invocation in `references/graphql.md` reads the line itself and accepts only a plain environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`). A line that is anything else stops the call and is never used as a name or placed in a command; `validate-linear-settings` reports it as `FAIL` in the new `API key variable / local` row. When the named variable is unset, the message names that variable, and no other variable's key is sent.
+- `setup-linear-tracking` accepts a variable name and writes the line, with `LINEAR_API_KEY` when none is given; it asks only when the GraphQL rung is needed and `LINEAR_API_KEY` is unset. `migrate-linear-tracking` proposes the line for a contract that lacks it, and the reworded second rung of "How to talk to Linear".
+- To use another variable in a repository that already has a contract: add the line to `docs/agents/issue-tracker.md`, and re-copy `references/graphql.md` to `docs/agents/linear-graphql.md`, because an older copy sends `$LINEAR_API_KEY` whatever the contract says. Every developer on that repository then exports the key under the named variable.
 
 ## 0.12.2 (2026-12-17)
 

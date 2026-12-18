@@ -65,6 +65,7 @@ The map holds only what comparing two texts cannot know. Each row is one line. K
 | value line | Where issues live | Also works issues from | | | | | Proposed alone as its own one-line edit directly under the Project line (under the Shared line when that is installed or approved), carrying the list from the migration skill's contract values (`none` unless your human partner names projects). |
 | value line | Where issues live | GitHub integration installed | | | | | machine-read. |
 | value line | Where issues live | Repository property | | | | | Proposed as its own one-line edit directly under the GitHub integration line, carrying the property names from the migration skill's contract values. |
+| value line | Where issues live | API key variable | | | | | Proposed as its own one-line edit directly under the Repository property line (the last value line installed, when that one is absent), carrying the name from the migration skill's contract values. A contract without the line reads as `LINEAR_API_KEY`. |
 | value line | Promotion path | Status driver | | | | | machine-read. |
 | value line | Promotion path | Also merged on this team | | | | | machine-read. |
 | value line | Promotion path | Role statuses | | | | | machine-read. |

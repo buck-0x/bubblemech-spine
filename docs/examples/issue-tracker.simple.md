@@ -10,6 +10,7 @@ A library or tooling repository with no deployment. Only the sections that compl
 - Also works issues from: none
 - GitHub integration installed: `true`
 - Repository property: team `linear-team`, project `none`
+- API key variable: `LINEAR_API_KEY`
 
 ## Completion scope and release stages
 
