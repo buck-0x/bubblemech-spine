@@ -33,6 +33,9 @@ TWO_RELEASE_ROWS = TABLE_HEAD + STAGING_ROW + RELEASE_ROW + RELEASE_ROW + "\n" +
 RELEASE_WITHOUT_RECORD = TABLE_HEAD + STAGING_ROW + RELEASE_ROW
 NO_BRANCH_ROW = TABLE_HEAD + RELEASE_ROW + "\n" + TAGS_RECORD
 SINGLE_ROW = TABLE_HEAD + "| `main` | the change has reached `main` | `Done` |\n"
+SCOPE_LABEL_LEAD = "- Scope label: `scope:release` (override: `none`;"
+VALUES = {"TEAM_KEY": "ENG", "TEAM_ID": "team-1", "PROJECT_NAME": "Proj", "PROJECT_ID": "proj-1",
+          "PROJECT_SHARED": "no", "GITHUB_INTEGRATION": "true"}
 
 
 def contract_text(path, release_tracking=False, default_branch="main"):
@@ -43,12 +46,7 @@ def contract_text(path, release_tracking=False, default_branch="main"):
     """
     text = TEMPLATE.read_text()
     for key, value in {
-        "TEAM_KEY": "ENG",
-        "TEAM_ID": "team-1",
-        "PROJECT_NAME": "Proj",
-        "PROJECT_ID": "proj-1",
-        "PROJECT_SHARED": "no",
-        "GITHUB_INTEGRATION": "true",
+        **VALUES,
         "DEFAULT_BRANCH": default_branch,
         "RELEASE_TRACKING": "on" if release_tracking else "off",
     }.items():
@@ -72,12 +70,62 @@ class ParseContractTest(unittest.TestCase):
         self.assertEqual(c.steps, (sa.Step("trunk", "Done"),))
         self.assertEqual((c.driver, c.release, c.entry_branch), ("linear", None, "trunk"))
 
-    def test_contract_without_completion_scope_section_parses(self):
+    def test_contract_without_completion_scope_section_has_release_tracking_off(self):
         text = contract_text(path=None)
         text = re.sub(r"^%s\n.*?(?=^## )" % re.escape(SCOPE_HEADING), "", text, flags=re.M | re.S)
         self.assertNotIn(SCOPE_HEADING, text)
         c = sa.parse_contract(text, "main")
-        self.assertEqual((c.steps, c.stages, c.scope_label), ((sa.Step("main", "Done"),), {}, "scope:release"))
+        self.assertEqual((c.steps, c.stages, c.scope_label), ((sa.Step("main", "Done"),), {}, ""))
+
+    def test_scope_label_override_wins_unless_none(self):
+        text = contract_text(path=None, release_tracking=True)
+        self.assertIn(SCOPE_LABEL_LEAD, text, "template scope label line changed")
+        lead = "- Scope label: `scope:release` "
+        cases = {
+            lead + "(override: `release-scope`;": "release-scope",
+            lead + "(Override: `release-scope`;": "release-scope",
+            lead + "(override: `release-scope` (the team's label);": "release-scope",
+            lead + "(override: `release-scope`, the team's label;": "release-scope",
+            lead + "(override `release (prod)`;": "release (prod)",
+            lead + "(override: ` release-scope `;": "release-scope",
+            lead + "(override: `None`;": "scope:release",
+            lead + "(override: none;": "scope:release",
+            "- Scope label: `release-scope` (override: `none`;": "release-scope",
+            "- Scope label: `release-scope` (no override is set;": "release-scope",
+        }
+        for line, label in cases.items():
+            with self.subTest(line):
+                c = sa.parse_contract(text.replace(SCOPE_LABEL_LEAD, line), "main")
+                self.assertEqual(c.scope_label, label)
+
+    def test_scope_label_override_without_a_readable_value_is_rejected(self):
+        text = contract_text(path=None, release_tracking=True)
+        lead = "- Scope label: `scope:release` "
+        for tail in ("(override: Release Scope;", "(override: ;", "(override: ``;", "(override:\n  `release-scope`;"):
+            with self.subTest(tail), self.assertRaisesRegex(sa.ContractError, "override"):
+                sa.parse_contract(text.replace(SCOPE_LABEL_LEAD, lead + tail), "main")
+
+    def test_scope_label_line_is_needed_only_when_release_tracking_is_on(self):
+        off = contract_text(path=None).replace("- Scope label:", "- Label:")
+        self.assertEqual(sa.parse_contract(off, "main").scope_label, "")
+        on = contract_text(path=None, release_tracking=True).replace("- Scope label:", "- Label:")
+        with self.assertRaisesRegex(sa.ContractError, "Scope label"):
+            sa.parse_contract(on, "main")
+
+    def test_simple_example_parses(self):
+        c = sa.parse_contract((ROOT / "docs/examples/issue-tracker.simple.md").read_text(), "main")
+        self.assertEqual((c.steps, c.stages, c.scope_label), ((sa.Step("main", "Done"),), {}, ""))
+
+    def test_fully_rendered_template_parses(self):
+        for tracking, label in (("off", ""), ("on", "scope:release")):
+            text = TEMPLATE.read_text()
+            for key, value in {**VALUES, "DEFAULT_BRANCH": "main", "RELEASE_TRACKING": tracking,
+                               "EXTRA_PROJECTS": "none", "TEAM_PROPERTY": "none", "PROJECT_PROPERTY": "none"}.items():
+                text = text.replace("{{%s}}" % key, value)
+            with self.subTest(tracking):
+                self.assertNotIn("{{", text)
+                c = sa.parse_contract(text, "main")
+                self.assertEqual((c.scope_label, c.steps), (label, (sa.Step("main", "Done"),)))
 
     def test_release_tracking_off_makes_no_issue_release_scope(self):
         off = sa.parse_contract(contract_text(path=None, release_tracking=False), "main")
@@ -213,7 +261,6 @@ class ContractDetailTest(unittest.TestCase):
             "no project id": re.sub(r"\(id `proj-1`\)", "", text),
             "bad integration": text.replace("installed: `true`", "installed: `maybe`"),
             "no Done row": re.sub(r"^\| Done \|.*\n", "", text, flags=re.M),
-            "no scope label": text.replace("- Scope label:", "- Label:"),
         }
         for name, bad in broken.items():
             with self.subTest(name), self.assertRaises(sa.ContractError):
