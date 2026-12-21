@@ -265,7 +265,7 @@ def _scope_label(value: str) -> str:
     label = re.search(r"`([^`]+)`", value)
     if not label:
         raise ContractError("the completion scope section needs a 'Scope label: `<label>`' line")
-    found = _OVERRIDE.search(value)
+    found = _OVERRIDE.search(value, label.end())  # after the label, whose own name may end in 'override'
     if not found:
         return label[1]
     override = (found[1] or found[2] or "").strip()

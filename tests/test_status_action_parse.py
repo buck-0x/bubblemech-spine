@@ -92,6 +92,8 @@ class ParseContractTest(unittest.TestCase):
             lead + "(override: none;": "scope:release",
             "- Scope label: `release-scope` (override: `none`;": "release-scope",
             "- Scope label: `release-scope` (no override is set;": "release-scope",
+            "- Scope label: `release-override` (override: `none`;": "release-override",
+            "- Scope label: `scope:override` (override: `deploy`;": "deploy",
         }
         for line, label in cases.items():
             with self.subTest(line):
