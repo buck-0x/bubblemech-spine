@@ -6,8 +6,8 @@ Notable changes to BubbleMech Spine. Versions follow the `version` field in the 
 
 - One rule now says which copy of the GraphQL reference a session reads, stated once at the top of `references/graphql.md`: a session with the plugin reads the plugin's copy in every repository it works on, target repositories included, and the installed `docs/agents/linear-graphql.md` is a generated file for sessions without the plugin. Before, `linear-tracking` and `references/target-repo.md` read the target's installed copy, `orient-spine` read the repository's copy and fell back to the plugin's, and each listed what an older copy lacked.
 - Migration refreshes an installed copy with no gate line when the file is an earlier revision of the reference that nobody edited, and asks only about a file it does not recognise. Before, every copy that differed from the plugin's was a flagged item at the gate. `scripts/contract_upgrade.py graphql-copy <file>` prints `missing`, `current`, `older` or `unrecognised`, reading the whole-file hashes in the new `scripts/known-graphql.txt`; `record-graphql` lists the reference after an edit.
-- `setup-spine` no longer appends a `## Spine` section to an installed copy. It replaces a copy nobody edited whole, and leaves an edited one as it is and says so.
-- The reference cites other plugin files as the plugin's, since a session without the plugin reads it in a repository where those paths do not exist.
+- `setup-spine` no longer appends a `## Spine` section to an installed copy. It writes a missing copy, replaces one nobody edited whole, and leaves an edited one as it is and says so.
+- The reference cites other plugin files as the plugin's, the status Action template included, since a session without the plugin reads it in a repository where those paths do not exist.
 - An installed contract needs no change. Migration refreshes installed copies of the reference.
 
 ## 0.13.2 (2026-12-21)

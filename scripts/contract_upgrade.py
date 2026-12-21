@@ -536,6 +536,8 @@ def record_graphql(path: pathlib.Path = GRAPHQL_KNOWN, history: bool = False) ->
 def copy_state(installed: pathlib.Path, reference: pathlib.Path = GRAPHQL, known: pathlib.Path = GRAPHQL_KNOWN) -> str:
     """How an installed copy of the GraphQL reference stands. `older` is an earlier revision nobody edited."""
     listed = load_known(known)
+    if installed.is_symlink():
+        return "unrecognised"   # a copy would write through the link, wherever it points
     if not installed.exists():
         return "missing"
     data = installed.read_bytes()   # compared byte for byte: a copy with converted line endings reads as unrecognised
@@ -1043,7 +1045,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             print(copy_state(args.installed))
         except (OSError, MapError) as error:
-            print(f"graphql-copy: {args.installed}: {error}", file=sys.stderr)
+            print(f"graphql-copy: {error}", file=sys.stderr)
             return 2
     if args.command == "record-graphql":
         try:

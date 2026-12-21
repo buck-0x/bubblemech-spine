@@ -26,6 +26,18 @@ POINTERS = ("skills/linear-tracking/SKILL.md", "skills/orient-spine/SKILL.md",
 PROSE = sorted(p for folder in ("skills", "references") for p in (ROOT / folder).rglob("*.md") if p != REFERENCE)
 COMMAND = "python3 <plugin>/scripts/contract_upgrade.py graphql-copy docs/agents/linear-graphql.md"
 STATES = ("`missing`", "`current`", "`older`", "`unrecognised`")
+# Files that write, stage or refresh the installed copy, or say they leave it alone. Every other one reads recipes
+# from the plugin's copy, so it has no reason to name the installed one.
+WRITERS = {"skills/setup-linear-tracking/SKILL.md", "skills/setup-spine/SKILL.md", "skills/migrate-linear-tracking/SKILL.md",
+           "skills/validate-linear-settings/SKILL.md", "references/migrate-retrofit.md", "references/migrate-superpowers.md"}
+RULE = (
+    "**Which copy to read.** The plugin ships this file as `graphql.md` in its `references` folder, and setup copies it "
+    "unchanged into a repository as `docs/agents/linear-graphql.md`, a generated file. A session with the plugin reads the "
+    "plugin's copy, in every repository it works on, a target repository included, even where a tracker contract names the "
+    "installed copy; the installed copy is for a session without the plugin, and may be an earlier revision. Repository "
+    "rules go in the tracker contract, never in the installed copy: migration replaces one nobody edited without asking, "
+    "and asks before it replaces an edited one. Access restrictions stay each repository's own: read them from the contract "
+    "of the repository the work is in.")
 
 
 def read(path):
@@ -44,17 +56,20 @@ def digest(data):
 
 class CopyRuleTest(unittest.TestCase):
     def test_the_reference_opens_with_the_copy_rule(self):
-        rule = REFERENCE.read_text().split("\n\n")[1]
-        self.assertTrue(rule.startswith("**Which copy to read.**"), rule[:80])
-        for phrase in ("This file is generated", INSTALLED,
-                       "A session with the plugin reads the plugin's copy, in every repository it works on",
-                       "for a session without the plugin", "Repository rules go in the tracker contract",
-                       "Access restrictions stay each repository's own"):
-            self.assertIn(phrase, rule)
+        self.assertEqual(REFERENCE.read_text().split("\n\n")[1], RULE)   # the one statement: a reword is a decision
 
     def test_the_four_older_statements_point_at_the_rule(self):
         for path in POINTERS:
             self.assertIn('"Which copy to read"', read(path), path)
+
+    def test_only_the_files_that_write_the_installed_copy_name_it(self):
+        naming = {p.relative_to(ROOT).as_posix() for p in PROSE if "linear-graphql.md" in p.read_text()}
+        self.assertEqual(naming, WRITERS)
+        self.assertIn("whichever file its contract names for recipes", read("skills/linear-tracking/SKILL.md"))
+        for path in ("skills/linear-tracking/SKILL.md", "skills/orient-spine/SKILL.md", "references/target-repo.md"):
+            self.assertNotIn("installed copy", read(path), path)
+        self.assertIn(f"Copy this plugin's `references/graphql.md` to {INSTALLED} unchanged.",
+                      read("skills/setup-linear-tracking/SKILL.md"))   # a changed copy would read as edited
 
     def test_no_skill_reads_recipes_from_the_installed_copy(self):
         for path in PROSE:
@@ -66,8 +81,9 @@ class CopyRuleTest(unittest.TestCase):
 
     def test_the_reference_cites_plugin_files_as_the_plugins(self):
         text = REFERENCE.read_text()   # a session without the plugin reads this file where those paths do not exist
-        for path in ("references/", "docs/guide.md", "docs/research"):
+        for path in ("references/", "skills/", "templates/", "docs/guide.md", "docs/research"):
             self.assertNotIn(path, text)
+        self.assertIn("the plugin's template `status_action.py`", text)
         for name in ("cross-repo.md", "migrate-retrofit.md", "folder-projects.md", "settings-validation.md"):
             self.assertIn(f"the plugin's reference `{name}`", text)
         self.assertIn('the plugin\'s guide, "Linear OAuth app"', text)
@@ -79,22 +95,32 @@ class RefreshTest(unittest.TestCase):
         step = read("skills/setup-spine/SKILL.md").split("### 5. ")[1].split("### 6. ")[0]
         self.assertNotIn("append the `## Spine` section", step)
         rule = line_with(step, "graphql-copy")
-        for phrase in ("scripts/contract_upgrade.py graphql-copy", *STATES, "leave the file", "tell your human partner"):
+        for phrase in ("scripts/contract_upgrade.py graphql-copy", *STATES, "leave the file", "tell your human partner",
+                       "When the command cannot run", "Change the file whole or not at all."):
             self.assertIn(phrase, rule)
+        for verb in ("append", "insert", "add "):
+            self.assertNotIn(verb, rule)
 
     def test_retrofit_asks_only_about_a_copy_it_does_not_recognise(self):
         retrofit = read("references/migrate-retrofit.md")
         rule = line_with(retrofit, "graphql-copy")
-        for phrase in (COMMAND, *STATES, "no gate line", "never overwrite it without a yes"):
+        for phrase in (COMMAND, *STATES, "no gate line", "never overwrite it without a yes",
+                       "If the command prints no word, treat the file as `unrecognised`"):
             self.assertIn(phrase, rule)
+        self.assertNotIn("if missing", line_with(read("references/migrate-superpowers.md"), INSTALLED))
         for old in ("diff -q", "pre-project recipes"):
             self.assertNotIn(old, retrofit)
 
     def test_the_migration_gate_flags_only_an_unrecognised_copy(self):
         skill = read("skills/migrate-linear-tracking/SKILL.md")
         flagged = line_with(skill, "**Flagged items, each its own gate line**")
-        self.assertIn(f"overwriting a {INSTALLED} that `graphql-copy` reports `unrecognised`", flagged)
+        self.assertTrue(flagged.endswith(f"overwriting a {INSTALLED} that `graphql-copy` reports `unrecognised`."), flagged[-120:])
+        self.assertNotIn("`older`", flagged)
         self.assertNotIn("differs from the plugin copy", skill)
+        inventory = skill.split("## 2. Inventory")[1].split("## 3. Confirm")[0]
+        every_lane = line_with(inventory, "**GraphQL reference copy, every lane.**")   # the edits lane merges nothing
+        for phrase in ("graphql-copy", "retrofit reference's Merge rules", "Whatever the lanes"):
+            self.assertIn(phrase, every_lane)
         write = line_with(skill, "**Write the go-forward config.**")
         self.assertIn("is missing or `older`", write)
 
@@ -113,6 +139,16 @@ class RefreshTest(unittest.TestCase):
 
 
 class ListTest(unittest.TestCase):
+    @unittest.skipUnless(subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, capture_output=True,
+                                        text=True).stdout.strip() == "false", "needs the reference's full git history")
+    def test_history_records_every_committed_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = pathlib.Path(tmp) / "known.txt"
+            self.assertGreaterEqual(cu.record_graphql(copy, history=True), 23)
+            lines = copy.read_text().splitlines()
+        self.assertEqual(lines[0], FIRST_REVISION)
+        self.assertEqual(lines[-1], digest(REFERENCE.read_bytes()))
+
     def test_the_current_reference_is_listed(self):
         self.assertIn(digest(REFERENCE.read_bytes()), cu.GRAPHQL_KNOWN.read_text().split(),
                       "run `python3 scripts/contract_upgrade.py record-graphql`")
@@ -141,9 +177,10 @@ class CopyStateTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = pathlib.Path(tmp.name)
         self.reference = self.dir / "graphql.md"
-        self.reference.write_bytes(b"# Recipes\n\nthe current revision\n")
+        self.older = b"# Recipes\n\nan older revision\n" + b"query { viewer { id } }\n" * 4000
+        self.reference.write_bytes(self.older + b"a recipe added since\n")
         self.known = self.dir / "known.txt"
-        self.known.write_text(digest(b"# Recipes\n\nan older revision\n") + "\n" + digest(self.reference.read_bytes()) + "\n")
+        self.known.write_text(digest(self.older) + "\n" + digest(self.reference.read_bytes()) + "\n")
         self.installed = self.dir / "linear-graphql.md"
 
     def state(self):
@@ -157,14 +194,21 @@ class CopyStateTest(unittest.TestCase):
         self.assertEqual(self.state(), "current")
 
     def test_an_earlier_revision_is_older(self):
-        self.installed.write_bytes(b"# Recipes\n\nan older revision\n")
+        self.installed.write_bytes(self.older)
         self.assertEqual(self.state(), "older")
 
     def test_an_edited_copy_is_unrecognised(self):
-        for text in (b"# Recipes\n\nan older revision\n\nOur rule: ask before any write.\n",
-                     b"# Recipes\n\nthe current revision\n\n## Spine\n", b""):
+        for text in (self.older + b"\nOur rule: ask before any write.\n", self.older[:-1],
+                     self.reference.read_bytes() + b"\n## Spine\n", b""):
             self.installed.write_bytes(text)
-            self.assertEqual(self.state(), "unrecognised", text)
+            self.assertEqual(self.state(), "unrecognised", text[-40:])
+
+    def test_a_link_is_unrecognised_wherever_it_points(self):   # a copy would write through it, outside the repository
+        target = self.dir / "elsewhere.md"
+        self.installed.symlink_to(target)
+        self.assertEqual(self.state(), "unrecognised")
+        target.write_bytes(self.older)
+        self.assertEqual(self.state(), "unrecognised")
 
 
 class CommandTest(unittest.TestCase):
@@ -199,6 +243,7 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (2, ""))
         self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
         self.assertIn("known-graphql.txt", result.stderr)
+        self.assertNotIn(str(self.installed), result.stderr)   # the list is what is wrong, not the copy
 
     def test_a_copy_that_cannot_be_read_is_an_error(self):
         self.installed.mkdir()

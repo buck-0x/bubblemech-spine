@@ -47,7 +47,7 @@ When a retired spec exceeds 20,000 characters, or references repo-relative asset
 
 ## Go-forward config: the adapter file
 
-superpowers-only repos get `docs/agents/issue-tracker.md` (the same adapter every other lane gets), written from `templates/issue-tracker.linear.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md` if missing. No superpowers skill reads a Linear config file natively (verified against `obra/superpowers`, 2026-08-28; rechecked at v7.0.2, 2026-11-28), so the adapter file is the go-forward contract for sessions in these repos too; there is no `.superpowers/linear.yml` and nothing must emit one.
+superpowers-only repos get `docs/agents/issue-tracker.md` (the same adapter every other lane gets), written from `templates/issue-tracker.linear.md` per the retrofit reference's Merge rules, plus `docs/agents/linear-graphql.md`, written or refreshed per the last of those rules. No superpowers skill reads a Linear config file natively (verified against `obra/superpowers`, 2026-08-28; rechecked at v7.0.2, 2026-11-28), so the adapter file is the go-forward contract for sessions in these repos too; there is no `.superpowers/linear.yml` and nothing must emit one.
 
 Notes:
 

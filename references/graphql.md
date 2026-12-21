@@ -1,6 +1,6 @@
 # Linear GraphQL Recipes
 
-**Which copy to read.** This file is generated: it is the plugin's reference `graphql.md`, copied unchanged into a repository as `docs/agents/linear-graphql.md`. A session with the plugin reads the plugin's copy, in every repository it works on, a target repository included; the installed copy is for a session without the plugin, and may be an earlier revision. Repository rules go in the tracker contract, never in this file: migration replaces an installed copy nobody edited without asking, and asks before it replaces an edited one. Access restrictions stay each repository's own: read them from the contract of the repository the work is in.
+**Which copy to read.** The plugin ships this file as `graphql.md` in its `references` folder, and setup copies it unchanged into a repository as `docs/agents/linear-graphql.md`, a generated file. A session with the plugin reads the plugin's copy, in every repository it works on, a target repository included, even where a tracker contract names the installed copy; the installed copy is for a session without the plugin, and may be an earlier revision. Repository rules go in the tracker contract, never in the installed copy: migration replaces one nobody edited without asking, and asks before it replaces an edited one. Access restrictions stay each repository's own: read them from the contract of the repository the work is in.
 
 Fallback when no Linear MCP tools are available. Requires a Linear personal API key in the environment (passed directly, no `Bearer` prefix), in the variable the tracker contract names on its `API key variable` line under "Where issues live", `LINEAR_API_KEY` when it names none. A personal key belongs to one workspace, so each repository's contract can name the variable that holds its workspace's key.
 
@@ -337,7 +337,7 @@ mutation { projectUpdate(id: "PROJECT_ID", input: { description: "EXISTING TEXT\
 
 ## Status Action
 
-Recipes for the reads and writes `templates/status_action.py` makes (installed as `.github/scripts/status_action.py`; its Linear section is the source). Each query below is copied from the client, with the same fields, filters, and page sizes, so the reference and the script agree. The Action authenticates with a client-credentials token (see "Client-credentials token"), not a personal API key: send `Authorization: Bearer <token>`.
+Recipes for the reads and writes the plugin's template `status_action.py` makes (installed as `.github/scripts/status_action.py`; its Linear section is the source). Each query below is copied from the client, with the same fields, filters, and page sizes, so the reference and the script agree. The Action authenticates with a client-credentials token (see "Client-credentials token"), not a personal API key: send `Authorization: Bearer <token>`.
 
 Every connection pages. Start with variables `{"after": null}` and repeat with the previous page's `endCursor` while `hasNextPage` is true; a page that reports another page without a cursor is a failure, not the end.
 
