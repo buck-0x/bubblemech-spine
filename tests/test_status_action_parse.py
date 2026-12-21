@@ -90,6 +90,9 @@ class ParseContractTest(unittest.TestCase):
             lead + "(override: ` release-scope `;": "release-scope",
             lead + "(override: `None`;": "scope:release",
             lead + "(override: none;": "scope:release",
+            lead + "(overrides: `release-scope`;": "release-scope",
+            lead + "(overrides: `none`;": "scope:release",
+            "- Scope label: `release-scope` (this overrides `scope:release`;": "release-scope",
             "- Scope label: `release-scope` (override: `none`;": "release-scope",
             "- Scope label: `release-scope` (no override is set;": "release-scope",
             "- Scope label: `release-override` (override: `none`;": "release-override",
@@ -103,7 +106,7 @@ class ParseContractTest(unittest.TestCase):
     def test_scope_label_override_without_a_readable_value_is_rejected(self):
         text = contract_text(path=None, release_tracking=True)
         lead = "- Scope label: `scope:release` "
-        for tail in ("(override: Release Scope;", "(override: ;", "(override: ``;", "(override:\n  `release-scope`;"):
+        for tail in ("(override: Release Scope;", "(overrides: Release Scope;", "(override: ;", "(override: ``;", "(override:\n  `release-scope`;"):
             with self.subTest(tail), self.assertRaisesRegex(sa.ContractError, "override"):
                 sa.parse_contract(text.replace(SCOPE_LABEL_LEAD, lead + tail), "main")
 

@@ -257,7 +257,8 @@ def _roles(bullets: dict[str, str]) -> dict[str, str]:
     return roles
 
 
-_OVERRIDE = re.compile(r"override\s*:?\s*`([^`]*)`|override\s*:\s*(none\b)?", re.I)
+# "overrides" counts only before a colon: "this overrides `x`" is prose
+_OVERRIDE = re.compile(r"override(?:s\s*:|\s*:?)\s*`([^`]*)`|overrides?\s*:\s*(none\b)?", re.I)
 
 
 def _scope_label(value: str) -> str:

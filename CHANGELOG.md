@@ -2,7 +2,7 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
-## 0.13.1 (2026-12-18)
+## 0.13.1 (2026-12-21)
 
 - The status Action (`templates/status_action.py`) reads a scope label recorded as the `override:` value of the contract's `Scope label` line. Before, it read only the leading `scope:release`, so an issue carrying the team's own release label was moved along the promotion path as implementation work. An override reading `none` still means the leading label; an override the Action cannot read (no backticks, empty, or wrapped onto the next line) stops it with a contract error that names the line. ([#39](https://github.com/buck-0x/bubblemech-spine/pull/39))
 - A contract without a `## Completion scope and release stages` section reads as release tracking off in the status Action, as the lifecycle skill and the settings audit already read it. Before, the Action treated an issue labelled `scope:release` as release scope and left its status alone; on such a contract it now moves that issue like any other.
