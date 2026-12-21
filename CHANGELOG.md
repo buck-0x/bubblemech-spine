@@ -2,6 +2,15 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.13.2 (2026-12-21)
+
+- Migration's Provision step now lists every Linear object it may create, projects first: the home project, each folder project approved for creation, labels, the Needs Human state, stage states, the scope label, and promotion path statuses. Before, a promotion path status approved for creation was never created, and a new folder project was created while the config files were being written, after the point where a failure stops the run.
+- A project that cannot be confirmed or created, home or folder, stops a migration before any file is written. A promotion path status that cannot be created leaves the path declined: no multi-row path section is written, the one-row path stays, and the report carries `SYNC-TODO: promotion path not configured`.
+- At the end of a migration in a repository without a spine, migration asks whether the repository should have one and runs `setup-spine` on a yes, as setup does. Before, it told the person to run the skill themselves.
+- `references/graphql.md`: the issue history recipe selects `updatedAt` and dates entries as the status Action does, and no longer calls the `IssueHistory` fields unconfirmed; they were read on a live team on 2026-11-17. A test now compares every query the Action's Linear client sends with the reference.
+- `references/fundamentals.md` introduces its sections as the principle and ten invariants.
+- An installed contract needs no change.
+
 ## 0.13.1 (2026-12-21)
 
 - The status Action (`templates/status_action.py`) reads a scope label recorded as the `override:` value of the contract's `Scope label` line. Before, it read only the leading `scope:release`, so an issue carrying the team's own release label was moved along the promotion path as implementation work. An override reading `none` still means the leading label; an override the Action cannot read (no backticks, empty, or wrapped onto the next line) stops it with a contract error that names the line. ([#39](https://github.com/buck-0x/bubblemech-spine/pull/39))

@@ -390,10 +390,10 @@ query($id: String!) { team(id: $id) { id } }
 
 ### Issue history
 
-The issue's status changes. That `createdAt`, `fromState`, and `toState` on `IssueHistory` give each status change is documented in the schema but unconfirmed: no status change has been read through them on a live team. Entries with a null `toState` changed something else and are dropped; sort the rest oldest first by `createdAt`:
+The issue's status changes. `createdAt`, `fromState`, and `toState` on `IssueHistory` give each status change (confirmed live on 2026-11-17). Linear merges consecutive status changes by the same actor into one entry, whose `createdAt` is the first change and whose `updatedAt` is the last. Entries with a null `toState` changed something else and are dropped; date each of the rest by the later of `createdAt` and `updatedAt` (by `createdAt` when `updatedAt` is null), keep `createdAt` as the time a merged entry's changes began, and sort them oldest first by that date:
 
 ```graphql
-query($id: String!, $after: String) { issue(id: $id) { history(first: 50, after: $after) { nodes { createdAt fromState { id name type } toState { id name type } } pageInfo { hasNextPage endCursor } } } }
+query($id: String!, $after: String) { issue(id: $id) { history(first: 50, after: $after) { nodes { createdAt updatedAt fromState { id name type } toState { id name type } } pageInfo { hasNextPage endCursor } } } }
 ```
 
 ### PR attachments

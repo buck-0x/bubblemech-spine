@@ -358,13 +358,47 @@ class MergedReadTest(unittest.TestCase):
         self.assertIn(sa.record_url("OWNER/REPO"), body.replace("<owner>/<repo>", "OWNER/REPO"))
 
     def test_recipes_copy_the_client_queries(self):
+        """Every query the client's public methods send is a block of the Status Action section."""
+        page = {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}
+        issue = {"id": "i", "identifier": "T-1", "description": "", "team": {"id": "t"},
+                 "state": {"id": "s", "name": "Todo", "type": "unstarted"}, "labels": page, "children": page,
+                 "inverseRelations": page, "history": page, "attachments": page}
+        reply = {"team": {"id": "t", "states": page}, "issue": issue, "issues": page, "attachmentsForURL": page,
+                 "project": {"trashed": False, "issues": page}, "issueUpdate": {"success": True},
+                 "attachmentCreate": {"success": True}}
+        sent = []
+        client = sa.LinearClient("id", "secret")
+        client.graphql = lambda query, variables: sent.append(query) or reply
+        calls = {"can_read_team": ("t",), "team_states": ("t",), "issue": ("T-1",), "issues_in_states": ("t", ["s"]),
+                 "issues_with_attachment": ("u",), "project_issues": ("p",), "spec_parents": ("t", "o/n"),
+                 "history": ("i",), "attachments": ("i",), "set_state": ("i", "s"), "set_description": ("i", "d"),
+                 "upsert_attachment": ("i", {})}
+        public = {name for name, member in vars(sa.LinearClient).items()
+                  if callable(member) and not name.startswith("_")} - {"graphql", "revoke"}
+        self.assertEqual(public, set(calls))  # a new method that queries Linear joins this test
+        for name, args in calls.items():
+            before = len(sent)
+            getattr(client, name)(*args)
+            self.assertGreater(len(sent), before, name)
+
+        def squash(text):
+            return " ".join(text.split())
+
+        blocks = {squash(block) for block in
+                  re.findall(r"```graphql\n(.*?)```", section(self.graphql, "\n## Status Action\n"), re.S)}
+        fragment = squash(sa._ISSUE_FIELDS)
+        self.assertIn(fragment, blocks)
+        for query in sent:
+            self.assertIn(squash(squash(query).replace(fragment, "")), blocks)
+
+    def test_history_recipe_dates_entries_as_the_client_does(self):
         history = subsection(self.graphql, "### Issue history")
-        self.assertIn("history(first: 50, after: $after)", history)
-        self.assertIn("pageInfo { hasNextPage endCursor }", history)
-        self.assertIn("on `IssueHistory` give each status change is documented in the schema but unconfirmed", history)
+        self.assertIn("confirmed live on 2026-11-17", history)
+        self.assertNotIn("unconfirmed", history)
+        self.assertIn("the later of `createdAt` and `updatedAt`", history)
+
+    def test_pr_attachment_keys_are_marked_unconfirmed(self):
         attachments = subsection(self.graphql, "### PR attachments")
-        self.assertIn("attachments(first: 50, after: $after)", attachments)
-        self.assertIn("nodes { url title subtitle metadata }", attachments)
         for key in sa.PR_ATTACHMENT_FIELDS.values():
             self.assertIn(key, attachments)
         self.assertIn("Both keys are unconfirmed", attachments)
@@ -900,7 +934,7 @@ class PackagingTest(unittest.TestCase):
                         walk(child)
 
             walk(data)
-            self.assertEqual(versions, ["0.13.1"] * (2 if name.endswith("marketplace.json") else 1), name)
+            self.assertEqual(versions, ["0.13.2"] * (2 if name.endswith("marketplace.json") else 1), name)
 
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
