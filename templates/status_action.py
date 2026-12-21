@@ -257,6 +257,25 @@ def _roles(bullets: dict[str, str]) -> dict[str, str]:
     return roles
 
 
+# "overrides" counts only before a colon: "this overrides `x`" is prose
+_OVERRIDE = re.compile(r"override(?:s\s*:|\s*:?)\s*`([^`]*)`|overrides?\s*:\s*(none\b)?", re.I)
+
+
+def _scope_label(value: str) -> str:
+    """The Scope label line's label: its `override:` value unless that reads none, else the leading value."""
+    label = re.search(r"`([^`]+)`", value)
+    if not label:
+        raise ContractError("the completion scope section needs a 'Scope label: `<label>`' line")
+    found = _OVERRIDE.search(value, label.end())  # after the label, whose own name may end in 'override'
+    if not found:
+        return label[1]
+    override = (found[1] or found[2] or "").strip()
+    if not override:  # an override nobody can read must not pass as the default label
+        raise ContractError("the Scope label line's override is unreadable: write (override: `<label>`) or "
+                            "(override: `none`) on the same line as 'Scope label:'")
+    return label[1] if override.lower() == "none" else override
+
+
 def parse_contract(text: str, default_branch: str) -> Contract:
     """Read a rendered tracker contract. Without a Promotion path section the path is one row."""
     issues = _bullets(_require_section(text, "## Where issues live"))
@@ -268,18 +287,16 @@ def parse_contract(text: str, default_branch: str) -> Contract:
 
     scope = _section(text, "## Completion scope and release stages")
     if scope is None:
-        # A contract rendered before release tracking existed: no stages, the default label, and Done
-        # as the completed status of a path without a Promotion path section.
-        stages, done_status, scope_label = {}, "Done", "scope:release"
+        # A contract rendered before release tracking existed reads as release tracking off: no stages, no
+        # release-scope issue, and Done as the completed status of a path without a Promotion path section.
+        stages, done_status, scope_label = {}, "Done", ""
     else:
         stages, done_status = _stage_table(scope)
-        label = re.search(r"`([^`]+)`", _bullets(scope).get("Scope label", ""))
-        if not label:
-            raise ContractError("the completion scope section needs a 'Scope label: `<label>`' line")
-        scope_label = label[1]
         # Release tracking off makes the section inert: no issue is release scope, whatever its labels.
         if _plain(_bullets(scope).get("Release tracking", "")).lower() == "off":
             stages, scope_label = {}, ""
+        else:
+            scope_label = _scope_label(_bullets(scope).get("Scope label", ""))
 
     path = _section(text, "## Promotion path")
     bullets = _bullets(path or [])
