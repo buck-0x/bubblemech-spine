@@ -42,7 +42,7 @@ class ProvisionStepTest(unittest.TestCase):
                       "Configure the promotion path"):
             self.assertIn(f'"{title}"', self.step)
             self.assertRegex(SETUP, rf"(?m)^### \w+\. {re.escape(title)}$")
-        self.assertNotRegex(self.step, r"\bsteps? \d")
+        self.assertNotRegex(self.step, r"\b(steps?|setup) \d")
         self.assertIn("Every other setup step is answered by the approved manifest", self.step)
 
     def test_a_project_that_cannot_be_created_stops_the_run_before_a_file(self):
@@ -59,6 +59,16 @@ class ProvisionStepTest(unittest.TestCase):
         self.assertNotIn("or create it with approval", adding)
         self.assertIn("propose creating it (Execute's Provision step creates it once approved)", adding)
 
+    def test_stage_states_cover_a_remap_on_a_contract_already_on(self):
+        self.assertIn("only when release tracking is on after this run", self.step)
+        self.assertNotIn("was approved on", self.step)
+
+    def test_the_gate_lists_what_provision_may_create(self):
+        confirm = SKILL[SKILL.index("## 3. Confirm"):SKILL.index("## 4. Execute")]
+        self.assertIn("with the creation of its project when it does not exist yet", confirm)
+        self.assertIn("each path status to create", confirm)
+        self.assertIn("declining one without mapping its step to an existing state declines the path", confirm)
+
     def test_a_path_status_that_cannot_be_created_is_a_declined_path(self):
         self.assertIn("create each path status the gate approved creating", self.step)
         self.assertIn("is a declined path", self.step)
@@ -67,6 +77,8 @@ class ProvisionStepTest(unittest.TestCase):
         # the literal has one home, the upgrade map; the step points at it
         self.assertIn("the item's `SYNC-TODO` line (the promotion path row's literal in "
                       "`references/contract-upgrade.md`)", self.step)
+        self.assertIn("unchanged, with the status that could not be created named beside it", self.step)
+        self.assertIn("the entry branch is the default branch for the rest of the run", self.step)
         self.assertIn("| promotion path text |", MAP)
         self.assertIn("`SYNC-TODO: promotion path not configured`", MAP)
 

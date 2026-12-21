@@ -391,6 +391,18 @@ class MergedReadTest(unittest.TestCase):
         for query in sent:
             self.assertIn(squash(squash(query).replace(fragment, "")), blocks)
 
+        # the finishing query is prose in the reference: per field, the fragment's selection, 50 at a time
+        more = {"nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": "c"}}
+        del sent[:]
+        client._finish({**issue, "labels": more, "children": more, "inverseRelations": more})
+        reads = subsection(self.graphql, "### Issue reads")
+        self.assertIn("at `first: 50`", reads)
+        self.assertEqual(len(sent), 3)
+        for query, (field, selection) in zip(sent, sa._NESTED_SELECTION.items()):
+            self.assertIn(f"`{field}`", reads)
+            self.assertIn(f"issue(id: $id) {{ {field}(first: 50, after: $after) {{ nodes {{ {selection} }} ", query)
+            self.assertIn(f"{field}(first: 20) {{ nodes {{ {selection} }} ", fragment)
+
     def test_history_recipe_dates_entries_as_the_client_does(self):
         history = subsection(self.graphql, "### Issue history")
         self.assertIn("confirmed live on 2026-11-17", history)
