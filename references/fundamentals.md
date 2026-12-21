@@ -1,6 +1,6 @@
 # Linear Tracking Fundamentals
 
-Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor all ten invariants below.
+Framework-agnostic invariants for agent skill frameworks that track work in Linear. Every framework binding (a template or skill that adapts a specific framework) must honor the principle and ten invariants below.
 
 ## Source-of-truth principle
 
