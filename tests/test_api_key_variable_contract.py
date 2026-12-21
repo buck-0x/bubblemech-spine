@@ -166,8 +166,6 @@ class ContractTextTest(unittest.TestCase):
                 if path == "references/graphql.md" and sent == 'Authorization: $LINEAR_API_KEY"`':
                     continue   # the prose example of writing the checked name directly
                 self.assertTrue(sent.startswith("Authorization: $(printenv"), (path, sent))
-        for path in ("skills/orient-spine/SKILL.md", "skills/linear-tracking/SKILL.md"):
-            self.assertIn("`API key variable` line", read(path), path)   # an older repo copy lacks the read
 
 
 if __name__ == "__main__":

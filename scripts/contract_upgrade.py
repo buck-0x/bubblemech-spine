@@ -33,6 +33,8 @@ PLUGIN = pathlib.Path(__file__).resolve().parents[1]
 REFERENCE = PLUGIN / "references/contract-upgrade.md"
 CLAUSES = PLUGIN / "references/cross-repo.md"
 KNOWN = PLUGIN / "scripts/known-wordings.txt"
+GRAPHQL = PLUGIN / "references/graphql.md"   # copied unchanged into a repository as docs/agents/linear-graphql.md
+GRAPHQL_KNOWN = PLUGIN / "scripts/known-graphql.txt"
 TEMPLATE_FILES = ("issue-tracker.linear.md", "spine-section.linear.md", "wayfinding-section.linear.md")
 MAP_HEADER = "| Kind | Section | Block | Condition | Decline literal | Phrase | Vocabulary | Note |"
 KINDS = ("feature set", "decline literal", "value line", "configured block", "absence is valid",
@@ -507,11 +509,39 @@ def record_wordings(path: pathlib.Path = KNOWN, history: bool = False) -> int:
                 if digest not in known and not upgrade_map.is_value_line(where, block.label):
                     known.add(digest)
                     new.append(digest)
+    return _append(path, new)
+
+
+def _append(path: pathlib.Path, new: list[str]) -> int:
     if new:
         old = path.read_bytes() if path.exists() else b""
         with path.open("a") as out:
             out.write(("\n" if old and not old.endswith(b"\n") else "") + "".join(d + "\n" for d in new))
     return len(new)
+
+
+def record_graphql(path: pathlib.Path = GRAPHQL_KNOWN, history: bool = False) -> int:
+    """Append the whole-file hash of the GraphQL reference when it is not yet listed; return how many were appended."""
+    name = GRAPHQL.relative_to(PLUGIN).as_posix()
+    texts = [GRAPHQL.read_bytes()]
+    if history:
+        if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+            raise RuntimeError("a shallow clone lacks the reference's history; run `git fetch --unshallow` first")
+        texts = [subprocess.run(["git", "show", f"{rev}:{name}"], cwd=PLUGIN, capture_output=True, check=True).stdout
+                 for rev in _git("log", "--reverse", "--format=%H", "--", name).split()] + texts
+    known = load_known(path) if path.exists() else frozenset()
+    return _append(path, [d for d in dict.fromkeys(hashlib.sha256(t).hexdigest() for t in texts) if d not in known])
+
+
+def copy_state(installed: pathlib.Path, reference: pathlib.Path = GRAPHQL, known: pathlib.Path = GRAPHQL_KNOWN) -> str:
+    """How an installed copy of the GraphQL reference stands. `older` is an earlier revision nobody edited."""
+    listed = load_known(known)
+    if not installed.exists():
+        return "missing"
+    data = installed.read_bytes()   # compared byte for byte: a copy with converted line endings reads as unrecognised
+    if data == reference.read_bytes():
+        return "current"
+    return "older" if hashlib.sha256(data).hexdigest() in listed else "unrecognised"
 
 class NotAContract(Exception):
     """The text carries none of the contract template's structure."""
@@ -975,6 +1005,11 @@ def main(argv: list[str] | None = None) -> int:
     apply = commands.add_parser("apply", help="write the approved differences into a contract, or nothing if any id is stale")
     apply.add_argument("contract", type=pathlib.Path)
     apply.add_argument("--ids", nargs="*", default=[], help="approved ids, separated by spaces or commas")
+    copy = commands.add_parser("graphql-copy", help="print how an installed copy of references/graphql.md stands: "
+                               "missing, current, older or unrecognised; writes nothing")
+    copy.add_argument("installed", type=pathlib.Path)
+    listed = commands.add_parser("record-graphql", help="list the current references/graphql.md in " + GRAPHQL_KNOWN.name)
+    listed.add_argument("--history", action="store_true", help="also list every committed revision")
     args = parser.parse_args(argv)
     if args.command == "apply":
         ids = [i for arg in args.ids for i in re.split(r"[\s,]+", arg) if i]
@@ -1004,6 +1039,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"record-wordings: {error}", file=sys.stderr)
             return 1
         print(f"{added} new wordings recorded in {KNOWN.relative_to(PLUGIN)}")
+    if args.command == "graphql-copy":
+        try:
+            print(copy_state(args.installed))
+        except (OSError, MapError) as error:
+            print(f"graphql-copy: {args.installed}: {error}", file=sys.stderr)
+            return 2
+    if args.command == "record-graphql":
+        try:
+            added = record_graphql(history=args.history)
+        except (RuntimeError, MapError, subprocess.CalledProcessError) as error:
+            print(f"record-graphql: {error}", file=sys.stderr)
+            return 1
+        print(f"{added} new revisions recorded in {GRAPHQL_KNOWN.relative_to(PLUGIN)}")
     return 0
 
 
