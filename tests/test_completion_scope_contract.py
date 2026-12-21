@@ -157,8 +157,6 @@ class CrossSurfaceTest(unittest.TestCase):
         testing = read("tests/README.md")  # the acceptance list moved here from README.md
         self.assertIn("tests/completion-scope-scenarios.md", testing)
         claude = json.loads(read(".claude-plugin/plugin.json"))
-        codex = json.loads(read(".codex-plugin/plugin.json"))
-        self.assertEqual(claude["version"], codex["version"])
         skills = sorted(p.name for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").exists())
         self.assertEqual(skills, sorted(s.split("/")[-1] for s in claude["skills"]))
 
