@@ -62,7 +62,7 @@ Setup asks which Linear project the repository belongs to, whether you use `wayf
 
 ## Skills
 
-Seven skills, the same in both agents. Run one with `/<skill>` in Claude Code or `$bubblemech-spine:<skill>` in Codex.
+The skills are the same in both agents. Run one with `/<skill>` in Claude Code or `$bubblemech-spine:<skill>` in Codex.
 
 **Used by the agent as work happens**
 

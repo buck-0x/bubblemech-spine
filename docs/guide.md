@@ -101,7 +101,7 @@ The block carries no team, project, or setting, so the home repository still hol
 
 ## Invoking skills
 
-The same seven skills are available in both agents. Use `$bubblemech-spine:skill-name` in Codex and `/skill-name` in Claude Code; the examples in this guide use Claude Code's slash notation. Setup, migration, spine setup, and settings validation are explicit-only in Codex through their `agents/openai.yaml` invocation policies. Their instructions also require a user request in both agents; settings validation additionally disables model invocation in Claude frontmatter.
+The same skills are available in both agents. Use `$bubblemech-spine:skill-name` in Codex and `/skill-name` in Claude Code; the examples in this guide use Claude Code's slash notation. Setup, migration, spine setup, and settings validation are explicit-only in Codex through their `agents/openai.yaml` invocation policies. Their instructions also require a user request in both agents; settings validation additionally disables model invocation in Claude frontmatter.
 
 To install from a local checkout, add the checkout's path as the marketplace: `/plugin marketplace add /path/to/bubblemech-spine` in Claude Code, or `codex plugin marketplace add /path/to/bubblemech-spine` in Codex, then install as the README shows.
 

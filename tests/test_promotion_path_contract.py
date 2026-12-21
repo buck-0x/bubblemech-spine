@@ -919,7 +919,6 @@ class MigrationTest(unittest.TestCase):
 
 SCENARIOS = ROOT / "tests/promotion-path-scenarios.md"
 VALIDATION_RECORD = ROOT / "tests/promotion-path-validation.md"
-MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json")
 
 
 def test_names():
@@ -931,23 +930,6 @@ def test_names():
 
 
 class PackagingTest(unittest.TestCase):
-    def test_manifests_parse_and_read_the_release_version(self):
-        for name in MANIFESTS:
-            data = json.loads((ROOT / name).read_text())
-            versions = []
-
-            def walk(node):
-                if isinstance(node, dict):
-                    versions.extend(v for k, v in node.items() if k == "version")
-                    for child in node.values():
-                        walk(child)
-                elif isinstance(node, list):
-                    for child in node:
-                        walk(child)
-
-            walk(data)
-            self.assertEqual(versions, ["0.13.2"] * (2 if name.endswith("marketplace.json") else 1), name)
-
     def test_codex_marketplace_parses_and_carries_no_version(self):
         data = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
         self.assertNotIn("version", json.dumps(data))

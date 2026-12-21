@@ -13,7 +13,7 @@ Thanks for helping. BubbleMech Spine is a set of Markdown skills, templates, and
 
 | Path | Holds |
 |---|---|
-| `skills/` | The seven skills. Each `SKILL.md` is what the agent reads. |
+| `skills/` | The skills. Each `SKILL.md` is what the agent reads. |
 | `references/` | Rules the skills share. `references/fundamentals.md` holds the invariants; read it before changing tracking behavior. |
 | `templates/` | Files the skills render into consuming repositories, including the tracker contract and the GitHub workflows. |
 | `scripts/` | Tools that run from the plugin and are never installed into a consuming repository. |
@@ -28,7 +28,7 @@ Thanks for helping. BubbleMech Spine is a set of Markdown skills, templates, and
 
 - **Keep the invariants and their implementation consistent.** A change to a rule in `references/` usually touches the skills and templates that apply it.
 - **Trace both kinds of repository.** A template change only reaches newly configured repositories. If installed contracts need the change too, extend `migrate-linear-tracking` so it proposes it.
-- **Keep both agents aligned.** Codex finds skills through `.codex-plugin/plugin.json`; Claude Code lists each skill in `.claude-plugin/plugin.json`. When adding or renaming a skill, update both, the README and guide examples, skill counts, and `agents/openai.yaml` where present. Setup and migration stay explicit-only.
+- **Keep both agents aligned.** Codex finds skills through `.codex-plugin/plugin.json`; Claude Code lists each skill in `.claude-plugin/plugin.json`. When adding or renaming a skill, update both, the README and guide examples, and `agents/openai.yaml` where present. Setup and migration stay explicit-only.
 - **Don't rename the plugin or the installed markers.** The plugin name is how users install and invoke it. The `<!-- linear-tracking:begin -->` style markers already sit in other people's repositories, and the skills find them by those names.
 - **Preserve history.** Files under `docs/specs/`, `docs/plans/`, and `docs/superpowers/`, and the run records `tests/*-validation.md` and `tests/*-results.md`, describe what was true when they were written.
 - **Writing style.** Plain, direct sentences. Don't use em dashes; several tests check for them.

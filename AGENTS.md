@@ -11,7 +11,7 @@ This repository ships Markdown skills, templates, and references for tracking ag
 ## Keep the packages aligned
 
 - Maintain the same skill set in both agents. Codex discovers `skills/` through `.codex-plugin/plugin.json`; Claude Code lists each skill explicitly in `.claude-plugin/plugin.json`.
-- When adding or renaming a skill, update its registration, README and guide examples, and skill counts. Check its Codex invocation policy in `agents/openai.yaml` when present; preserve explicit-only setup and migration behavior.
+- When adding or renaming a skill, update its registration and the README and guide examples. Check its Codex invocation policy in `agents/openai.yaml` when present; preserve explicit-only setup and migration behavior.
 - For releases, keep versions consistent across both plugin manifests and the version fields in `.claude-plugin/marketplace.json`. Check `.agents/plugins/marketplace.json` when changing Codex marketplace packaging.
 - Keep shared procedures usable from both agents. Follow the existing README convention for Codex and Claude Code invocation examples.
 
