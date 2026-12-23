@@ -1,7 +1,7 @@
 # Session Coordination
 
 **Date:** 2026-12-11
-**Status:** Draft; every question is settled, nothing is built, and the spec is not yet marked approved. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. Questions 1 to 8 were settled on 2026-12-23, each at the answer already written into the decisions ("Settled questions"). That answer reached this spec by relay from another session, and your human partner has not said they read the whole spec, so marking it approved waits for their word in review of the PR. The design depends on a lease script that exists only on an unmerged harness-plugin branch (PR 4 there), where the defects found in review are fixed; this plugin has neither copied nor run it, and the copy waits for that merge ("Lease interface" and "Open before building").
+**Status:** Approved by your human partner on 2026-12-23; nothing is built. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. Questions 1 to 8 were settled on 2026-12-23, each at the answer already written into the decisions ("Settled questions"). That answer first reached this spec by relay from another session; your human partner then confirmed it in the session that wrote this spec, and with it the approval. The implementation has not started and waits on the lease script. The design depends on a lease script that exists only on an unmerged harness-plugin branch (PR 4 there), where the defects found in review are fixed; this plugin has neither copied nor run it, and the copy waits for that merge ("Lease interface" and "Open before building").
 
 This spec adds one skill, `coordinate-sessions`, and one contract section, `## Coordination`, so that several agent sessions can work one repository at the same time without colliding. It reuses the tracker contract, Needs Human, and orientation; it adds no Linear state, label, or record type, and no hook.
 
@@ -380,7 +380,7 @@ Packaging: a new task offers all eight skills in both agents; `coordinate-sessio
 
 ## Settled questions
 
-Questions 1 to 8 were open in the draft, each written into the decisions at the recommended answer. On 2026-12-23 your human partner was asked, in the session coordinating this work, how to settle them, with each recommended answer named, and chose "Accept all eight (Recommended)". The answer reached this spec by relay from that session, quoted; it was not given in the session that wrote this spec. No decision changes: each already stood at the answer now accepted.
+Questions 1 to 8 were open in the draft, each written into the decisions at the recommended answer. On 2026-12-23 your human partner was asked, in the session coordinating this work, how to settle them, with each recommended answer named, and chose "Accept all eight (Recommended)". The answer reached this spec by relay from that session, quoted, and your human partner confirmed it the same day in the session that wrote this spec. No decision changes: each already stood at the answer now accepted.
 
 1. **Who merges (decision 11). Decided: the worker, under a standing grant.** Fewer hand-offs, the lease holder lands its own change, and a dead coordinator strands nothing. Not taken: the coordinator merging, as the consuming project did, which costs a second session per PR and a seat that must stay alive.
 2. **The name. Decided: `coordinate-sessions`.** Verb and noun like the other skills, and it says what is coordinated. Not taken: `coordinate-work`, `dispatch-work`.
