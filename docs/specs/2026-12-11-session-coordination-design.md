@@ -1,7 +1,7 @@
 # Session Coordination
 
 **Date:** 2026-12-11
-**Status:** Draft for your human partner's review; not approved, nothing built. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. The other decisions are written in at the recommended answer, and the ones that are a real choice are listed under "Open questions" for confirmation. The design depends on a lease script that exists only on an unmerged harness-plugin branch, where the defects found in review are fixed at tip `0391d6b`, pending merge; this plugin has neither copied nor run it, and the copy waits for that merge ("Lease interface" and "Open before building").
+**Status:** Draft; every question is settled, nothing is built, and the spec is not yet marked approved. Three choices marked "(agreed)" were settled with your human partner on 2026-12-11, before this draft. Questions 1 to 8 were settled on 2026-12-23, each at the answer already written into the decisions ("Settled questions"). That answer reached this spec by relay from another session, and your human partner has not said they read the whole spec, so marking it approved waits for their word in review of the PR. The design depends on a lease script that exists only on an unmerged harness-plugin branch (PR 4 there), where the defects found in review are fixed; this plugin has neither copied nor run it, and the copy waits for that merge ("Lease interface" and "Open before building").
 
 This spec adds one skill, `coordinate-sessions`, and one contract section, `## Coordination`, so that several agent sessions can work one repository at the same time without colliding. It reuses the tracker contract, Needs Human, and orientation; it adds no Linear state, label, or record type, and no hook.
 
@@ -119,7 +119,7 @@ The task brief and the result:
     - `blocked`: something outside the task is in the way: a lease held by another session, a blocker that reappeared, or a human answer (the issue is then in Needs Human).
     - `needs-context`: the brief is wrong or too narrow. The coordinator answers it; only a question the coordinator cannot answer goes to a person.
     - **A result is a report, not proof.** Before accepting it the coordinator reads the PR's head SHA and check state from GitHub and the issue from Linear, and accepts only what matches.
-11. **The worker merges its own PR when a standing grant covers merging.** The session that holds a lease is the one that lands the change, a coordinator that dies strands no approved PR, and `linear-tracking`'s finish boundary (status repair, parent checks, retirement) runs unchanged in the session it was written for. Order between PRs comes from `blocks` edges: a blocked issue is not dispatched until its blocker has merged. Without the grant the worker stops at `PR ready` and the coordinator's report lists the PRs awaiting merge. The consuming project had its coordinator merge; this is open question 1.
+11. **The worker merges its own PR when a standing grant covers merging.** The session that holds a lease is the one that lands the change, a coordinator that dies strands no approved PR, and `linear-tracking`'s finish boundary (status repair, parent checks, retirement) runs unchanged in the session it was written for. Order between PRs comes from `blocks` edges: a blocked issue is not dispatched until its blocker has merged. Without the grant the worker stops at `PR ready` and the coordinator's report lists the PRs awaiting merge. The consuming project had its coordinator merge; this is settled question 1.
 
 Standing authority:
 
@@ -163,7 +163,7 @@ Shared resources and the lease:
     - **Between number chosen and merged.** A lease here is held under the issue identifier, not by a session, and nothing releases it when a session ends. It can still run out, by its TTL or its maximum, while the number sits on an unmerged branch; another session then takes the lease, reads the entry branch, and picks the same number. That collision is caught before it lands, not prevented: the session whose lease ran out has its heartbeat refused before its merge, takes again, and renumbers from the entry branch as it then stands. This holds only where the merge is made by a session that makes the check. So a session never turns on auto-merge or a merge queue for a PR whose landing a lease guards, and a person who merges one by hand is outside the rule, as everywhere in this plugin. A repository that wants the number reserved writes a TTL equal to the row's maximum (24 hours at most) and accepts that a dead session then blocks the sequence until the lease runs out or a person clears it. Upstream's `hold: merge` reserves the same way, with a 24-hour lease under the item's id that its ledger script keeps alive ("Lease interface", item 9); this plugin has no script that would keep one alive, so a reservation here ends at the row's maximum.
     - **A resource nobody declared has no lease.** The rule covers declared names only, and nothing is inferred at work time.
 15. **The lease script is installed in the consuming repository, with the section or not at all.** Setup copies the plugin's `templates/agent-lease.sh` (upstream's `lease.sh`, byte for byte, under this plugin's file name) to `scripts/agent-lease.sh` or the path your human partner gives, and the section's `Lease script:` line records the path. Installed there, every session in the repository runs one version, and the repository's own tooling can call it (a `make migration` target that takes the lease is enforcement by structure, which no skill can give). Migration compares the installed copy with the plugin's and proposes a replacement when they differ, as it does for `status_action.py`.
-16. **Without a working lease, a session does not touch the resource.** The script missing, not executable, refused by a sandbox, or `not_a_repo` (any exit 2 from the script): the session says which, and asks. With nobody to answer, a worker returns `blocked` for that step and a coordinator dispatches nothing. Prose serialization is what failed in the evidence, so there is no silent fallback to it. Your human partner may say, in the session, that it is the only one and may go on (open question 3).
+16. **Without a working lease, a session does not touch the resource.** The script missing, not executable, refused by a sandbox, or `not_a_repo` (any exit 2 from the script): the session says which, and asks. With nobody to answer, a worker returns `blocked` for that step and a coordinator dispatches nothing. Prose serialization is what failed in the evidence, so there is no silent fallback to it. Your human partner may say, in the session, that it is the only one and may go on (settled question 3).
 
 Local resources:
 
@@ -173,7 +173,7 @@ Local resources:
 
 The script is an external dependency: harness-plugin's `docs/spec-agent-coordination.md`, revision 3 of 2026-12-11 (approved at commit `d8ca47a`) as amended through commit `0391d6b` of 2026-12-16, sections "Lease record", "Lease script interface", and "Item lifecycle across worktrees". The first draft of this spec was written against revision 2 and listed eight mismatches. Revision 3 answers them and fixes the interface as a contract that is the same in every copy of the script; an amendment to it answers the two items this spec raised next (9 and 10 below). Revision 3's Status line records its owner's approval on 2026-12-11, so everything below marked "settled" is settled. The script is built: `skills/harness-scaffold/assets/harness-skeleton/hooks/scripts/lease.sh` in harness-plugin, first at commit `66966c1`, on a branch that is not merged. It is not copied into this plugin, and this plugin has run nothing against it.
 
-**State of the script on 2026-12-16.** The branch tip is `0391d6b` (harness-plugin PR 4, open, not merged); the script itself last changed at `217c7a2`. The fail-open defects found in review are fixed there, pending merge. Nothing has merged, so nothing is copied.
+**State of the script on 2026-12-23.** harness-plugin PR 4 is open and not merged, at tip `52d94ba`; the PR ahead of it there (PR 3) merged on 2026-12-23. The script last changed at `217c7a2` and is the same file, git blob `f625a90`, at `0391d6b` and at `52d94ba` (the blob ids were compared for this section). The fail-open defects found in review are fixed in it, pending merge. Nothing has merged, so nothing is copied; a copy made after the merge is checked against the blob id of the merged commit.
 
 How it got there, in short; upstream's spec records every item under "Review fixes, 2026-12-14" (item 15) and its four "Lease script fixes" sections (items 17 to 36):
 
@@ -228,7 +228,7 @@ The eight mismatches of the first draft, against revision 3:
 
 1. **Heartbeat without hooks: settled.** The TTL and the maximum are arguments, so upstream's 15-minute default is not forced on a session that renews by hand at named steps, and the refusals a session acts on (`lease_expired`, `lease_held`) are in the lease script, not in upstream's ledger script.
 2. **Holder id: settled.** The holder is always an argument. `HARNESS_SESSION_ID` is now something upstream's ledger script passes in, not something the lease script reads.
-3. **The ledger gate in a repository that uses both plugins: settled, with its owner's approval of revision 3.** A session with no role may call the lease script directly on a `resource:` name; a name that starts `item:` is refused. Upstream names the cost: that call is not checked against the harness's resources file, neither the roles a resource allows nor whether the name is declared. This plugin accepts it, since its rule covers the names declared in the contract's own table. "Open before building" item 5 still runs it.
+3. **The ledger gate in a repository that uses both plugins: settled, with its owner's approval of revision 3.** A session with no role may call the lease script directly on a `resource:` name; a name that starts `item:` is refused. Upstream names the cost: that call is not checked against the harness's resources file, neither the roles a resource allows nor whether the name is declared. This plugin accepts it, since its rule covers the names declared in the contract's own table. "Open before building" item 5 still runs it. Upstream is reworking the gate on a build branch that is not pushed and is not part of its PR 4 (read at its local commit `339423c` on 2026-12-23, so it may change): there the gate keeps one rule, that a session started with a harness role may not change a lease by calling `lease.sh` directly and goes through upstream's ledger script, while a session with no role may call it. In a scaffolded project upstream's copy then sits at `harness/hooks/scripts/lease.sh`. Neither conflicts with this design: a session of this plugin has no harness role, and this plugin's copy has its own path (decision 15). One thing to know: as read there, the rule looks for a file named exactly `lease.sh`, so this plugin's copy under `agent-lease.sh` is not what it catches. This plugin does not use that to route a harness role session around upstream's rule; such a session takes a shared resource through upstream's ledger script, and both plugins see the lease because the directory and the name are the same.
 4. **The directory name: settled.** `agent-leases`, one name in every copy.
 5. **Hard maximum: settled.** The caller sets it, up to 24 hours. The seat's 12 hours passes, and a live coordinator restarts it with `renew` (decision 6), so the seat is never free at its maximum.
 6. **`list` and `-C`: settled.** Both are in the contract, and `list` carries the worktree a coordinator needs to recognize its own seat (decision 6).
@@ -321,9 +321,9 @@ A declined section leaves the contract as it was and adds no `SYNC-TODO`: it is 
 - **A control issue or a dispatch comment in Linear.** "Mid-task chatter stays out of Linear." The brief is a message; the durable parts are already on the issue.
 - **Linear assignment as the lock.** Not atomic and never expires; upstream rejected it for the same reasons.
 - **A lease per issue.** The seat makes dispatch single-writer, and assignment plus the claim check cover sessions outside the run.
-- **The coordinator merging every PR.** See decision 11 and open question 1.
+- **The coordinator merging every PR.** See decision 11 and settled question 1.
 - **Running the lease script from the plugin's directory.** Sessions with different plugin versions would run different copies, and the repository's own tooling could not call it.
-- **Standing authority for every tracked repository by default.** It changes when sessions stop, so it is opt-in with the section (open question 5).
+- **Standing authority for every tracked repository by default.** It changes when sessions stop, so it is opt-in with the section (settled question 5).
 - **A lease listing in `orient-spine`.** Useful, and not needed for this design; orientation stays as it is.
 - **Hooks in this plugin.** "Guidance, not enforcement" is a stated principle here; hook enforcement is harness-plugin's part of the agreement.
 
@@ -378,19 +378,23 @@ Acceptance scenarios for `tests/README.md`, appended after scenario 40. Run in a
 
 Packaging: a new task offers all eight skills in both agents; `coordinate-sessions` requires explicit invocation in both.
 
+## Settled questions
+
+Questions 1 to 8 were open in the draft, each written into the decisions at the recommended answer. On 2026-12-23 your human partner was asked, in the session coordinating this work, how to settle them, with each recommended answer named, and chose "Accept all eight (Recommended)". The answer reached this spec by relay from that session, quoted; it was not given in the session that wrote this spec. No decision changes: each already stood at the answer now accepted.
+
+1. **Who merges (decision 11). Decided: the worker, under a standing grant.** Fewer hand-offs, the lease holder lands its own change, and a dead coordinator strands nothing. Not taken: the coordinator merging, as the consuming project did, which costs a second session per PR and a seat that must stay alive.
+2. **The name. Decided: `coordinate-sessions`.** Verb and noun like the other skills, and it says what is coordinated. Not taken: `coordinate-work`, `dispatch-work`.
+3. **No lease, no touch (decision 16). Decided: fail closed.** Prose serialization is what failed. Not taken: the coordinator serializing those tasks itself when the script cannot run.
+4. **Where the script lives (decision 15). Decided: installed in the consuming repository.** Not taken: running it from the plugin directory, which installs nothing and lets versions differ between sessions.
+5. **Standing authority only with the section (decision 3). Decided: opt-in.** Not taken: making the baseline of decision 12 the lifecycle's default for every tracked repository, which changes when existing sessions stop.
+6. **The `Authority:` description line (decision 12). Decided: one line on the issue or parent.** It follows `Spec:` and `Lands in:`. Not taken: keeping run-level grants only in the brief, which loses them when a coordinator is replaced.
+7. **Defaults. Decided as written:** `Max workers` 4; seat TTL 60 minutes and maximum 12 hours; resource TTL 30 minutes.
+8. **Build order. Decided: one release, once the lease script exists.** Not taken: two releases, with standing authority, the brief, and local resources first. The implementation therefore waits for the lease script to merge upstream.
+9. **This repository's own tracking.** Answered on 2026-12-11: your human partner had issue 29 opened on `buck-0x/bubblemech-spine`, and this draft's PR refers to it. The branch this draft sits on was cut before the issue existed and carries no issue number; the plan and implementation branches carry it.
+
 ## Open questions
 
-Each is written into the decisions at the recommended answer.
-
-1. **Who merges (decision 11).** The worker, under a standing grant (recommended): fewer hand-offs, the lease holder lands its own change, and a dead coordinator strands nothing. Or the coordinator, as the consuming project did: one place orders merges, at the cost of a second session per PR and a seat that must stay alive.
-2. **The name.** `coordinate-sessions` (recommended; verb and noun like the other skills, and it says what is coordinated). Alternatives: `coordinate-work`, `dispatch-work`.
-3. **No lease, no touch (decision 16).** Fail closed (recommended, since prose serialization is what failed). Or fall back to the coordinator serializing those tasks itself when the script cannot run.
-4. **Where the script lives (decision 15).** Installed in the consuming repository (recommended). Or run from the plugin directory, which installs nothing and lets versions differ between sessions.
-5. **Standing authority only with the section (decision 3).** Opt-in (recommended). Or make the baseline of decision 12 the lifecycle's default for every tracked repository, which changes when existing sessions stop.
-6. **The `Authority:` description line (decision 12).** One line on the issue or parent (recommended; it follows `Spec:` and `Lands in:`). Or keep run-level grants only in the brief, which loses them when a coordinator is replaced.
-7. **Defaults.** `Max workers` 4; seat TTL 60 minutes and maximum 12 hours; resource TTL 30 minutes.
-8. **Build order.** One release once the lease script exists (recommended). Or two: standing authority, the brief, and local resources first, which need no script, then the seat and shared resources.
-9. **This repository's own tracking.** Answered on 2026-12-11: your human partner had issue 29 opened on `buck-0x/bubblemech-spine`, and this draft's PR refers to it. The branch this draft sits on was cut before the issue existed and carries no issue number; the plan and implementation branches carry it.
+None.
 
 ## Open before building
 
