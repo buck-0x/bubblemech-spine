@@ -82,7 +82,7 @@ The skills are the same in both agents. Run one with `/<skill>` in Claude Code o
 **In your repository**, only after you approve:
 
 - `docs/agents/issue-tracker.md`, the tracker contract: the team, project, and conventions agents follow.
-- `docs/agents/linear-graphql.md`, GraphQL recipes for sessions without the Linear MCP server.
+- `docs/agents/linear-graphql.md`, a generated copy of the plugin's GraphQL recipes, for sessions without the plugin. Keep repository rules in the contract: migration replaces a copy nobody edited.
 - A tracking pointer in `AGENTS.md`.
 - Optionally, the spine files (`docs/agents/spine.md`, `docs/agents/spine-log.md`, and an excerpt in `AGENTS.md`), the spine check and status Action under `.github/`, and a `linear-project.md` in any folder whose work belongs to another Linear project.
 

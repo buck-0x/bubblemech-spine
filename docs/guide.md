@@ -8,7 +8,7 @@ How BubbleMech Spine works, what it installs in a repository, and the steps a pe
 |---|---|
 | `references/fundamentals.md` | The framework-agnostic invariants every binding and the lifecycle skill honor, plus activation and escalation guidance |
 | `references/pr-review.md` | Required automated PR review: discover workflows, verify the current revision, address findings and recheck after fixes |
-| `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools |
+| `references/graphql.md` | GraphQL recipes for sessions without Linear MCP tools. A session with the plugin reads this copy in every repository; setup copies it unchanged to `docs/agents/linear-graphql.md` for sessions without the plugin |
 | `references/settings-validation.md` | Read-only GraphQL audit queries, the read-only `gh api` repository property reads, expected settings, and evidence rules |
 | `references/target-repo.md` | Resolving the repository a piece of work belongs to, the command forms that run against it without a `cd`, the landing check, the id rules, and each skill's opening step |
 | `references/folder-projects.md` | Folder projects: the `linear-project.md` file, which copy applies, the project for a path, where a new item is created, and what the shared line narrows |
@@ -25,7 +25,8 @@ How BubbleMech Spine works, what it installs in a repository, and the steps a pe
 | `templates/tracking-block.agents.md`, `references/install-tracking-pointer.md` | The AGENTS.md tracking pointer and rules for installing it while preserving existing instructions and spine blocks |
 | `templates/home-block.agents.md` | The optional home pointer, which you copy into a home repository's `AGENTS.md`; no skill installs it |
 | `templates/folder-project.md` | The folder file, rendered to `<folder>/linear-project.md` by setup, or by migration when asked, to name a folder's project |
-| `scripts/contract_upgrade.py` | Run by migration from the plugin, never installed: `diff` lists a contract's text differences from the current templates, `apply` writes the approved ones, and `record-wordings` updates the known-wordings list |
+| `scripts/contract_upgrade.py` | Run by migration from the plugin, never installed: `diff` lists a contract's text differences from the current templates, `apply` writes the approved ones, and `record-wordings` updates the known-wordings list; `graphql-copy` tells whether an installed `docs/agents/linear-graphql.md` is missing, current, an earlier revision nobody edited, or unrecognised, and `record-graphql` lists the current reference |
+| `scripts/known-graphql.txt` | The hash of every committed revision of `references/graphql.md`, which `graphql-copy` reads to tell an installed copy nobody edited from an edited one |
 | `scripts/known-wordings.txt` | The hashes of every wording any template revision had for a block, which `diff` reads to tell an older template wording from a local one |
 | `skills/setup-linear-tracking/` | The setup skill: provisions Linear, instantiates the template into a repo |
 | `skills/migrate-linear-tracking/` | The migration skill: inventories existing tracking (hand-rolled Linear adapters, superpowers plans/specs, `.scratch` tickets) and brings approved work into Linear; proposes the current contract text from the upgrade map in `references/contract-upgrade.md` |

@@ -391,9 +391,6 @@ class LifecycleSkillTest(unittest.TestCase):
         for phrase in ("names no issue", NOT_YET, SYNC_TODOS["append"], SYNC_TODOS["merge"]):
             self.assertIn(phrase, body)
 
-    def test_an_older_graphql_copy_is_covered(self):
-        self.assertIn("relations recipe", line_with(self.text, "supplies what an older copy lacks"))
-
     def test_scenarios(self):
         scenarios = read("tests/lifecycle-scenarios.md")
         for phrase in ("Lands in:", SUFFIX, "cross-repository parent", "three readings",
@@ -416,7 +413,6 @@ class OrientationTest(unittest.TestCase):
         for phrase in ("Relations and ties", "references/cross-repo.md", "This repository's",
                        "one single-issue read per open issue"):
             self.assertIn(phrase, work_map)
-        self.assertIn("relations recipe", line_with(self.text, "an older"))
 
     def test_claim_check_ties_and_warns(self):
         claims = section(self.text, "### 3. Claim check")

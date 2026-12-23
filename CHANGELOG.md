@@ -2,6 +2,14 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.14.0 (2026-12-21)
+
+- One rule now says which copy of the GraphQL reference a session reads, stated once at the top of `references/graphql.md`: a session with the plugin reads the plugin's copy in every repository it works on, target repositories included, and the installed `docs/agents/linear-graphql.md` is a generated file for sessions without the plugin. Before, `linear-tracking` and `references/target-repo.md` read the target's installed copy, `orient-spine` read the repository's copy and fell back to the plugin's, and each listed what an older copy lacked. ([#44](https://github.com/buck-0x/bubblemech-spine/pull/44))
+- Migration refreshes an installed copy with no gate line when the file is an earlier revision of the reference that nobody edited, and asks only about a file it does not recognise. Before, every copy that differed from the plugin's was a flagged item at the gate. `scripts/contract_upgrade.py graphql-copy <file>` prints `missing`, `current`, `older` or `unrecognised`, reading the whole-file hashes in the new `scripts/known-graphql.txt`; `record-graphql` lists the reference after an edit.
+- `setup-spine` no longer appends a `## Spine` section to an installed copy. It writes a missing copy, replaces one nobody edited whole, and leaves an edited one as it is and says so.
+- The reference cites other plugin files as the plugin's, the status Action template included, since a session without the plugin reads it in a repository where those paths do not exist.
+- An installed contract needs no change. Migration refreshes installed copies of the reference.
+
 ## 0.13.2 (2026-12-21)
 
 - Migration's Provision step now lists every Linear object it may create, projects first: the home project, each folder project approved for creation, labels, the Needs Human state, stage states, the scope label, and promotion path statuses. Before, a promotion path status approved for creation was never created, and a new folder project was created while the config files were being written, after the point where a failure stops the run. ([#41](https://github.com/buck-0x/bubblemech-spine/pull/41))

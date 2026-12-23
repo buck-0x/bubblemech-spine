@@ -20,6 +20,7 @@ This repository ships Markdown skills, templates, and references for tracking ag
 - Run `python3 -m unittest discover -s tests` and `git diff --check`; check referenced paths and parse any changed JSON manifests. Verify template placeholders and insertion markers still match the skills that render them.
 - For behavior changes, use the relevant acceptance scenarios in `tests/README.md` in a scratch repository. For packaging changes, use its packaging checks. Report which checks actually ran and which need a live Linear workspace or another agent environment; static review alone does not establish behavioral correctness.
 - After editing a template, run `python3 scripts/contract_upgrade.py record-wordings` and commit `scripts/known-wordings.txt`; the test suite fails when a current block is missing from the list.
+- After editing `references/graphql.md`, run `python3 scripts/contract_upgrade.py record-graphql` and commit `scripts/known-graphql.txt`; the test suite fails when the current file is missing from the list.
 
 ## This repository's own tracking
 

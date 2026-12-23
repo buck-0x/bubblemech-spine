@@ -156,7 +156,7 @@ Either order works:
 | Recording the repository property's team over the project's | Linear wins; tell your human partner about the disagreement first |
 | Stopping because `gh` or the property is missing | Note it in one line and continue without a default |
 | Running the administrator `gh api` calls in `docs/guide.md` | The plugin never writes to GitHub; tell your human partner what an administrator would change |
-| Skipping the linear-graphql.md copy | Sessions without MCP need it; always copy it |
+| Skipping the linear-graphql.md copy | Sessions without the plugin need it; always copy it |
 | Deleting the WAYFINDING-SECTION marker when wayfinder is declined | Leave the marker; later opt-in and retrofit depend on it |
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |
 | Treating an extra work project as a place to create issues | `Also works issues from` is for working; a folder file is for creating. New work goes to the home project unless a folder file names that folder's project |
