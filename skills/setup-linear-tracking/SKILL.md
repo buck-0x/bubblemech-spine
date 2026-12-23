@@ -104,7 +104,7 @@ Then ask whether any folder of this repository belongs to a different project of
    When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the "Triage labels" section and write the same names to the `Role statuses` line, so the Action and the list agree; both change together, or neither. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 
    For each folder project from step 5e, copy this plugin's `templates/folder-project.md` to `<folder>/linear-project.md` in the repo and render it as `references/folder-projects.md`, "Rendering the file", describes; no placeholder may remain. Each folder file is staged with the contract and lands with it (items 5 and 6).
-2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged.
+2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged. Copy `templates/validate-spec-freeze.py` to `.github/scripts/validate-spec-freeze.py` and `templates/spec-freeze.yml` to `.github/workflows/spec-freeze.yml`, also unchanged: the spec freeze check, which fails a pull request that edits a spec's frozen region (the contract's "Recording deviations"). If either file already exists and differs from the template, show the difference and leave it unless your human partner approves replacing it. The check is advisory until an administrator requires the `validate-spec-freeze` job on the entry branch; report that as a pending human step.
 3. Propose and apply the tracking block using `references/install-tracking-pointer.md` at the plugin root. Preserve unrelated instructions and the spine excerpt.
 4. Install the status Action when your human partner accepted it (a multi-row path installs it together with the path, or neither is written). Write the contract first, then copy the script and render the workflow to a temporary file, and move it into place only when rendering succeeds:
 
@@ -124,6 +124,7 @@ python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/st
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
 git add <folder>/linear-project.md # each folder file from step 5e, with the contract
+git add .github/scripts/validate-spec-freeze.py .github/workflows/spec-freeze.yml # only the files this run wrote
 git add .github/scripts/status_action.py .github/workflows/status-action.yml # only when the Action was accepted and rendering succeeded
 git add .github/CODEOWNERS # only when CODEOWNERS lines were added
 git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
