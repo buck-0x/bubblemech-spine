@@ -65,6 +65,31 @@ class SpecFreezeTest(unittest.TestCase):
         self.commit(path, "# D\n\n## Goal\n\nB.\n")
         self.assertEqual(self.run_check().returncode, 1)
 
+    def test_rejects_edit_in_spec_with_non_ascii_name(self):
+        path = "docs/specs/2026-01-01-caf\u00e9.md"
+        self.base = self.commit(path, BODY)
+        self.commit(path, BODY.replace("Slow.", "Fast."))
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(path, result.stdout)
+
+    def test_rejects_edit_in_renamed_spec_and_allows_plain_rename(self):
+        renamed = "docs/specs/2026-01-01-renamed.md"
+        self.git("mv", SPEC, renamed)
+        self.commit("README.md", "moved\n")
+        self.assertEqual(self.run_check().returncode, 0)
+        self.commit(renamed, BODY.replace("Slow.", "Fast."))
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(renamed, result.stdout)
+
+    def test_fence_with_info_string_does_not_close_a_block(self):
+        body = "# F\n\n## Problem\n\n````markdown\n```python\n## Deviations\n````\n\n## Solution\n\nA.\n"
+        path = "docs/specs/nested.md"
+        self.base = self.commit(path, body)
+        self.commit(path, body.replace("A.", "B."))
+        self.assertEqual(self.run_check().returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

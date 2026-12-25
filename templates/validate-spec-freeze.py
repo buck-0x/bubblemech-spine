@@ -11,7 +11,7 @@ import sys
 
 
 SPEC = re.compile(r"^docs/(?:.+/)?specs/[^/]+\.md$")
-FENCE = re.compile(r"^ *(`{3,}|~{3,})")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 DEVIATIONS = re.compile(r"^## Deviations\s*$")
 
 
@@ -24,12 +24,10 @@ def frozen(text):
     lines, on, fence = [], False, None
     for line in text.splitlines():
         mark = FENCE.match(line)
-        if mark:
-            mark = mark.group(1)
-            if fence is None:
-                fence = mark
-            elif mark[0] == fence[0] and len(mark) >= len(fence):
-                fence = None
+        if mark and fence is None:
+            fence = mark.group(1)
+        elif mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) and not mark.group(2).strip():
+            fence = None  # a fence line with an info string is content, not a close
         elif fence is None:
             if DEVIATIONS.match(line):
                 break
@@ -42,13 +40,20 @@ def frozen(text):
 
 def main(base, head):
     # shortcut: a spec counts as frozen once it exists at the base, because CI cannot
-    # see the parent issue's creation time; new, deleted and renamed specs are not
-    # checked. Upgrade if specs need revising on default before their parent exists.
-    changed = git("diff", "--name-only", "--no-renames", "--diff-filter=M", base, head, "--", "docs").splitlines()
-    edited = [path for path in changed if SPEC.match(path)
-              and frozen(git("show", f"{base}:{path}")) != frozen(git("show", f"{head}:{path}"))]
+    # see the parent issue's creation time; new and deleted specs are not checked, so a
+    # rename rewritten past git's similarity threshold passes as a delete plus an add.
+    # Upgrade if specs need revising on default before their parent exists.
+    # -z keeps non-ASCII paths unquoted; a rename is compared old path to new path.
+    fields = git("diff", "--name-status", "-z", "-M", "--diff-filter=MRT", base, head).split("\0")[:-1]
+    edited = []
+    while fields:
+        status, old = fields.pop(0), fields.pop(0)
+        new = fields.pop(0) if status.startswith("R") else old
+        if SPEC.match(old) and frozen(git("show", f"{base}:{old}")) != frozen(git("show", f"{head}:{new}")):
+            edited.append(new)
     for path in edited:
-        print(f"{path}: frozen region changed; record the departure under ## Deviations instead")
+        print(f"{path}: frozen region changed; record the departure under ## Deviations instead. "
+              "If this spec has no parent issue yet, an administrator can merge past this check.")
     return 1 if edited else 0
 
 

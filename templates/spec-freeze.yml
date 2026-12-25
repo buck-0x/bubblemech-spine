@@ -19,6 +19,15 @@ jobs:
           persist-credentials: false
       - name: Validate frozen spec regions
         env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.merge_group.head_sha || github.sha }}
-        run: python3 .github/scripts/validate-spec-freeze.py "$BASE_SHA" "$HEAD_SHA"
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        # The checkout is the merge commit, so its first parent is the base branch as merged.
+        # The script is read from the base so a pull request cannot change its own check;
+        # the pull request's copy runs only when the base has none (the installing change).
+        run: |
+          base="${MERGE_GROUP_BASE:-$(git rev-parse HEAD^1)}"
+          script=.github/scripts/validate-spec-freeze.py
+          if git cat-file -e "$base:$script" 2>/dev/null; then
+            git show "$base:$script" > "$RUNNER_TEMP/validate-spec-freeze.py"
+            script="$RUNNER_TEMP/validate-spec-freeze.py"
+          fi
+          python3 "$script" "$base" HEAD
