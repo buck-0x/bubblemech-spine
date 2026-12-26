@@ -46,7 +46,7 @@ ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
     "When the contract has a `## Coordination` section, first check standing authority "
     "(`references/coordination.md`, \"Standing authority\"): the baseline, the contract's list, an `Authority:` "
     "line on the issue or its parent, and an existing answer in the comments. Stop only for what none of them "
-    "covers, or for an action under \"What always stops for a person\" that no line in the contract's list names exactly. A held lease or a brief that is wrong is "
+    "covers, or for an action under \"What always stops for a person\" that neither a line in the contract's list names exactly nor your human partner's answer to that exact question covers. A held lease or a brief that is wrong is "
     "not a question for a person: it is `blocked` or `needs-context` in the result.",
     "When the contract has a `## Coordination` section, heartbeat each lease you hold immediately before the "
     "effect it guards (the merge, the deploy command) and perform the effect only when that heartbeat answers `ok`; release each "
