@@ -82,7 +82,7 @@ For a result that matches, act on its outcome word:
 
 - `done`: accept it. At `merged`, its dependents may now be dispatchable. At `PR ready`, list the PR as awaiting merge; its dependents stay blocked.
 - `done-with-concerns`: read `Concerns:` before you accept it. Carry each concern into the report, or brief the issue again on the same branch when the task itself is not finished.
-- `blocked`: leave the issue and report what it waits on: the lease holder, no working lease, the blocker, or the person and the question. Never answer the person's question. Brief it again, on the same branch, only after a visible change since that result: the holder's PR merged, its lease is no longer listed as live, the blocking issue merged, the lease script works again, or a person answered. `list` is only the prompt to try; the worker's own `take` still decides.
+- `blocked`: leave the issue and report what it waits on: the lease holder, no working lease, the blocker, or the person and the question. Never answer the person's question. Brief it again, on the same branch, only after a visible change since that result: the holder's PR merged, its lease is no longer listed as live, the blocking issue merged, or a person answered. `list` is only the prompt to try; the worker's own `take` still decides.
 - `needs-context`: the brief was wrong or too narrow, so answer it. Correct the brief, or widen `Scope`, or file the rest as another issue by the contract's rules, and brief the same branch again. Take only a question you cannot answer to your human partner; with nobody there, report it.
 
 `PR ready` is not finish, so a worker that stopped there may still list a lease under `Leases:`. Report it as live and leave it; it runs out by itself.
