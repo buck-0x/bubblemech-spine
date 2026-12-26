@@ -56,9 +56,11 @@ class TemplateTest(unittest.TestCase):
         setup = read("skills/setup-linear-tracking/SKILL.md")
         step6 = setup[setup.index("### 6. Write the config files"):setup.index("### 7.")]
         migrate = read("skills/migrate-linear-tracking/SKILL.md")
-        for name, text in [("setup step 6", step6), ("migrate skill", migrate)]:
+        coordination = set(re.findall(r"\{\{([A-Z_]+)\}\}", read("templates/coordination-section.linear.md")))
+        # setup step 6 also renders the Coordination section
+        for name, text, expected in [("setup step 6", step6, found | coordination), ("migrate skill", migrate, found)]:
             named = set(re.findall(r"\{\{([A-Z_]+)\}\}", text))
-            self.assertEqual(named, found, f"{name} must name every template placeholder")
+            self.assertEqual(named, expected, f"{name} must name every template placeholder")
 
     def test_section_precedes_pr_review(self):
         self.assertLess(self.text.index(SECTION), self.text.index("## PR review"))

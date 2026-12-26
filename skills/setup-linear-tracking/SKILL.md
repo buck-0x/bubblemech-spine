@@ -5,7 +5,7 @@ description: "Configure a repo using any skill framework to track work in Linear
 
 # Setup Linear Tracking
 
-Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted, plus a `linear-project.md` for each folder project your human partner names. When the status Action is accepted, also install `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
+Configure this repo for Linear tracking with any planning or coding framework. Run only when your human partner asks. Write `docs/agents/issue-tracker.md` (the tracker contract), `docs/agents/linear-graphql.md` (API recipes), and the reviewed tracking pointer in `AGENTS.md`, independent of whether a spine is wanted, plus a `linear-project.md` for each folder project your human partner names. When the status Action is accepted, also install `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`. When coordination is accepted, also install the lease script. For an existing Linear contract, use `migrate-linear-tracking` to preserve repository customizations rather than replacing it through setup.
 
 **Announce at start:** "Using the setup-linear-tracking skill to configure Linear tracking for this repo."
 
@@ -86,6 +86,24 @@ Read `references/folder-projects.md` at the plugin root first, sections "The fol
 
 Then ask whether any folder of this repository belongs to a different project of the same team, as the place that folder's new work is created. Default none: write no folder file. Setup never infers a folder project from the tree, a folder's name, or the team's project list; only your human partner's answer adds one. For each folder named, follow "Rendering the file": confirm the folder; confirm the project among the team's live projects ("Projects on the team" in `references/graphql.md`), or create it on the team from step 2 with approval (the `projectCreate` recipe); ask whether other repositories also create in it, which sets the file's `Shared with other repositories` line; and record the folder, the project's name and id from Linear's reply, and the answer for step 6. A project that is only worked, with nothing created there by this repository, belongs on step 5b's extras line and needs no file; a project is one or the other. A folder whose project is the home project needs no file either.
 
+### 5f. Offer coordination
+
+Read `references/coordination.md` at the plugin root first. Ask your human partner whether several agent sessions work this repository at once. Default no: leave the marker, install nothing, ask nothing more. On yes, ask the following in order, one question at a time, and record each answer for step 6:
+
+1. **Standing authority.** Propose these three grants, each a separate yes or no, and assume none:
+   - merge your own PR into the entry branch once required checks and review pass;
+   - send this repository's source to the automated reviewer the contract's PR review section names, and act on its findings (skip this one when step 4 found no such reviewer);
+   - continue through the tickets of an approved parent in dependency order without asking between tickets.
+
+   Then ask for any other grant, in your human partner's words. A grant for an action under the reference's "What always stops for a person" must name the exact action and target; ask for whichever is missing, and leave the grant out if it stays missing. Record each accepted grant with who answered and today's date (`YYYY-MM-DD`).
+2. **Always ask.** What must always be asked first in this repository, beyond that fixed list. Default `none`.
+3. **Shared resources.** Which shared resources exist: things every worktree shares and only one session may use at a time. You may point at candidates you see (a migrations directory, a deploy workflow); add only what your human partner confirms. Each one is a row that fills all six cells of the reference's "The section's lines": name, what it guards, take before, hold until, TTL (default `30m`), and maximum (no default; ask). Refuse a row with an empty cell, a maximum over 24 hours, a TTL over its maximum, a TTL or maximum that is not a whole number above zero followed by `m` or `h`, or a name that is not lowercase letters, digits, and hyphens or is longer than 191 characters; `coordinator` is reserved. Say which cell is wrong and ask again; never correct it yourself. No resources means no row.
+4. **Local resources.** What collides locally between worktrees, such as a port, a database name, or a compose project name. Suggest a rule that derives every value from the issue number, so that no table has to be kept: for `ENG-142`, a port as a base plus the number's last three digits, and a database and a compose project named with the lowercased identifier. Record the rule in your human partner's words. Default `none`.
+5. **Worker ceiling.** `Max workers`, how many workers a coordinator may have running: a whole number above zero, default 4.
+6. **Lease script path.** Where to install the lease script, default `scripts/agent-lease.sh`. The path is relative to the target root and stays inside it; refuse any other.
+
+Setup changes no CI and no repository setting for this.
+
 ### 6. Write the config files
 
 1. Copy this plugin's `templates/issue-tracker.linear.md` to `docs/agents/issue-tracker.md` in the repo, substituting every placeholder; none may remain:
@@ -103,7 +121,15 @@ Then ask whether any folder of this repository belongs to a different project of
 
    When release tracking is on, rewrite the Stage mapping table's status column with the approved names, and the label, owner, and authorization lines with step 5a's answers; when off, leave the table's `none` rows as they are. If triage-label overrides were chosen in step 3, list them in the "Triage labels" section and write the same names to the `Role statuses` line, so the Action and the list agree; both change together, or neither. If step 5 was yes, replace the `WAYFINDING-SECTION` comment marker with the full body of this plugin's `templates/wayfinding-section.linear.md`; if no, leave the marker in place (a later opt-in or the migration skill's retrofit lane uses it).
 
-   For each folder project from step 5e, copy this plugin's `templates/folder-project.md` to `<folder>/linear-project.md` in the repo and render it as `references/folder-projects.md`, "Rendering the file", describes; no placeholder may remain. Each folder file is staged with the contract and lands with it (items 5 and 6).
+   If step 5f was yes, install the lease script first (item 5). Only when its check passes, replace the whole `COORDINATION-SECTION` comment marker with the full body of this plugin's `templates/coordination-section.linear.md`, substituting every placeholder; if step 5f was no, or the script was not installed, leave the marker in place (a later opt-in through the migration skill uses it):
+   - `{{MAX_WORKERS}}`: the worker ceiling
+   - `{{LEASE_SCRIPT}}`: the lease script's path, relative to the target root
+   - `{{LOCAL_RESOURCES}}`: the rule, or `none`
+   - `{{ALWAYS_ASK}}`: the additions, or `none`
+   - `{{STANDING_AUTHORITY}}`: one `- <grant> (<who>, <YYYY-MM-DD>)` line per grant, or `None granted.`
+   - `{{SHARED_RESOURCES}}`: one table row per confirmed resource, its name in backticks; with none, remove the placeholder's line and leave the table's header
+
+   For each folder project from step 5e, copy this plugin's `templates/folder-project.md` to `<folder>/linear-project.md` in the repo and render it as `references/folder-projects.md`, "Rendering the file", describes; no placeholder may remain. Each folder file is staged with the contract and lands with it (items 6 and 7).
 2. Copy this plugin's `references/graphql.md` to `docs/agents/linear-graphql.md` unchanged. Copy `templates/validate-spec-freeze.py` to `.github/scripts/validate-spec-freeze.py` and `templates/spec-freeze.yml` to `.github/workflows/spec-freeze.yml`, also unchanged: the spec freeze check, which fails a pull request that edits a spec's frozen region (the contract's "Recording deviations"). If either file already exists and differs from the template, show the difference and leave it unless your human partner approves replacing it. The check is advisory until an administrator requires the `validate-spec-freeze` job on the entry branch; report that as a pending human step. Pushing a workflow file needs a credential with GitHub's `workflow` scope: if the push is refused for that reason, do not drop the file; tell your human partner to run `gh auth refresh -s workflow` or to push the commit themselves.
 3. Propose and apply the tracking block using `references/install-tracking-pointer.md` at the plugin root. Preserve unrelated instructions and the spine excerpt.
 4. Install the status Action when your human partner accepted it (a multi-row path installs it together with the path, or neither is written). Write the contract first, then copy the script and render the workflow to a temporary file, and move it into place only when rendering succeeds:
@@ -119,7 +145,18 @@ python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/st
    - The workflow must also reach the default branch, because GitHub runs schedules and `workflow_run` only from there.
    - Add the CODEOWNERS lines from step 5d to the changes shown for review.
    - Installing creates nothing in Linear; report the OAuth app, its install, and secret steps from step 5d that remain, and suggest a first manual run with the dry-run input and a wider lookback.
-5. Show your human partner all changed files, let them edit, then commit only this run's changes. Run the block with `git -C <target root>`, and before committing check that every path this run wrote appears in `git -C <target root> diff --cached --name-only` (`references/target-repo.md`, "Check where writes land"); one that does not stops the commit and is reported.
+5. Install the lease script when step 5f was yes, before item 1 writes the section; the section and the script are installed together or not at all. If a file already exists at the recorded path, run the `hash-object` check below on it first: when it passes, skip only the `cp`; when it does not, show the difference and replace the file only if your human partner approves, keeping the old file in a scratch directory until the check passes, otherwise ask for another path.
+
+```bash
+mkdir -p "<target root>/<folder of the lease script path>"
+cp "<plugin>/templates/agent-lease.sh" "<target root>/<lease script path>"
+chmod +x "<target root>/<lease script path>"
+git -C "<target root>" hash-object "<lease script path>"
+```
+
+   - The check passes when the last command prints the id that `references/coordination.md`, "The lease script", records. The script is copied byte for byte; never edit it in the target.
+   - If a command fails or the id differs, remove the copy this run made, put back any file it replaced, leave the `COORDINATION-SECTION` marker in place, stage nothing from this item, and report what failed and that coordination was not configured. The rest of setup continues.
+6. Show your human partner all changed files, let them edit, then commit only this run's changes. Run the block with `git -C <target root>`, and before committing check that every path this run wrote appears in `git -C <target root> diff --cached --name-only` (`references/target-repo.md`, "Check where writes land"); one that does not stops the commit and is reported.
 
 ```bash
 git add docs/agents/issue-tracker.md docs/agents/linear-graphql.md
@@ -127,13 +164,14 @@ git add <folder>/linear-project.md # each folder file from step 5e, with the con
 git add .github/scripts/validate-spec-freeze.py .github/workflows/spec-freeze.yml # only the files this run wrote
 git add .github/scripts/status_action.py .github/workflows/status-action.yml # only when the Action was accepted and rendering succeeded
 git add .github/CODEOWNERS # only when CODEOWNERS lines were added
+git add <lease script path> # only when step 5f was yes, with the contract
 git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
 git commit -m "chore: configure Linear as the issue tracker"
 ```
 
 If the pointer was declined, omit its staging command and report the pending pointer per the reference.
 
-6. Land the commit on the entry branch first, the first row of the "Promotion path" section, through that branch's normal route. On a multi-row path whose entry branch is not the default branch, then land the contract on the default branch through a contract-only PR (the contract, the workflow file, and any folder file, nothing else) before the first promotion; a hotfix work tree cut from the default branch would otherwise lack a folder file until the first promotion. Until the default branch's contract carries the section, a promotion into it is validated as an entry PR by the spine gate, which fails closed; the reverse order would let PRs into the entry branch skip the gate until it carried the section. On a one-row path the entry branch is the default branch and one landing covers both.
+7. Land the commit on the entry branch first, the first row of the "Promotion path" section, through that branch's normal route. On a multi-row path whose entry branch is not the default branch, then land the contract on the default branch through a contract-only PR (the contract, the workflow file, any folder file, and the lease script when the contract has the Coordination section, nothing else) before the first promotion; a hotfix work tree cut from the default branch would otherwise lack a folder file until the first promotion. Until the default branch's contract carries the section, a promotion into it is validated as an entry PR by the spine gate, which fails closed; the reverse order would let PRs into the entry branch skip the gate until it carried the section. On a one-row path the entry branch is the default branch and one landing covers both.
 
 ### 7. Offer the project spine
 
@@ -162,6 +200,8 @@ Either order works:
 | Provisioning wayfinder labels at setup | The binding creates them on demand; provision nothing |
 | Treating an extra work project as a place to create issues | `Also works issues from` is for working; a folder file is for creating. New work goes to the home project unless a folder file names that folder's project |
 | Deleting the SPINE-SECTION marker when the spine is declined | Leave the marker; `setup-spine` depends on it |
+| Deleting the COORDINATION-SECTION marker when coordination is declined | Leave the marker; a later opt-in and migration depend on it |
+| Writing a grant nobody answered | The authority list holds only your human partner's answers, each with who and when |
 | Mapping a release stage to a completed-category state | Only non-completed categories; Done is the ladder's end |
 | Changing team automation or auto-close from this skill | Report the exact settings for a human to change |
 | Assuming the default branch is `main` | Resolve it with `git ls-remote --symref <remote> HEAD` |

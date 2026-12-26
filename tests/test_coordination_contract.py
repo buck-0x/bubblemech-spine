@@ -29,6 +29,7 @@ SKILL = ROOT / "skills/coordinate-sessions/SKILL.md"
 STOP = "No Coordination section in this repository's contract; run migrate-linear-tracking to add one."
 FILES = (REFERENCE, SECTION, SKILL, SKILL.parent / "agents/openai.yaml", pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
          ROOT / "templates/agent-lease.sh")  # every file the coordination work creates
+SETUP = ROOT / "skills/setup-linear-tracking/SKILL.md"
 LIFECYCLE = ROOT / "skills/linear-tracking/SKILL.md"
 ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
     "6. When the contract has a `## Coordination` section, read it and the plugin's `references/coordination.md` "
@@ -263,6 +264,43 @@ class SkillTest(unittest.TestCase):
     def test_claude_lists_the_skill(self):
         self.assertIn("./skills/coordinate-sessions",
                       json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["skills"])
+
+
+class SetupTest(unittest.TestCase):
+    def test_step_5f_asks_the_specs_questions_in_order(self):
+        step = section_of(SETUP, "5f. Offer coordination")
+        asked = ["merge your own PR", "automated reviewer", "approved parent", "always be asked",
+                 "shared resources", "collides", "Max workers", "scripts/agent-lease.sh"]
+        self.assertEqual(sorted(asked, key=step.index), asked)
+        self.assertIn("Default no", step)
+
+    def test_step_5f_is_the_last_optional_step_before_the_files_are_written(self):
+        steps = re.findall(r"(?m)^### (\w+)\.", SETUP.read_text())
+        self.assertEqual(steps[steps.index("6") - 1], "5f")
+
+    def test_step_6_names_every_placeholder_and_installs_the_script(self):
+        text = section_of(SETUP, "6. Write the config files")
+        for word in (*PLACEHOLDERS, "templates/coordination-section.linear.md", "COORDINATION-SECTION",
+                     "templates/agent-lease.sh", "chmod +x", "hash-object", "None granted."):
+            self.assertIn(word, text)
+
+    def test_setup_refuses_an_invalid_row(self):
+        for phrase in ("over 24 hours", "TTL over its maximum", "`coordinator` is reserved"):
+            self.assertIn(phrase, section_of(SETUP, "5f. Offer coordination"))
+
+    def test_the_section_is_written_only_after_the_script_is_checked(self):
+        text = section_of(SETUP, "6. Write the config files")
+        self.assertIn("If step 5f was yes, install the lease script first (item 5)", text)
+        self.assertRegex(text, r"(?m)^5\. Install the lease script")
+        self.assertIn("if step 5f was no, or the script was not installed, leave the marker in place", text)
+
+    def test_the_script_is_staged_and_lands_with_the_contract(self):
+        text = section_of(SETUP, "6. Write the config files")
+        self.assertIn("git add <lease script path> # only when step 5f was yes, with the contract", text)
+        self.assertRegex(text, r"contract-only PR \([^)]*the lease script")
+
+    def test_the_blob_id_is_recorded_only_in_the_reference(self):
+        self.assertNotIn("f625a90", SETUP.read_text())
 
 
 class NoEmDashTest(unittest.TestCase):
