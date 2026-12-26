@@ -227,6 +227,35 @@ class SkillTest(unittest.TestCase):
     def test_a_result_that_cannot_be_read_is_no_result(self):
         self.assertIn("is treated as a worker that ended without a result", SKILL.read_text())
 
+    def test_results_are_checked_by_what_they_claim(self):
+        text = section_of(SKILL, "Results")
+        for phrase in ("Compare what the result claims with what you read",
+                       "when it says `PR: none`, no PR exists for the branch",
+                       "For `done` and `done-with-concerns` only, the required checks passed on that head",
+                       "at or past the contract's merge status", "no working lease"):
+            self.assertIn(phrase, text)
+
+    def test_blocked_work_is_resumed_only_after_a_visible_change(self):
+        self.assertIn("only after a visible change", section_of(SKILL, "Results"))
+        self.assertIn("the worker's own `take` still decides", section_of(SKILL, "Results"))
+        self.assertIn("revisit each issue this run briefed that returned `blocked`", section_of(SKILL, "The loop"))
+
+    def test_the_run_ends_by_outstanding_results_whoever_started_the_worker(self):
+        text = section_of(SKILL, "The loop")
+        self.assertIn("every issue this run briefed whose result is outstanding, whoever started the worker", text)
+        self.assertIn("no result is outstanding, and no `blocked` issue can be resumed", text)
+        self.assertNotRegex(SKILL.read_text(), r"worker you started")
+
+    def test_base_must_contain_only_blockers_merged_into_the_target(self):
+        text = section_of(SKILL, "The brief")
+        self.assertIn("each blocker whose change merged into this target", text)
+        self.assertIn("clears by its Linear status", text)
+        section_of(ROOT / "references/cross-repo.md", "Order across repositories")
+
+    def test_a_worker_that_makes_no_progress_is_not_briefed_a_third_time(self):
+        self.assertIn("its branch head has not moved since that brief, report it and do not brief it a third time",
+                      section_of(SKILL, "Results"))
+
     def test_the_skill_names_no_host_tool(self):
         for word in ("Task tool", "subagent_type", "start_session"):
             self.assertNotIn(word, SKILL.read_text())
