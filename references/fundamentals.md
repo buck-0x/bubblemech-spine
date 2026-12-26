@@ -86,6 +86,12 @@ The gate applies to the entry branch: the first row of the contract's promotion 
 
 Verify the applicable branch rules before calling serialization active; an installed workflow alone is insufficient. If required protection or checks are unavailable, leave amendments pending and name the missing setting. Reallocate from the fresh entry branch when another amendment lands first, and wait for the PR to merge before continuing the triggering flow. Never bypass repository rules or fall back to a direct push.
 
+## Coordination
+
+A `## Coordination` section in the tracker contract turns three rules on for every session in that repository: standing authority is read before any question, each declared shared resource is used only under a lease, and each local resource value is derived from the issue number. `coordinate-sessions` adds one dispatcher on top and runs only on request.
+
+Nothing is enforced by a hook, and a missing lease stops only the step that needs the resource. Coordination adds no Linear state, label, or record. The procedures are in `references/coordination.md`. A contract without the section behaves as before.
+
 ## Lifecycle skill and activation
 
 `skills/linear-tracking/SKILL.md` implements the framework-neutral lifecycle: start, wait for input, resume, finish, and release-stage advancement. It reads these invariants and the installed tracker contract rather than replacing repository-specific settings, Wayfinding operations, retirement, or spine procedures.

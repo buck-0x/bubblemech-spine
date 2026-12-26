@@ -142,6 +142,15 @@ class SectionTemplateTest(unittest.TestCase):
                          ["## Coordination", "### Standing authority", "### Shared resources"])
 
 
+class FundamentalsTest(unittest.TestCase):
+    def test_fundamentals_states_the_three_rules_and_that_they_are_opt_in(self):
+        text = section_of(ROOT / "references/fundamentals.md", "Coordination")
+        for phrase in ("## Coordination", "standing authority", "shared resource", "local resource",
+                       "references/coordination.md", "A contract without the section behaves as before"):
+            self.assertIn(phrase, text)
+        self.assertNotIn("\u2014", text)
+
+
 class NoEmDashTest(unittest.TestCase):
     def test_no_em_dash_in_the_new_files(self):
         for path in FILES:
