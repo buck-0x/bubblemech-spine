@@ -8,8 +8,10 @@ Words used below:
 
 - `passed`: the whole check was run and gave the expected result.
 - `partly run`: the row says which part ran; the rest is not verified.
-- `simulated`: the session that wrote this record carried out some of a scenario's steps by hand in scratch repositories, following the shipped skill text. It shows what those commands do, not that a session takes them.
+- `simulated`: the session that wrote this record carried out some of a scenario's steps by hand in scratch repositories, following the shipped skill text. It shows what those commands do, not that a session takes them; this is weaker than the `simulated` tag of `tests/coordination-scenarios.md`, an agent session with supplied Linear and GitHub responses.
 - `not run`: nothing of the check was run. A precondition observed on the way is named and counts for nothing.
+
+The scenarios not run need someone with a scratch Linear project, GitHub access, and two agent sessions; the Codex rows also need a Codex session, and a row that needs more says so.
 
 Environment of every check run here, on 2026-12-26: Claude Code 2.1.357 on macOS, in a linked git worktree; `/bin/bash` 3.2.57; Python 3.12.10; git 2.56.1.
 
@@ -17,7 +19,7 @@ Environment of every check run here, on 2026-12-26: Claude Code 2.1.357 on macOS
 
 | Item | Date | Agent | What was run | Result |
 |---|---|---|---|---|
-| 1. The lease script meets the interface table | 2026-12-26 | Claude Code 2.1.357 | `python3 -m unittest tests.test_agent_lease -v` on macOS, bash 3.2.57, Python 3.12.10, against blob `f625a90` | `passed`, with one known gap (below): 21 tests, 20 ok, 1 expected failure. The raced `release` is left to upstream's selftest, not run here |
+| 1. The lease script meets the interface table | 2026-12-26 | Claude Code 2.1.357 | `python3 -m unittest tests.test_agent_lease -v` on macOS, bash 3.2.57, Python 3.12.10, against blob `f625a90` | `partly run`: 21 tests, 20 ok, 1 expected failure, so the script fails one case (`list`, the known gap below). The raced `release` is left to upstream's selftest, not run here |
 | 1. The same file on Ubuntu, and on Python 3.10 and 3.13 | | | nothing | `not run`. CI runs it on Ubuntu with both Python versions once the branch has a pull request; nothing has been pushed |
 | 2. Sandboxed writes, Claude Code | 2026-12-26 | Claude Code 2.1.357 | the same test file, started from a linked worktree. It takes leases from linked worktrees of temporary repositories, not of this clone | `not run` for the sandbox claim: the commands ran with no macOS sandbox on them (`sandbox-exec` could apply a profile, which it cannot inside one). Needs a Claude Code session with the sandbox on |
 | 2. Sandboxed writes, Codex | | | nothing | `not run`. Needs a Codex session with the workspace-write sandbox |
