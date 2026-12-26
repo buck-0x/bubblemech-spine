@@ -2,6 +2,14 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.15.0 (2026-12-26)
+
+- A CI check fails a pull request that edits a spec's frozen region: the first `##` heading through the line before `## Deviations`. The header block and `## Deviations` stay editable, and blank-line changes and headings inside code fences do not count. `templates/validate-spec-freeze.py` compares each spec under a `specs/` folder in `docs/` at the pull request's base with its head; a renamed spec is compared old path to new path. `templates/spec-freeze.yml` runs it on `pull_request` and `merge_group`, with the script read from the base branch so a pull request cannot switch off its own check. ([#46](https://github.com/buck-0x/bubblemech-spine/pull/46))
+- A spec counts as frozen once it exists at the base, which stands in for the contract's rule that a spec freezes when its parent issue is created. New and deleted specs are not checked. An administrator can merge past the check for a spec that has no parent issue yet.
+- The check is advisory until an administrator makes the `validate-spec-freeze` job a required check. A pull request can still edit the workflow file itself, and a rename rewritten past git's similarity threshold passes as a delete plus an add.
+- `setup-linear-tracking` installs both files in every repository; `migrate-linear-tracking` proposes each one that is missing or differs. Pushing the workflow file needs the `workflow` token scope (`gh auth refresh -s workflow`).
+- An installed contract needs no change.
+
 ## 0.14.0 (2026-12-21)
 
 - One rule now says which copy of the GraphQL reference a session reads, stated once at the top of `references/graphql.md`: a session with the plugin reads the plugin's copy in every repository it works on, target repositories included, and the installed `docs/agents/linear-graphql.md` is a generated file for sessions without the plugin. Before, `linear-tracking` and `references/target-repo.md` read the target's installed copy, `orient-spine` read the repository's copy and fell back to the plugin's, and each listed what an older copy lacked. ([#44](https://github.com/buck-0x/bubblemech-spine/pull/44))
