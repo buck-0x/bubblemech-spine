@@ -145,7 +145,7 @@ python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/st
    - The workflow must also reach the default branch, because GitHub runs schedules and `workflow_run` only from there.
    - Add the CODEOWNERS lines from step 5d to the changes shown for review.
    - Installing creates nothing in Linear; report the OAuth app, its install, and secret steps from step 5d that remain, and suggest a first manual run with the dry-run input and a wider lookback.
-5. Install the lease script when step 5f was yes, before item 1 writes the section; the section and the script are installed together or not at all. If a file already exists at the recorded path, run the `hash-object` check below on it first: when it passes, skip only the `cp`; when it does not, show the difference and replace the file only if your human partner approves, keeping the old file in a scratch directory until the check passes, otherwise ask for another path.
+5. Install the lease script when step 5f was yes, before item 1 writes the section; the section and the script are installed together or not at all. If a file already exists at the recorded path, run the `hash-object` check below on it first: when it passes, skip only the `cp`; when it does not, show the difference and replace the file only if your human partner approves, keeping the old file in a scratch directory until the check passes, otherwise ask for another path. When your human partner does not approve and gives no other path, the script is not installed: leave their file as it is and the `COORDINATION-SECTION` marker in place, stage nothing for coordination, and report that coordination was not configured.
 
 ```bash
 mkdir -p "<target root>/<folder of the lease script path>"
@@ -164,7 +164,7 @@ git add <folder>/linear-project.md # each folder file from step 5e, with the con
 git add .github/scripts/validate-spec-freeze.py .github/workflows/spec-freeze.yml # only the files this run wrote
 git add .github/scripts/status_action.py .github/workflows/status-action.yml # only when the Action was accepted and rendering succeeded
 git add .github/CODEOWNERS # only when CODEOWNERS lines were added
-git add <lease script path> # only when step 5f was yes, with the contract
+git add <lease script path> # only when item 5 installed the script (its check passed)
 git add AGENTS.md # only when the approved pointer changed; stage its hunk if other edits exist
 git commit -m "chore: configure Linear as the issue tracker"
 ```

@@ -298,7 +298,8 @@ class SetupTest(unittest.TestCase):
 
     def test_the_script_is_staged_and_lands_with_the_contract(self):
         text = section_of(SETUP, "6. Write the config files")
-        self.assertIn("git add <lease script path> # only when step 5f was yes, with the contract", text)
+        self.assertIn("git add <lease script path> # only when item 5 installed the script (its check passed)", text)
+        self.assertIn("does not approve and gives no other path, the script is not installed", text)
         self.assertRegex(text, r"contract-only PR \([^)]*the lease script")
 
     def test_the_blob_id_is_recorded_only_in_the_reference(self):
