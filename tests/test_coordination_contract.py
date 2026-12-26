@@ -1,0 +1,145 @@
+"""Phrase-level checks for the session-coordination surfaces.
+
+These catch a renamed section, a dropped rule, or a field or code spelled two ways. They do not read the
+instructions for meaning, run the lease script (tests/test_agent_lease.py does), or run an agent.
+"""
+
+import pathlib
+import re
+import tempfile
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+REFERENCE, SECTION = ROOT / "references/coordination.md", ROOT / "templates/coordination-section.linear.md"
+DASHES = (chr(0x2014), chr(0x2013))
+
+HEADINGS = ["Standing authority", "What always stops for a person", "Shared resources and the lease",
+            "Local resources", "The task brief", "The result", "The section's lines", "The lease script"]
+BRIEF = ["Task:", "Repository:", "Base:", "Head:", "Scope:", "Depends on:", "Shared resources:",
+         "Local resources:", "Checks:", "Authority:", "Stop at:", "Stop and return if:", "Return:"]
+RESULT = ["Result:", "Issue:", "PR:", "Stopped at:", "Checks:", "Leases:", "Concerns:", "Next:"]
+OUTCOMES = ["done", "done-with-concerns", "blocked", "needs-context"]
+CODES = ["ok", "already_applied", "lease_held", "lease_expired", "not_a_repo", "error"]
+OPERATIONS = ["take", "heartbeat", "renew", "release", "list"]
+PLACEHOLDERS = {"{{MAX_WORKERS}}", "{{LEASE_SCRIPT}}", "{{LOCAL_RESOURCES}}", "{{ALWAYS_ASK}}",
+                "{{STANDING_AUTHORITY}}", "{{SHARED_RESOURCES}}"}
+FILES = (REFERENCE, SECTION, pathlib.Path(__file__))  # every file the coordination work creates
+
+
+def section_of(path, heading):
+    """The text from the heading line titled `heading`, at any level, up to the next heading of the same or a
+    higher level. A `#` line inside a fenced block is not a heading."""
+    fence, level, found = "", 0, []
+    for line in path.read_text().splitlines():
+        mark = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        title = None if fence else re.match(r"(#{1,6})\s+(.*?)\s*$", line)
+        if mark and not fence:
+            fence = mark[1]
+        elif mark and mark[1].startswith(fence) and not mark[2].strip():
+            fence = ""
+        if title and level and len(title[1]) <= level:
+            break
+        if title and not level and title[2] == heading:
+            level = len(title[1])
+        if level:
+            found.append(line)
+    if not level:
+        raise AssertionError(f"no heading {heading!r} in {path}")
+    return "\n".join(found)
+
+
+def first_block(text):
+    """The lines of the first fenced block in `text`."""
+    return re.search(r"(?ms)^```\w*\n(.*?)^```$", text)[1].splitlines()
+
+
+def items(text):
+    """The top-level list items in `text`."""
+    return re.findall(r"(?m)^(?:-|\d+\.) .+$", text)
+
+
+class SectionOfTest(unittest.TestCase):
+    def test_it_ends_at_the_same_or_a_higher_level_and_skips_fences(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "a.md"
+            path.write_text("# T\n### 5f. One\na\n````md\n```\n## no\n````\n#### Sub\nb\n### Two\nc\n## Three\nd\n")
+            self.assertEqual(section_of(path, "5f. One"),
+                             "### 5f. One\na\n````md\n```\n## no\n````\n#### Sub\nb")
+            self.assertEqual(section_of(path, "Two"), "### Two\nc")
+            self.assertEqual(section_of(path, "Three"), "## Three\nd")
+            for absent in ("no", "5f"):
+                with self.assertRaises(AssertionError):
+                    section_of(path, absent)
+
+
+class ReferenceTest(unittest.TestCase):
+    def test_the_sections_other_files_cite_exist(self):
+        for heading in HEADINGS:
+            self.assertTrue(section_of(REFERENCE, heading).startswith("## "), heading)
+
+    def test_the_brief_and_result_blocks_hold_their_fields_in_order(self):
+        for heading, fields in (("The task brief", BRIEF), ("The result", RESULT)):
+            block = first_block(section_of(REFERENCE, heading))
+            self.assertEqual([line.split(":")[0] + ":" for line in block], fields)
+        self.assertEqual(block[0], "Result: " + " | ".join(OUTCOMES))
+
+    def test_every_code_and_operation_is_named(self):
+        text = section_of(REFERENCE, "The lease script")
+        for word in CODES + OPERATIONS:
+            self.assertIn(f"`{word}`", text)
+
+    def test_the_always_ask_list_has_the_specs_eight_items(self):
+        text = section_of(REFERENCE, "What always stops for a person")
+        self.assertEqual(len(items(text)), 8)
+        self.assertIn("A grant never widens itself", text)
+
+    def test_the_fixed_stop_list_has_five_items(self):
+        self.assertEqual(len(items(section_of(REFERENCE, "The fixed stop list"))), 5)
+        self.assertIn("### The fixed stop list", section_of(REFERENCE, "The task brief"))
+
+    def test_the_grant_line_has_one_form(self):
+        self.assertIn("`Authority: <grant> (<who>, <YYYY-MM-DD>)`", section_of(REFERENCE, "Standing authority"))
+
+    def test_the_source_of_the_script_is_recorded(self):
+        text = section_of(REFERENCE, "The lease script")
+        for word in ("d5a7e32", "f625a90ebe88716e5e4321ff5bd9773906af589f",
+                     "skills/harness-scaffold/assets/harness-skeleton/hooks/scripts/lease.sh"):
+            self.assertIn(word, text)
+
+    def test_a_cell_nobody_can_convert_is_no_working_lease(self):
+        text = section_of(REFERENCE, "The section's lines")
+        self.assertRegex(text, r"whole number followed by `m` or `h`")
+        self.assertIn("is treated as no working lease", text)
+
+    def test_meta_is_a_url_or_plain_words(self):
+        self.assertIn("never a title", section_of(REFERENCE, "Shared resources and the lease"))
+
+    def test_the_script_is_run_quoted_against_the_target(self):
+        self.assertIn('"<target root>/<lease script>" -C "<target root>"',
+                      section_of(REFERENCE, "Shared resources and the lease"))
+
+    def test_list_never_decides_that_a_resource_is_free(self):
+        self.assertIn("Never conclude from `list` that a resource is free",
+                      section_of(REFERENCE, "Shared resources and the lease"))
+
+
+class SectionTemplateTest(unittest.TestCase):
+    def test_the_template_is_the_specs_shape(self):
+        text = SECTION.read_text()
+        self.assertEqual(set(re.findall(r"\{\{[A-Z_]+\}\}", text)), PLACEHOLDERS)
+        self.assertIn("- Coordinator seat: TTL `60m`, max `12h`", text)
+        self.assertIn("| Name | Guards | Take before | Hold until | TTL | Max |", text)
+        self.assertEqual(re.findall(r"(?m)^#+ .+$", text),
+                         ["## Coordination", "### Standing authority", "### Shared resources"])
+
+
+class NoEmDashTest(unittest.TestCase):
+    def test_no_em_dash_in_the_new_files(self):
+        for path in FILES:
+            for dash in DASHES:
+                self.assertNotIn(dash, path.read_text(), path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()
