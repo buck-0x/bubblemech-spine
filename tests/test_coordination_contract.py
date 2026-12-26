@@ -44,8 +44,8 @@ ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
     "not a question for a person: it is `blocked` or `needs-context` in the result.",
     "When the contract has a `## Coordination` section, heartbeat each lease you hold immediately before the "
     "effect it guards (the merge, the deploy command) and do not perform the effect on a refusal; release each "
-    "lease when its row's \"Hold until\" is true and anything still held at finish. Merge your own PR only when "
-    "a standing grant covers merging; otherwise stop at `PR ready`. Stopping at `PR ready` is not finish: keep a "
+    "lease when its row's \"Hold until\" is true and anything still held at finish. Under that section, merge your own PR only when "
+    "a standing grant or your human partner's own word covers merging; otherwise stop at `PR ready`. Stopping at `PR ready` is not finish: keep a "
     "lease whose \"Hold until\" is not yet true and list it under `Leases:` in the result. When you were started "
     "with a task brief, end your last message with the result block of `references/coordination.md`, "
     "\"The result\".",
