@@ -46,13 +46,13 @@ The holder is the issue identifier (`ENG-142`): it survives a restart and contex
 - **Take.** `ok` means the lease is new to you, or was lost in between: allocate afresh (choose the number from the fresh entry branch). `already_applied` means you still hold it from before a restart: your earlier allocation stands, and you heartbeat at once, because that answer renews nothing.
 - **Refused.** On `lease_held`, do not wait in a loop. Do whatever does not need the resource. When nothing is left, return `blocked` naming the holder; with no coordinator, report it and end. This is not Needs Human: no person has a question to answer, and a dead holder's lease expires by itself.
 - **Hold.** Heartbeat at each step while you hold the lease (before a push, while you wait on checks), and always immediately before the effect it guards: the merge, the deploy command. A heartbeat answered `lease_expired` or `lease_held` means the lease was lost. Do not perform the effect: take again, redo the allocation (renumber from the fresh entry branch), then retry. When that take is refused, follow "Refused". Never call `renew` on a resource lease: the row's maximum is your human partner's bound on one claim.
-- **Release** when the row's "Hold until" is true, and at finish for anything still held. A release is never retried: `ok`, `already_applied`, and `lease_held` all mean you no longer hold the lease. Never release, reclaim, or delete a lease you do not hold. A person may; the plugin's `docs/guide.md` gives the command.
+- **Release** when the row's "Hold until" is true, and at finish for anything still held. A release is never retried: `ok`, `already_applied`, and `lease_held` all mean you no longer hold the lease. One that exits 2 or prints no result line may have left it held: report it as possibly still held and let it run out. Stopping at `PR ready` is not finish: keep a lease whose "Hold until" is not yet true, list it under `Leases:`, and let it run out at its TTL, since you no longer heartbeat. The session that later lands the PR takes again and heartbeats immediately before the merge. Never release, reclaim, or delete a lease you do not hold. A person may; the plugin's `docs/guide.md` gives the command.
 - **Take the slot late.** Develop with any number and take the lease only to land: take, fetch the entry branch, number from it, push, wait for checks, merge, release. The hold is then one CI run long. Where the repository can use a sequence that cannot collide, such as timestamped names, that is better still and needs no lease.
-- **Between number chosen and merged.** Nothing releases a lease when its session ends, but it can run out while the number sits on an unmerged branch, and another session then picks the same number. The heartbeat immediately before the merge is what catches this, so it holds only where the merge is made by a session that makes that check. Never turn on auto-merge or a merge queue for a PR whose landing a lease guards. A repository that wants the number reserved writes a TTL equal to the row's maximum, and accepts that a dead session then blocks the sequence until the lease runs out or a person clears it.
+- **Between number chosen and merged.** Nothing releases a lease when its session ends, but it can run out while the number sits on an unmerged branch, and another session then picks the same number. The heartbeat immediately before the merge is what catches this, so it holds only where the merge is made by a session that makes that check; a person who merges a guarded PR by hand is outside the rule. Never turn on auto-merge or a merge queue for a PR whose landing a lease guards. A repository that wants the number reserved writes a TTL equal to the row's maximum, and accepts that a dead session then blocks the sequence until the lease runs out or a person clears it.
 
 `list` is for reporting and reconciliation. Never conclude from `list` that a resource is free: it can show a damaged record under another name, so only a `take`, or the heartbeat immediately before the effect, decides whether you may use a resource.
 
-**Without a working lease, do not touch the resource.** There is none when the script cannot be run, when it exits 2 (`not_a_repo` or `error`), or when a `take`, `heartbeat`, `renew`, or `release` prints no result line: that is an error whatever it exits with. A script that cannot be run is one of three things: missing at the recorded path, not executable, or refused by a sandbox. Say which of these you found, and ask. With nobody to answer, a worker returns `blocked` for that step and a coordinator dispatches nothing. Never fall back to agreeing an order in prose. Your human partner may say, in the session, that it is the only one and may go on.
+**Without a working lease, do not touch the resource.** There is none when the script cannot be run, when it exits 2 (`not_a_repo` or `error`), or when a `take`, `heartbeat`, `renew`, or `release` prints no result line: that is an error whatever it exits with. A script that cannot be run is one of three things: missing at the recorded path, not executable, or refused by a sandbox. Say what you found in every case (one of those three, the exit 2 code, or that no result line was printed), and ask. With nobody to answer, a worker returns `blocked` for that step and a coordinator dispatches nothing. Never fall back to agreeing an order in prose. Your human partner may say, in the session, that it is the only one and may go on.
 
 ## Local resources
 
@@ -108,6 +108,8 @@ Concerns: <deviations, SPINE-TODO, SYNC-TODO, anything seen outside Scope> | non
 Next: <the one next action, and who takes it>
 ```
 
+`Leases:` includes a lease kept at `PR ready`, and one a failed release may have left held.
+
 - `done`: the stop point was reached and every check passed.
 - `done-with-concerns`: reached, with something the coordinator must read.
 - `blocked`: something outside the task is in the way: a lease held by another session, no working lease, a blocker that reappeared, or a human answer (the issue is then in Needs Human).
@@ -140,6 +142,8 @@ A resource row fills all six cells:
 - **TTL and Max**, in a row and on the seat line: a whole number followed by `m` or `h`, above zero. Multiply `m` by 60 and `h` by 3600 for the script. A TTL is 30m unless your human partner says otherwise, and may not exceed its maximum; a maximum may not exceed 24h.
 
 A row or seat line that breaks either rule, or a row with an empty cell, is treated as no working lease for that resource or seat ("Shared resources and the lease"). Say which cell is wrong. Never guess what it meant.
+
+A section with no `Lease script` line has no working lease for any resource or seat. Any other missing line takes its default. Either way, say which line was missing.
 
 ## The lease script
 

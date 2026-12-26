@@ -24,7 +24,8 @@ CODES = ["ok", "already_applied", "lease_held", "lease_expired", "not_a_repo", "
 OPERATIONS = ["take", "heartbeat", "renew", "release", "list"]
 PLACEHOLDERS = {"{{MAX_WORKERS}}", "{{LEASE_SCRIPT}}", "{{LOCAL_RESOURCES}}", "{{ALWAYS_ASK}}",
                 "{{STANDING_AUTHORITY}}", "{{SHARED_RESOURCES}}"}
-FILES = (REFERENCE, SECTION, pathlib.Path(__file__))  # every file the coordination work creates
+FILES = (REFERENCE, SECTION, pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
+         ROOT / "templates/agent-lease.sh")  # every file the coordination work creates
 
 
 def section_of(path, heading):
@@ -118,6 +119,13 @@ class ReferenceTest(unittest.TestCase):
     def test_the_script_is_run_quoted_against_the_target(self):
         self.assertIn('"<target root>/<lease script>" -C "<target root>"',
                       section_of(REFERENCE, "Shared resources and the lease"))
+
+    def test_stopping_at_pr_ready_keeps_the_lease(self):
+        self.assertIn("Stopping at `PR ready` is not finish", section_of(REFERENCE, "Shared resources and the lease"))
+
+    def test_a_missing_script_line_is_no_working_lease(self):
+        self.assertIn("A section with no `Lease script` line has no working lease",
+                      section_of(REFERENCE, "The section's lines"))
 
     def test_list_never_decides_that_a_resource_is_free(self):
         self.assertIn("Never conclude from `list` that a resource is free",
