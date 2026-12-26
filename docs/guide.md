@@ -197,7 +197,7 @@ Anyone with write access to the repository can read the secret through a workflo
 
 Use this when several agent sessions work one repository at once. It is opt-in: setup asks, defaulting to no, and migration offers it to a repository already configured. Opting in writes a `## Coordination` section in the tracker contract and installs the lease script, `scripts/agent-lease.sh` by default. The section applies to every session in that repository, with or without a coordinator:
 
-- **Standing authority:** the grants you record, so a session does not ask again for what you already allowed. Some actions, such as a deployment, still ask unless a grant names the exact action and target.
+- **Standing authority:** the grants you record, so a session does not ask again for what you already allowed. Some actions, such as a deployment, still ask unless the contract's `### Standing authority` list names the exact action and target; an `Authority:` line on an issue never covers them.
 - **Shared resources:** things only one session may use at a time, such as migration numbering or a staging target. A session takes a lease before it touches one.
 - **Local resources:** your rule for ports, database names, and the like, so that two worktrees do not collide.
 
@@ -205,14 +205,14 @@ Run `$bubblemech-spine:coordinate-sessions` in Codex or `/coordinate-sessions` i
 
 ### Releasing a stuck lease
 
-A lease nobody heartbeats runs out by itself at its TTL. To clear one sooner, first make sure the session holding it is no longer working, since releasing a live lease lets a second session use the resource. Then list the leases and release the one that is stuck:
+A lease nobody heartbeats runs out by itself at its TTL. To clear one sooner, list the leases, find the session that holds the stuck one, and make sure it is no longer working and that the work the lease guards (a deploy, a merge) is not still in progress: the row's "Hold until" cell says when release is safe. Releasing a lease too early lets a second session use the resource. Then release it:
 
 ```bash
 "<target root>/<lease script>" -C "<target root>" list
 "<target root>/<lease script>" -C "<target root>" release resource:<name> <holder>
 ```
 
-`<target root>` is the repository, `<lease script>` is the path on the section's `Lease script` line, and `<holder>` is the holder `list` shows for that name. The coordinator's seat is the name `resource:coordinator`. The leases live in `agent-leases` under the repository's git common directory.
+`<target root>` is the repository, `<lease script>` is the path on the section's `Lease script` line, and `<holder>` is the holder `list` shows for that name. For a resource the holder is an issue ID, such as `ENG-142`, not a session. `list` prints tab-separated columns with no headings; the last two are the worktree the lease was taken from and the note left with it, which is where to look for the session. The coordinator's seat is the name `resource:coordinator`. The leases live in `agent-leases` under the repository's git common directory.
 
 ### One clone, one machine
 

@@ -402,7 +402,8 @@ class DocsTest(unittest.TestCase):
     def test_the_guide_gives_the_steps_a_person_takes(self):
         text = section_of(ROOT / "docs/guide.md", "Coordinating sessions")
         for phrase in ("release resource:", "agent-leases", "cancel superseded runs", "harness-plugin",
-                       "one clone on one machine", '"<target root>/<lease script>" -C "<target root>" list'):
+                       "one clone on one machine", '"<target root>/<lease script>" -C "<target root>" list',
+                       '"<target root>/<lease script>" -C "<target root>" release resource:<name> <holder>'):
             self.assertIn(phrase, text)
 
     def test_scenarios_45_to_55_are_listed(self):
