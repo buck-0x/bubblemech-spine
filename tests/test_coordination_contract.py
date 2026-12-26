@@ -28,7 +28,7 @@ PLACEHOLDERS = {"{{MAX_WORKERS}}", "{{LEASE_SCRIPT}}", "{{LOCAL_RESOURCES}}", "{
 SKILL = ROOT / "skills/coordinate-sessions/SKILL.md"
 STOP = "No Coordination section in this repository's contract; run migrate-linear-tracking to add one."
 FILES = (REFERENCE, SECTION, SKILL, SKILL.parent / "agents/openai.yaml", pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
-         ROOT / "templates/agent-lease.sh")  # every file the coordination work creates
+         ROOT / "templates/agent-lease.sh", ROOT / "tests/coordination-scenarios.md")  # every file the coordination work creates
 SETUP = ROOT / "skills/setup-linear-tracking/SKILL.md"
 MIGRATE, RETROFIT = ROOT / "skills/migrate-linear-tracking/SKILL.md", ROOT / "references/migrate-retrofit.md"
 VALIDATION = ROOT / "references/settings-validation.md"
@@ -363,6 +363,56 @@ class ValidationTest(unittest.TestCase):
         scenarios = (ROOT / "tests/settings-validation-scenarios.md").read_text()
         for row in ("Coordination section / local", "Lease script / local"):
             self.assertIn(row, scenarios)
+
+
+MODIFIED = (  # the older files the coordination work edited; the plan itself is history and is left out
+    ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json", "CONTRIBUTING.md",
+    "README.md", "docs/guide.md", "docs/specs/2026-12-11-session-coordination-design.md",
+    "references/contract-upgrade.md", "references/folder-projects.md", "references/fundamentals.md",
+    "references/migrate-retrofit.md", "references/settings-validation.md", "references/target-repo.md",
+    "scripts/contract_upgrade.py", "skills/linear-tracking/SKILL.md", "skills/migrate-linear-tracking/SKILL.md",
+    "skills/setup-linear-tracking/SKILL.md", "skills/validate-linear-settings/SKILL.md",
+    "templates/issue-tracker.linear.md", "tests/README.md", "tests/lifecycle-scenarios.md",
+    "tests/settings-validation-scenarios.md", "tests/test_completion_scope_contract.py",
+    "tests/test_contract_upgrade.py", "tests/test_cross_repo_contract.py", "tests/test_promotion_path_contract.py",
+    "tests/test_repo_consistency.py", "tests/test_target_repo_contract.py",
+)
+# split so that this file, which the scan covers, does not hold the spellings it forbids
+MISSPELLED = ("lease" "-held", "needs " "context", "done with " "concerns", "PR" "-ready", "coordinate-" "session ",
+              "Co-" "ordination")
+
+
+class DocsTest(unittest.TestCase):
+    def test_the_docs_name_the_skill_in_both_agents(self):
+        for path in ("README.md", "tests/README.md"):
+            text = (ROOT / path).read_text()
+            self.assertIn("/coordinate-sessions", text, path)
+            self.assertIn("$bubblemech-spine:coordinate-sessions", text, path)
+
+    def test_the_guide_gives_the_steps_a_person_takes(self):
+        text = section_of(ROOT / "docs/guide.md", "Coordinating sessions")
+        for phrase in ("release resource:", "agent-leases", "cancel superseded runs", "harness-plugin",
+                       "one clone on one machine", '"<target root>/<lease script>" -C "<target root>" list'):
+            self.assertIn(phrase, text)
+
+    def test_scenarios_45_to_55_are_listed(self):
+        text = (ROOT / "tests/README.md").read_text()
+        numbers = [str(n) for n in range(45, 56)]
+        self.assertEqual(re.findall(r"(?m)^(4[5-9]|5[0-5])\. ", text), numbers)
+        rows = re.findall(r"(?m)^(\d+)\. (.+)$", (ROOT / "tests/coordination-scenarios.md").read_text())
+        self.assertEqual([number for number, _ in rows], numbers)
+        known = set()
+        for path in ROOT.glob("tests/test_*.py"):
+            known.update(re.findall(r"(?m)^\s+def (test_\w+)\(", path.read_text()))
+        for number, row in rows:
+            self.assertTrue(re.findall(r"`(?:unit: test_\w+|simulated|live)`", row), number)
+            self.assertEqual(set(re.findall(r"`unit: (test_\w+)`", row)) - known, set(), number)
+
+    def test_fixed_strings_are_spelled_one_way_everywhere(self):
+        for path in (*FILES, *(ROOT / name for name in MODIFIED)):
+            text = path.read_text()
+            for word in MISSPELLED:
+                self.assertNotIn(word, text, path.name)
 
 
 class NoEmDashTest(unittest.TestCase):

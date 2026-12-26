@@ -13,12 +13,15 @@ How BubbleMech Spine works, what it installs in a repository, and the steps a pe
 | `references/target-repo.md` | Resolving the repository a piece of work belongs to, the command forms that run against it without a `cd`, the landing check, the id rules, and each skill's opening step |
 | `references/folder-projects.md` | Folder projects: the `linear-project.md` file, which copy applies, the project for a path, where a new item is created, and what the shared line narrows |
 | `references/cross-repo.md` | Cross-repository parents: the lead and its parent, the `Lands in:` line, creating a ticket for a member and its fallback, order across repositories, PR words and branches, whose issue it is, placement, listing another repository's status, and the edit set's clauses |
+| `references/coordination.md` | Session coordination: standing authority, what always stops for a person, shared-resource leases, local resources, the task brief and result, the contract section's lines, and the lease script's source |
 | `references/contract-upgrade.md` | Upgrading an installed tracker contract's text: the block grammar, the default rule that proposes every block a contract lacks or holds in an older wording, the upgrade map and the feature sets |
 | `docs/examples/` | Example contract excerpts for a simple repository and Powertrain, plus the Powertrain release-tracking migration plan |
 | `templates/issue-tracker.linear.md` | The Linear tracker contract, in the `docs/agents/issue-tracker.md` role that mattpocock-skills' tracker-aware skills read |
 | `templates/wayfinding-section.linear.md` | The "Wayfinding operations" section binding `/wayfinder` to Linear; instantiated at the tracker contract's `WAYFINDING-SECTION` marker when the repo opts in |
 | `templates/spine.md`, `templates/spine-log.md`, `templates/spine-block.agents.md` | The project spine shapes: ID-stable statements, the append-only amendment log, and the generated AGENTS.md excerpt |
 | `templates/spine-section.linear.md` | The "Spine" section of the tracker contract: read-only rule, amendment triggers, branch-as-claim convention, staleness window; instantiated at the `SPINE-SECTION` marker by `setup-spine` |
+| `templates/coordination-section.linear.md` | The "Coordination" section of the tracker contract; instantiated at the `COORDINATION-SECTION` marker by setup, or by migration, when the repository opts in |
+| `templates/agent-lease.sh` | The lease script, copied unchanged from harness-plugin; installed in an opted-in repository as `scripts/agent-lease.sh` by default |
 | `templates/validate-spine.py`, `templates/spine-merge-queue.yml` | Installed in consuming repositories as the required spine PR/merge-queue check |
 | `templates/validate-spec-freeze.py`, `templates/spec-freeze.yml` | Installed in consuming repositories as `.github/scripts/validate-spec-freeze.py` and `.github/workflows/spec-freeze.yml`: the spec freeze check, which fails a pull request that edits a spec's frozen region |
 | `templates/status_action.py`, `templates/status-action.yml` | Installed in consuming repositories as `.github/scripts/status_action.py` and `.github/workflows/status-action.yml`: the status Action that keeps issue statuses true to Git along the promotion path |
@@ -35,6 +38,7 @@ How BubbleMech Spine works, what it installs in a repository, and the steps a pe
 | `skills/setup-spine/` | Ratifies a repo's project spine: introspects, interviews, writes the spine files and AGENTS.md block, wires the tracker contract |
 | `skills/orient-spine/` | Prints a session briefing: stable statements plus open efforts, open maps, claim status per In Progress issue, recent amendments and retirements, plus work led elsewhere and blocked across repositories; can sweep the repositories a home repository points at into one briefing. Writes nothing |
 | `skills/amend-spine/` | The spine's only writer: applies changes, bumps the version, appends the log entry, regenerates the block, commits the spine files alone |
+| `skills/coordinate-sessions/` | The coordinator: takes the repository's one coordinator seat, briefs a worker session per ready issue, checks each result against GitHub and Linear, and reports |
 | `references/migrate-retrofit.md` | Retrofit lane: upgrading hand-rolled Linear adapter files, wayfinder preserved |
 | `references/migrate-superpowers.md` | Import lane: superpowers specs/plans, including retroactive retirement of completed ones |
 | `references/migrate-scratch.md` | Import lane: mattpocock `.scratch` ticket files |
@@ -188,6 +192,46 @@ Store the app's client ID and secret as `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SE
 3. otherwise a repository secret (`repository`).
 
 Anyone with write access to the repository can read the secret through a workflow, so its reach is the team access granted to the app.
+
+## Coordinating sessions
+
+Use this when several agent sessions work one repository at once. It is opt-in: setup asks, defaulting to no, and migration offers it to a repository already configured. Opting in writes a `## Coordination` section in the tracker contract and installs the lease script, `scripts/agent-lease.sh` by default. The section applies to every session in that repository, with or without a coordinator:
+
+- **Standing authority:** the grants you record, so a session does not ask again for what you already allowed. Some actions, such as a deployment, still ask unless a grant names the exact action and target.
+- **Shared resources:** things only one session may use at a time, such as migration numbering or a staging target. A session takes a lease before it touches one.
+- **Local resources:** your rule for ports, database names, and the like, so that two worktrees do not collide.
+
+Run `$bubblemech-spine:coordinate-sessions` in Codex or `/coordinate-sessions` in Claude Code to have one session brief a worker per ready issue and check what comes back. Without the section it stops with one line, and other sessions behave as before. `references/coordination.md` has the rules.
+
+### Releasing a stuck lease
+
+A lease nobody heartbeats runs out by itself at its TTL. To clear one sooner, first make sure the session holding it is no longer working, since releasing a live lease lets a second session use the resource. Then list the leases and release the one that is stuck:
+
+```bash
+"<target root>/<lease script>" -C "<target root>" list
+"<target root>/<lease script>" -C "<target root>" release resource:<name> <holder>
+```
+
+`<target root>` is the repository, `<lease script>` is the path on the section's `Lease script` line, and `<holder>` is the holder `list` shows for that name. The coordinator's seat is the name `resource:coordinator`. The leases live in `agent-leases` under the repository's git common directory.
+
+### One clone, one machine
+
+A lease covers one clone on one machine. Every worktree of that clone sees it; another clone, another machine, or a cloud session does not. Run work that needs a shared resource in a worktree of the same clone.
+
+### When a sandbox refuses the script
+
+The script writes under the repository's git common directory, which a sandboxed session in a linked worktree may not be allowed to do. Allow writes there, or tell the session it is the only one and may go on. The directory must be on a filesystem with hard links.
+
+### Repositories that also use harness-plugin
+
+Both plugins use the same lease directory, so each sees the other's leases. A session started with a harness role takes a shared resource through harness-plugin's own script, not this plugin's copy.
+
+### CI practices worth having
+
+The plugin installs nothing for these and changes no CI:
+
+- cancel superseded runs for each PR, so that a new push does not wait behind the old one;
+- name databases and ports for each run, so that concurrent runs do not collide.
 
 ## Escalation path
 

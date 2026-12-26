@@ -413,4 +413,7 @@ Hooks or any enforcement inside the agent; leases across clones or machines; a c
 
 ## Deviations
 
-None recorded; implementation has not started.
+- The acceptance scenarios are numbered 45 to 55, because 41 to 44 were taken on `main` after the draft.
+- Migration proposes the marker through the contract upgrade map, and the script compares nothing inside an installed section.
+- `list` on a record that names another lease: the pinned script (blob `f625a90`) prints the record under its directory's name and exits 0, where "Lease interface" says a mismatch is `error` for `list` too. Every operation that grants or guards an effect does fail closed; the plugin keeps the script's bytes, pins the gap with an expected-failure test in `tests/test_agent_lease.py`, and tells sessions never to conclude a resource is free from `list`.
+- Rules added where this spec is silent, each stated in `references/coordination.md` or the coordinator skill: stopping at `PR ready` is not finish, so a lease whose "Hold until" is not yet true is kept and listed in the result; a missing `Lease script` line means no working lease and other missing lines take their defaults, while validation fails any missing line. A blocked issue is briefed again only after a visible change; an issue briefed again that ends without a result while its branch head has not moved is reported, not briefed a third time; setup and migration stage the lease script only when its check passed.

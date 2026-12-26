@@ -11,7 +11,7 @@
     {
       "name": "bubblemech-spine",
       "source": "./",
-      "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills.",
+      "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, project spine, and session coordination skills.",
       "version": "0.14.0",
       "author": {
         "name": "Brad Weiers"
