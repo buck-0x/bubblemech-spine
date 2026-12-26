@@ -4,6 +4,7 @@ These catch a renamed section, a dropped rule, or a field or code spelled two wa
 instructions for meaning, run the lease script (tests/test_agent_lease.py does), or run an agent.
 """
 
+import json
 import pathlib
 import re
 import tempfile
@@ -24,7 +25,9 @@ CODES = ["ok", "already_applied", "lease_held", "lease_expired", "not_a_repo", "
 OPERATIONS = ["take", "heartbeat", "renew", "release", "list"]
 PLACEHOLDERS = {"{{MAX_WORKERS}}", "{{LEASE_SCRIPT}}", "{{LOCAL_RESOURCES}}", "{{ALWAYS_ASK}}",
                 "{{STANDING_AUTHORITY}}", "{{SHARED_RESOURCES}}"}
-FILES = (REFERENCE, SECTION, pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
+SKILL = ROOT / "skills/coordinate-sessions/SKILL.md"
+STOP = "No Coordination section in this repository's contract; run migrate-linear-tracking to add one."
+FILES = (REFERENCE, SECTION, SKILL, SKILL.parent / "agents/openai.yaml", pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
          ROOT / "templates/agent-lease.sh")  # every file the coordination work creates
 LIFECYCLE = ROOT / "skills/linear-tracking/SKILL.md"
 ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
@@ -181,6 +184,56 @@ class LifecycleTest(unittest.TestCase):
         for sentence in ADDITIONS:
             self.assertIn(sentence, text)
             self.assertIn("`## Coordination` section", sentence)
+
+
+class SkillTest(unittest.TestCase):
+    def test_frontmatter(self):
+        head = SKILL.read_text().split("\n---", 1)[0]
+        self.assertRegex(head, r"(?m)^name: coordinate-sessions$")
+        self.assertRegex(head, r"(?m)^disable-model-invocation: true$")
+
+    def test_fixed_strings(self):
+        text = SKILL.read_text()
+        for word in (STOP, "resource:coordinator", "coordinator:<token>", "--ttl 3600 --max 43200",
+                     "references/coordination.md", "references/target-repo.md", *OUTCOMES):
+            self.assertIn(word, text)
+
+    def test_every_outcome_word_has_an_action(self):
+        actions = re.findall(r"(?m)^- `([\w-]+)`:", section_of(SKILL, "Results"))
+        self.assertEqual(actions, OUTCOMES)
+
+    def test_the_sections_it_cites_exist(self):
+        cited = re.findall(r'`references/coordination\.md`, "([^"]+)"', SKILL.read_text())
+        self.assertIn("The task brief", cited)
+        for heading in cited:
+            section_of(REFERENCE, heading)
+
+    def test_the_loop_has_seven_steps_in_order(self):
+        steps = re.findall(r"(?m)^(\d+)\. \*\*(.+?)\*\*", section_of(SKILL, "The loop"))
+        self.assertEqual([int(number) for number, _ in steps], list(range(1, 8)))
+        for (_, title), word in zip(steps, ("seat", "in flight", "scope", "dispatchable", "Dispatch", "result", "Repeat")):
+            self.assertIn(word, title)
+        self.assertIn("a ceiling, not a target", section_of(SKILL, "The loop"))
+
+    def test_lease_commands_are_quoted_against_the_target_and_touch_only_the_seat(self):
+        text = SKILL.read_text()
+        commands = [line for block in re.findall(r"(?ms)^```bash\n(.*?)^```$", text) for line in block.splitlines()]
+        prefix = '"<target root>/<lease script>" -C "<target root>" '
+        seat = "resource:coordinator coordinator:<token>"
+        self.assertEqual(commands, [prefix + f"take {seat} --ttl 3600 --max 43200", prefix + f"heartbeat {seat}",
+                                    prefix + f"renew {seat}", prefix + f"release {seat}", prefix + "list"])
+        self.assertNotRegex(text, r"(?m)(^|&& |`)cd ")
+
+    def test_a_result_that_cannot_be_read_is_no_result(self):
+        self.assertIn("is treated as a worker that ended without a result", SKILL.read_text())
+
+    def test_the_skill_names_no_host_tool(self):
+        for word in ("Task tool", "subagent_type", "start_session"):
+            self.assertNotIn(word, SKILL.read_text())
+
+    def test_claude_lists_the_skill(self):
+        self.assertIn("./skills/coordinate-sessions",
+                      json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["skills"])
 
 
 class NoEmDashTest(unittest.TestCase):

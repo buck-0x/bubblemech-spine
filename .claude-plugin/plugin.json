@@ -23,6 +23,7 @@
     "./skills/validate-linear-settings",
     "./skills/setup-spine",
     "./skills/orient-spine",
-    "./skills/amend-spine"
+    "./skills/amend-spine",
+    "./skills/coordinate-sessions"
   ]
 }

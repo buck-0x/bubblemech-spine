@@ -20,7 +20,8 @@ SKILLS = sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md"))
 PROSE = sorted(p for d in ("skills", "references") for p in (ROOT / d).rglob("*.md"))
 # how the docs name each skill that Codex runs only on request
 EXPLICIT_ONLY = {"setup-linear-tracking": "setup", "migrate-linear-tracking": "migration",
-                 "setup-spine": "spine setup", "validate-linear-settings": "settings validation"}
+                 "setup-spine": "spine setup", "validate-linear-settings": "settings validation",
+                 "coordinate-sessions": "session coordination"}
 PLACEHOLDER = re.compile(r"\{\{[A-Z0-9_]+\}\}")
 
 
@@ -70,12 +71,12 @@ class InvocationPolicyTest(unittest.TestCase):
         for path in ("tests/README.md", "tests/lifecycle-scenarios.md"):
             self.assertRegex(read(path), r"lifecycle( skill)? permits implicit invocation", path)
 
-    def test_only_settings_validation_disables_model_invocation(self):
+    def test_two_skills_disable_model_invocation(self):
         disabled = {s for s in SKILLS if re.search(r"(?m)^disable-model-invocation:\s*true\s*$",
                                                    read(f"skills/{s}/SKILL.md").split("\n---", 1)[0])}
-        self.assertEqual(disabled, {"validate-linear-settings"})
-        self.assertIn("settings validation additionally disables model invocation in Claude frontmatter",
-                      read("docs/guide.md"))
+        self.assertEqual(disabled, {"validate-linear-settings", "coordinate-sessions"})
+        self.assertIn("settings validation and session coordination additionally disable model invocation "
+                      "in Claude frontmatter", read("docs/guide.md"))
         for path in PROSE:
             for line in path.read_text().splitlines():
                 if re.search(r"not model[- ]invocable", line):
