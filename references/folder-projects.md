@@ -111,6 +111,6 @@ Source: `templates/folder-project.md` at the plugin root, copied to `<folder>/li
 1. **Confirm the folder:** an existing directory inside the target, not its root, not inside another repository (a submodule or a nested clone), and not nested with another folder project, above or below.
 2. **Confirm the project:** one of the contract team's live projects, found by listing them or created with approval. Ask whether other repositories also use it.
 3. **Render** the three placeholders, and no others: `{{FOLDER_PROJECT_NAME}}` and `{{FOLDER_PROJECT_ID}}` from Linear's reply, `{{FOLDER_PROJECT_SHARED}}` as `yes` or `no`. A rendered file holds no `{{`.
-4. **Land it with the contract:** staged with the contract, on the entry branch first, then on the default branch in the same contract-only PR (the contract, the workflow file, and any folder file, nothing else). A hotfix work tree cut from the default branch would otherwise lack the file until the first promotion.
+4. **Land it with the contract:** staged with the contract, on the entry branch first, then on the default branch in the same contract-only PR (the contract, the workflow file, any folder file, and the lease script when the contract has the Coordination section, nothing else). A hotfix work tree cut from the default branch would otherwise lack the file until the first promotion.
 
 Removing a folder project is deleting the file. Its issues stay put, its to-spec parents stay this repository's, and migration offers to add the project to `Also works issues from`.

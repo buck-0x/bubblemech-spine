@@ -30,6 +30,8 @@ STOP = "No Coordination section in this repository's contract; run migrate-linea
 FILES = (REFERENCE, SECTION, SKILL, SKILL.parent / "agents/openai.yaml", pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
          ROOT / "templates/agent-lease.sh")  # every file the coordination work creates
 SETUP = ROOT / "skills/setup-linear-tracking/SKILL.md"
+MIGRATE, RETROFIT = ROOT / "skills/migrate-linear-tracking/SKILL.md", ROOT / "references/migrate-retrofit.md"
+VALIDATION = ROOT / "references/settings-validation.md"
 LIFECYCLE = ROOT / "skills/linear-tracking/SKILL.md"
 ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
     "6. When the contract has a `## Coordination` section, read it and the plugin's `references/coordination.md` "
@@ -301,6 +303,65 @@ class SetupTest(unittest.TestCase):
 
     def test_the_blob_id_is_recorded_only_in_the_reference(self):
         self.assertNotIn("f625a90", SETUP.read_text())
+
+
+class MigrationTest(unittest.TestCase):
+    def test_the_four_items(self):
+        text = RETROFIT.read_text()
+        for phrase in ("COORDINATION-SECTION", "both or neither", "defaulting to no",
+                       "ls-files 'SKILL.md' '*/SKILL.md'", "docs/agents/coordination-*.md",
+                       "never rewrites or deletes", "adds no `SYNC-TODO`"):
+            self.assertIn(phrase, text)
+
+    def test_the_items_sit_in_detection_and_the_merge_rules(self):
+        self.assertRegex(section_of(RETROFIT, "Detection"), r"(?m)^- Coordination: ")
+        rule = re.search(r"(?m)^- \*\*Coordination section:\*\* .+$", section_of(RETROFIT, "Merge rules"))[0]
+        self.assertIn("preserve it verbatim", rule)
+
+    def test_the_installed_script_is_read_from_the_fetched_entry_branch(self):
+        text = section_of(RETROFIT, "Detection")
+        self.assertIn('git -C "<target root>" fetch <remote> <entry branch>', text)
+        self.assertIn('ls-tree <remote>/<entry branch> -- "<lease script path>"', text)
+        self.assertIn('git hash-object "<plugin>/templates/agent-lease.sh"', text)
+
+    def test_the_skill_carries_the_items_into_the_manifest(self):
+        text = MIGRATE.read_text()
+        self.assertIn("**Coordination, every lane.**", text)
+        self.assertIn("setup step 5f", text)
+
+    def test_the_gate_and_the_write_cover_the_items(self):
+        self.assertRegex(section_of(MIGRATE, "3. Confirm"), r"(?m)^- Coordination: ")
+        execute = section_of(MIGRATE, "4. Execute")
+        self.assertIn("setup step 6", execute)
+        self.assertIn("git add <lease script path> # only an approved or replaced lease script", execute)
+
+    def test_every_contract_only_pr_list_carries_the_lease_script(self):
+        for path, count in ((SETUP, 1), (MIGRATE, 2), (RETROFIT, 1), (ROOT / "references/folder-projects.md", 1)):
+            lists = re.findall(r"contract-only PR (\([^)]*nothing else\))", path.read_text())
+            self.assertEqual(lists, ["(the contract, the workflow file, any folder file, and the lease script when "
+                                     "the contract has the Coordination section, nothing else)"] * count, path.name)
+
+
+class ValidationTest(unittest.TestCase):
+    def test_two_local_rows(self):
+        text = VALIDATION.read_text()
+        self.assertIn("| Coordination section / local |", text)
+        self.assertIn("| Lease script / local |", text)
+        for row in (r for r in text.splitlines() if r.startswith(("| Coordination section / local", "| Lease script / local"))):
+            self.assertIn("`N/A`", row)
+
+    def test_the_section_row_names_the_five_lines_of_the_template(self):
+        row = next(r for r in VALIDATION.read_text().splitlines() if r.startswith("| Coordination section / local"))
+        labels = re.findall(r"(?m)^- ([\w ]+):", SECTION.read_text())
+        self.assertEqual(len(labels), 5)
+        for label in labels:
+            self.assertIn(f"`{label}`", row)
+
+    def test_the_skill_and_a_scenario_cover_the_rows(self):
+        self.assertIn("coordination rows", (ROOT / "skills/validate-linear-settings/SKILL.md").read_text())
+        scenarios = (ROOT / "tests/settings-validation-scenarios.md").read_text()
+        for row in ("Coordination section / local", "Lease script / local"):
+            self.assertIn(row, scenarios)
 
 
 class NoEmDashTest(unittest.TestCase):
