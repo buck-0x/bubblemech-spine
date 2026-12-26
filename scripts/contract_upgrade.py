@@ -41,7 +41,8 @@ KINDS = ("feature set", "decline literal", "value line", "configured block", "ab
          "never rewrite", "flagged", "runtime guard")
 CHECKED = ("decline literal", "value line", "configured block", "absence is valid")
 CROSS = "cross-repository text"
-SECTION_MARKERS = {"WAYFINDING-SECTION": "Wayfinding operations", "SPINE-SECTION": "Spine"}
+SECTION_MARKERS = {"WAYFINDING-SECTION": "Wayfinding operations", "SPINE-SECTION": "Spine",
+                   "COORDINATION-SECTION": "Coordination"}
 THRESHOLD = 0.4
 
 
@@ -782,14 +783,16 @@ def differences(installed: str, *, templates: Templates | None = None,
         isec = next((s for s in mine if s.name == tsec.name), None)
         held: set[str] = set()   # markers the contract holds, or holds the section of
         marked: list[Difference] = []
-        for marker in (b for b in tsec.items if isinstance(b, Block) and b.kind == "marker" and b.label in bodies):
+        for marker in (b for b in tsec.items if isinstance(b, Block) and b.kind == "marker" and b.label in SECTION_MARKERS):
             name = SECTION_MARKERS[marker.label]
-            body = next(s for s in parse(bodies[marker.label]) if s.name == name)
             installed_section = next((s for s in mine if s.name == name), None)
             old = markers.get(marker.label)
             if installed_section is not None or old is not None:
                 held.add(marker.label)
             if installed_section is not None:   # the section stands for the marker; a hand-rolled one is left alone
+                if marker.label not in bodies:   # Coordination: every line is the repository's own, so none is compared
+                    continue
+                body = next(s for s in parse(bodies[marker.label]) if s.name == name)
                 if _template_origin(installed_section, body, known):
                     marked += _compare(m, known, name, body, installed_section)
                 continue
@@ -797,7 +800,7 @@ def differences(installed: str, *, templates: Templates | None = None,
                 wording = "known" if wording_hash(old.text) in known else "unknown"
                 marked.append(_difference(m, tsec.name, marker.label, "differs", wording, old.raw, marker.raw,
                                           [marker.label]))
-            elif old is None and marker.label == "SPINE-SECTION" and isec is not None:   # else the section brings it
+            elif old is None and marker.label != "WAYFINDING-SECTION" and isec is not None:   # else the section brings it
                 marked.append(_difference(m, tsec.name, marker.label, "absent", None, None, marker.raw, [marker.label]))
         if isec is None:
             found.append(_absent_section(m, tsec.name, tsec, frozenset(held)))

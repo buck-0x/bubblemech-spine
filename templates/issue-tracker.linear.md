@@ -301,6 +301,8 @@ Each row holds: the spec title; the Linear Document URL; the completion date; a 
 
 <!-- SPINE-SECTION: repos with a project spine replace this marker with the "Spine" section. Fresh setup: run setup-spine, which instantiates the bubblemech-spine plugin's templates/spine-section.linear.md here. Retrofit: per references/migrate-retrofit.md. -->
 
+<!-- COORDINATION-SECTION: repos where several agent sessions work at once replace this marker with the "Coordination" section. Fresh setup: setup-linear-tracking step 5f instantiates the bubblemech-spine plugin's templates/coordination-section.linear.md. Retrofit: migrate-linear-tracking offers it. -->
+
 ## If this file is not enough
 
 If tracking steps are skipped, check that the `linear-tracking` lifecycle skill is installed and that `AGENTS.md` carries its tracking pointer. Existing repositories can run `migrate-linear-tracking` to add the pointer. If the skill is already loaded, report the missed lifecycle boundary and missing instruction so the skill or contract can be corrected. The skill remains agent guidance, not runtime enforcement.
