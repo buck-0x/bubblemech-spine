@@ -26,6 +26,30 @@ PLACEHOLDERS = {"{{MAX_WORKERS}}", "{{LEASE_SCRIPT}}", "{{LOCAL_RESOURCES}}", "{
                 "{{STANDING_AUTHORITY}}", "{{SHARED_RESOURCES}}"}
 FILES = (REFERENCE, SECTION, pathlib.Path(__file__), ROOT / "tests/test_agent_lease.py",
          ROOT / "templates/agent-lease.sh")  # every file the coordination work creates
+LIFECYCLE = ROOT / "skills/linear-tracking/SKILL.md"
+ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
+    "6. When the contract has a `## Coordination` section, read it and the plugin's `references/coordination.md` "
+    "(two directories up from this skill), and apply that reference at the boundaries below. A contract without "
+    "the section changes nothing here: no standing authority, no lease, no result block. A task brief from "
+    "`coordinate-sessions` gives the issue, the exact base and head, the scope, and the stop point; re-read the "
+    "issue as always, since the brief copies no acceptance criteria.",
+    "When the contract has a `## Coordination` section, cut the branch from the brief's `Base` SHA when there is "
+    "a brief, and before the step a \"Shared resources\" row names in its \"Take before\" cell, take that row's "
+    "lease as `references/coordination.md`, \"Shared resources and the lease\", describes; a refused take or a "
+    "script that cannot run stops only that step.",
+    "When the contract has a `## Coordination` section, first check standing authority "
+    "(`references/coordination.md`, \"Standing authority\"): the baseline, the contract's list, an `Authority:` "
+    "line on the issue or its parent, and an existing answer in the comments. Stop only for what none of them "
+    "covers or for anything under \"What always stops for a person\". A held lease or a brief that is wrong is "
+    "not a question for a person: it is `blocked` or `needs-context` in the result.",
+    "When the contract has a `## Coordination` section, heartbeat each lease you hold immediately before the "
+    "effect it guards (the merge, the deploy command) and do not perform the effect on a refusal; release each "
+    "lease when its row's \"Hold until\" is true and anything still held at finish. Merge your own PR only when "
+    "a standing grant covers merging; otherwise stop at `PR ready`. Stopping at `PR ready` is not finish: keep a "
+    "lease whose \"Hold until\" is not yet true and list it under `Leases:` in the result. When you were started "
+    "with a task brief, end your last message with the result block of `references/coordination.md`, "
+    "\"The result\".",
+]
 
 
 def section_of(path, heading):
@@ -149,6 +173,14 @@ class FundamentalsTest(unittest.TestCase):
                        "references/coordination.md", "A contract without the section behaves as before"):
             self.assertIn(phrase, text)
         self.assertNotIn("\u2014", text)
+
+
+class LifecycleTest(unittest.TestCase):
+    def test_the_lifecycle_additions_are_each_conditional_on_the_section(self):
+        text = LIFECYCLE.read_text()
+        for sentence in ADDITIONS:
+            self.assertIn(sentence, text)
+            self.assertIn("`## Coordination` section", sentence)
 
 
 class NoEmDashTest(unittest.TestCase):
