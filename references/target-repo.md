@@ -92,5 +92,6 @@ Each skill then opens as follows:
 - `orient-spine`, with no target from the first two sources and neither `docs/agents/spine.md` nor a contract in the session's repository, says so and asks whether another repository was meant, offering two answers: name one repository, or sweep. When the session's repository carries the home block (the `linear-tracking-home` markers) and nobody is there to answer, it sweeps, since the run writes nothing. With a contract and no spine it stops with its usual message.
 - `validate-linear-settings`, with no target from the first two sources and no contract in the session's repository, asks whether another repository was meant before it reports `N/A`; a no gives its usual report.
 - `setup-spine` and `amend-spine` ask the same question when the session's repository has no contract.
+- `coordinate-sessions` works one target per run, reads that target's contract, and stops with its one line when the contract has no `## Coordination` section.
 
 Every skill that writes works on one target per run; `orient-spine`'s sweep reads several and writes to none.

@@ -218,7 +218,7 @@ class FundamentalsTest(unittest.TestCase):
 
     def test_counts_and_pointer(self):
         self.assertIn("ten invariants", self.text)
-        self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 11)
+        self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 12)
         self.assertIn("references/cross-repo.md", self.text)
 
 

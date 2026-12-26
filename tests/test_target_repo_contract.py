@@ -147,7 +147,7 @@ class FundamentalsTest(unittest.TestCase):
 
     def test_counts_do_not_change(self):
         self.assertIn("the principle and ten invariants below", self.text)
-        self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 11)
+        self.assertEqual(len(re.findall(r"(?m)^## ", self.text)), 12)
 
 
 class LifecycleSkillTest(unittest.TestCase):
@@ -222,7 +222,7 @@ class PackagingTest(unittest.TestCase):
                        "at user level, or in the home repository"):
             self.assertIn(phrase, readme)
         numbers = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", section(testing, "## Acceptance test"))]
-        self.assertEqual(sorted(numbers), list(range(1, 45)))
+        self.assertEqual(sorted(numbers), list(range(1, 56)))
 
     def test_scenario_files_are_tagged(self):
         known = test_names()

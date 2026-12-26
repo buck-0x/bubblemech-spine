@@ -57,6 +57,7 @@ In a repository you want to track:
 | Start tracking in Linear | `/setup-linear-tracking` | `$bubblemech-spine:setup-linear-tracking` |
 | Bring existing tracking into Linear | `/migrate-linear-tracking` | `$bubblemech-spine:migrate-linear-tracking` |
 | Add a project spine | `/setup-spine` | `$bubblemech-spine:setup-spine` |
+| Coordinate several sessions | `/coordinate-sessions` | `$bubblemech-spine:coordinate-sessions` |
 
 Setup asks which Linear project the repository belongs to, whether you use `wayfinder`, whether some work only counts as done once it is deployed and accepted, which branches work is promoted through, and whether to install the status Action. Commit what it writes. Then start a new session and ask the agent to pick up an issue: it should move the issue to In Progress and name its branch after it.
 
@@ -76,6 +77,7 @@ The skills are the same in both agents. Run one with `/<skill>` in Claude Code o
 - **[migrate-linear-tracking](skills/migrate-linear-tracking/SKILL.md)**: imports existing tracking into Linear, and upgrades a repository configured by an earlier release to the current contract.
 - **[validate-linear-settings](skills/validate-linear-settings/SKILL.md)**: a read-only audit comparing the contract with live Linear and GitHub settings.
 - **[setup-spine](skills/setup-spine/SKILL.md)**: interviews you and writes the project spine.
+- **[coordinate-sessions](skills/coordinate-sessions/SKILL.md)**: coordinates several agent sessions on one repository: briefs a worker session per ready issue, checks each result against GitHub and Linear, and reports. Needs the repository to have opted in.
 
 ## What it changes
 
@@ -85,6 +87,7 @@ The skills are the same in both agents. Run one with `/<skill>` in Claude Code o
 - `docs/agents/linear-graphql.md`, a generated copy of the plugin's GraphQL recipes, for sessions without the plugin. Keep repository rules in the contract: migration replaces a copy nobody edited.
 - A tracking pointer in `AGENTS.md`.
 - Optionally, the spine files (`docs/agents/spine.md`, `docs/agents/spine-log.md`, and an excerpt in `AGENTS.md`), the spine check and status Action under `.github/`, and a `linear-project.md` in any folder whose work belongs to another Linear project.
+- If you opt in to session coordination, a `## Coordination` section in the tracker contract and the lease script, `scripts/agent-lease.sh` by default. Without the opt-in, it gains neither.
 
 **In Linear**: a project if you ask for one, the missing labels (`agent` and the triage labels, plus wayfinder and `scope:release` labels when you use them), the Needs Human state and any release-stage states you approve, a spine link in the project description if you accept it, then the issues, comments, and retired-spec Documents your agents create.
 
@@ -101,7 +104,7 @@ Beyond those labels and states, it never changes Linear team settings or GitHub 
 
 | Read | For |
 |---|---|
-| [docs/guide.md](docs/guide.md) | How it works in depth: the spine and its merge gate, completion scope, home repositories, migration, settings validation, the status Action and its Linear OAuth app, and what is out of scope |
+| [docs/guide.md](docs/guide.md) | How it works in depth: the spine and its merge gate, completion scope, home repositories, migration, settings validation, session coordination, the status Action and its Linear OAuth app, and what is out of scope |
 | [references/fundamentals.md](references/fundamentals.md) | The rules every skill follows |
 | [docs/examples/](docs/examples/) | Example tracker contracts |
 | [tests/README.md](tests/README.md) | Unit tests and the acceptance scenarios |

@@ -216,7 +216,7 @@ class LifecycleTest(unittest.TestCase):
         self.assertIn("status Action", section(self.fund, "## Escalation criteria"))
 
     def test_fundamentals_section_count_unchanged(self):
-        self.assertEqual(len(re.findall(r"(?m)^## ", self.fund)), 11)
+        self.assertEqual(len(re.findall(r"(?m)^## ", self.fund)), 12)
 
     def test_start_row_reads_blockers_as_merged_or_canceled(self):
         row = table_row(self.skill, "Start work")
@@ -506,8 +506,8 @@ class EntryBranchTest(unittest.TestCase):
         self.assertNotIn("current default", gate)
         self.assertNotIn("fresh default", gate)
 
-    def test_fundamentals_keeps_eleven_sections(self):
-        self.assertEqual(len(re.findall(r"^## ", self.fundamentals, re.M)), 11)
+    def test_fundamentals_keeps_twelve_sections(self):
+        self.assertEqual(len(re.findall(r"^## ", self.fundamentals, re.M)), 12)
 
     def test_setup_spine(self):
         self.assertIn("without rewriting their contents", self.setup)

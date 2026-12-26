@@ -159,7 +159,7 @@ class SplitterTest(unittest.TestCase):
         bullet = cu.parse("## S\n\n- an unlabelled bullet with seven words here\n")[1].items[0]
         self.assertEqual(cu.name_of(bullet), '"an unlabelled bullet with seven words"')
         markers = [b.label for _, b in cu.walk(sections_of(TEMPLATE)) if b.kind == "marker"]
-        self.assertEqual(markers, ["WAYFINDING-SECTION", "SPINE-SECTION"])
+        self.assertEqual(markers, ["WAYFINDING-SECTION", "SPINE-SECTION", "COORDINATION-SECTION"])
 
     def test_a_label_names_one_block_in_a_section(self):   # decision 37
         for path in (TEMPLATE, SPINE, WAYFINDING):
@@ -193,7 +193,7 @@ class MapTest(unittest.TestCase):
     def test_row_kinds(self):
         kinds = collections.Counter(r.kind for r in self.map.rows)
         self.assertEqual(dict(kinds), {"feature set": 6, "decline literal": 3, "value line": 17,
-                                       "configured block": 3, "absence is valid": 3, "never rewrite": 2,
+                                       "configured block": 3, "absence is valid": 4, "never rewrite": 3,
                                        "flagged": 1, "runtime guard": 9})
 
     def test_set_names_literals_and_members(self):
@@ -371,6 +371,19 @@ def by_block(found):
     return {(d.section, d.block): d for d in found}
 
 
+COORDINATION_LINE = next((l for l in CURRENT.splitlines() if l.startswith("<!-- COORDINATION-SECTION")), "")
+COORDINATION = """## Coordination
+
+- Max workers: `4`
+- Lease script: `scripts/agent-lease.sh`
+
+### Shared resources
+
+| Name | Guards | Take before | Hold until | TTL | Max |
+|---|---|---|---|---|---|
+"""
+
+
 def with_sections(text, spine=None, wayfinding=None):
     """Put a section where its marker is, as setup-spine and the wayfinding setup do."""
     for marker, body in (("<!-- SPINE-SECTION", spine), ("<!-- WAYFINDING-SECTION", wayfinding)):
@@ -393,7 +406,7 @@ class DifferTest(unittest.TestCase):
         new = by_block(found)[("Publishing tickets (to-tickets)", "Tickets that land in another repository")]
         self.assertEqual((new.kind, new.wording, new.installed, new.removed), ("absent", None, None, 0))
         self.assertEqual(new.rows, ["set: cross-repository text"])
-        self.assertEqual(len([d for d in found if d.template is not None]), 21)   # 18 set members, the two markers, the API key rung
+        self.assertEqual(len([d for d in found if d.template is not None]), 22)   # 18 set members, the three markers, the API key rung
         flow = by_block(found)[("Working conventions (every session)", "Status flow")]
         self.assertEqual((flow.kind, flow.wording), ("differs", "known"))
         self.assertTrue({"set: promotion path text", "set: completion scope text", "set: cross-repository text",
@@ -498,6 +511,21 @@ class DifferTest(unittest.TestCase):
         old = CURRENT.replace(marker[CURRENT], marker[fixture("0.10.0")])
         self.assertNotEqual(old, CURRENT)
         self.assertEqual([(d.block, d.kind, d.wording) for d in cu.differences(old)], [("SPINE-SECTION", "differs", "known")])
+
+    def test_the_marker_follows_the_spine_marker(self):
+        markers = re.findall(r"(?m)^<!-- ([A-Z-]+-SECTION):", TEMPLATE.read_text())
+        self.assertEqual(markers, ["WAYFINDING-SECTION", "SPINE-SECTION", "COORDINATION-SECTION"])
+
+    def test_the_coordination_marker(self):
+        line = COORDINATION_LINE
+        self.assertTrue(line)
+        bare = CURRENT.replace(line + "\n\n", "")
+        self.assertEqual([(d.block, d.kind) for d in cu.differences(bare)], [("COORDINATION-SECTION", "absent")])
+        self.assertEqual(cu.differences(CURRENT.replace(line + "\n", COORDINATION)), [])   # the section stands for the marker
+        self.assertEqual(cu.differences(CURRENT.replace(line, line + "\n\n" + COORDINATION)), [])   # marker and section
+        reworded = CURRENT.replace(line, "<!-- COORDINATION-SECTION: our own words. -->")
+        self.assertEqual([(d.block, d.kind, d.wording) for d in cu.differences(reworded)],
+                         [("COORDINATION-SECTION", "differs", "unknown")])
 
     def test_lacks_reads_through_hard_wrapping(self):   # Review Focus 2
         key = ("Working conventions (every session)", "Status flow")
@@ -634,6 +662,29 @@ class ApplyTest(unittest.TestCase):
                         if b.label and b.kind != "marker" and where in installed_paths \
                                 and not upgrade_map.is_value_line(where, b.label):
                             self.assertIn((where, b.label), labels)
+
+    def test_applying_the_marker_puts_it_after_the_spine_marker(self):
+        self.assertTrue(COORDINATION_LINE)
+        bare = CURRENT.replace(COORDINATION_LINE + "\n\n", "")
+        (only,) = cu.differences(bare)
+        out = cu.apply_ids(bare, [only.id]).text
+        self.assertEqual(re.findall(r"(?m)^<!-- ([A-Z-]+-SECTION):", out),
+                         ["WAYFINDING-SECTION", "SPINE-SECTION", "COORDINATION-SECTION"])
+        self.assertEqual(out, CURRENT)
+        self.assertEqual(cu.differences(out), [])
+
+    def test_applying_leaves_an_installed_coordination_section_alone(self):
+        for version in RENDERED:
+            with self.subTest(version):
+                installed = fixture(version).replace("## If this file is not enough",
+                                                     COORDINATION + "\n## If this file is not enough", 1)
+                self.assertIn(COORDINATION, installed)
+                found = proposals(installed)
+                self.assertTrue(found)
+                out = cu.apply_ids(installed, [d.id for d in found]).text
+                self.assertNotIn("<!-- COORDINATION-SECTION", out)
+                raw = [section(cu.parse(text), "Coordination").raw for text in (installed, out)]
+                self.assertEqual(raw[0], raw[1])
 
     def test_a_template_origin_spine_is_compared_when_the_marker_section_is_absent(self):   # final review 2
         spine = SPINE.read_text().replace("(bubblemech-spine plugin)", "(linear-tracking plugin)")

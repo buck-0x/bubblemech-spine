@@ -1,7 +1,7 @@
 {
   "name": "bubblemech-spine",
-  "version": "0.15.0",
-  "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, and project spine skills for Codex and Claude Code.",
+  "version": "0.16.0",
+  "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, project spine, and session coordination skills for Codex and Claude Code.",
   "author": {
     "name": "Brad Weiers"
   },
@@ -12,7 +12,7 @@
   "interface": {
     "displayName": "BubbleMech Spine",
     "shortDescription": "Track agent work and project decisions in Linear",
-    "longDescription": "Track implementation work across start, wait, resume, and completion; configure or migrate Linear tracking, audit settings with GraphQL, and maintain an optional project spine.",
+    "longDescription": "Track implementation work across start, wait, resume, and completion; configure or migrate Linear tracking, audit settings with GraphQL, maintain an optional project spine, and use session coordination across parallel sessions.",
     "developerName": "Brad Weiers",
     "category": "Developer Tools",
     "brandColor": "#18454C",

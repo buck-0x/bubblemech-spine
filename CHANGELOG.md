@@ -2,6 +2,18 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.16.0 (2026-12-26)
+
+- New skill `coordinate-sessions`: one coordinator per clone selects the issues, briefs a worker session for each, checks every result against GitHub and Linear, and reports. It runs only when you ask for it. ([#29](https://github.com/buck-0x/bubblemech-spine/issues/29))
+- A contract can opt in with a `## Coordination` section. With it every session, dispatched or not, follows three rules: standing authority is read before anything is asked, a declared shared resource is leased before it is used, and local resources are derived by the section's rule.
+- The leases are taken with `templates/agent-lease.sh`, `lease.sh` from `buck-0x/harness-plugin` copied byte for byte. It is installed in the consuming repository only with the section.
+- `setup-linear-tracking` gains step 5f, which offers the section; the default is no.
+- `migrate-linear-tracking` proposes the section's marker, the section with the script as one opt-in defaulting to no, and a replacement for an installed script that differs from the plugin's. It reports a repository's own coordinator and never writes over it.
+- `validate-linear-settings` gains two local rows: the section parses, and the installed script equals the plugin's. Both read `N/A` without the section.
+- Known limit: on a record that names another lease, the script's `list` prints it under the name it carries and exits 0 instead of reporting `error`. Every operation that grants or guards an effect still fails closed, and sessions never conclude from `list` that a resource is free.
+- No live Linear, Codex, or multi-session check has been run for this release; `tests/coordination-validation.md` records what was and was not run.
+- An installed contract needs no change. A repository opts in through setup or migration.
+
 ## 0.15.0 (2026-12-26)
 
 - A CI check fails a pull request that edits a spec's frozen region: the first `##` heading through the line before `## Deviations`. The header block and `## Deviations` stay editable, and blank-line changes and headings inside code fences do not count. `templates/validate-spec-freeze.py` compares each spec under a `specs/` folder in `docs/` at the pull request's base with its head; a renamed spec is compared old path to new path. `templates/spec-freeze.yml` runs it on `pull_request` and `merge_group`, with the script read from the base branch so a pull request cannot switch off its own check. ([#46](https://github.com/buck-0x/bubblemech-spine/pull/46))

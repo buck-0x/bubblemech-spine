@@ -1,0 +1,6 @@
+interface:
+  display_name: "Coordinate Sessions"
+  short_description: "Dispatch and check parallel agent sessions in one repository"
+
+policy:
+  allow_implicit_invocation: false
