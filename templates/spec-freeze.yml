@@ -1,0 +1,33 @@
+name: Spec freeze
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-spec-freeze:
+    name: validate-spec-freeze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate frozen spec regions
+        env:
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        # The checkout is the merge commit, so its first parent is the base branch as merged.
+        # The script is read from the base so a pull request cannot change its own check;
+        # the pull request's copy runs only when the base has none (the installing change).
+        run: |
+          base="${MERGE_GROUP_BASE:-$(git rev-parse HEAD^1)}"
+          script=.github/scripts/validate-spec-freeze.py
+          if git cat-file -e "$base:$script" 2>/dev/null; then
+            git show "$base:$script" > "$RUNNER_TEMP/validate-spec-freeze.py"
+            script="$RUNNER_TEMP/validate-spec-freeze.py"
+          fi
+          python3 "$script" "$base" HEAD
