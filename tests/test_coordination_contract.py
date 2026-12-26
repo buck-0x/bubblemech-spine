@@ -322,7 +322,8 @@ class MigrationTest(unittest.TestCase):
     def test_the_installed_script_is_read_from_the_fetched_entry_branch(self):
         text = section_of(RETROFIT, "Detection")
         self.assertIn('git -C "<target root>" fetch <remote> <entry branch>', text)
-        self.assertIn('ls-tree <remote>/<entry branch> -- "<lease script path>"', text)
+        self.assertIn('ls-tree FETCH_HEAD -- "<lease script path>"', text)
+        self.assertNotIn("ls-tree <remote>/<entry branch>", text)
         self.assertIn('git hash-object "<plugin>/templates/agent-lease.sh"', text)
 
     def test_the_skill_carries_the_items_into_the_manifest(self):
@@ -334,7 +335,16 @@ class MigrationTest(unittest.TestCase):
         self.assertRegex(section_of(MIGRATE, "3. Confirm"), r"(?m)^- Coordination: ")
         execute = section_of(MIGRATE, "4. Execute")
         self.assertIn("setup step 6", execute)
-        self.assertIn("git add <lease script path> # only an approved or replaced lease script", execute)
+        self.assertIn("git add <lease script path> # only when this run installed or replaced the script "
+                      "(its check passed)", execute)
+
+    def test_no_marker_means_neither_section_nor_script(self):
+        text = section_of(RETROFIT, "Detection")
+        self.assertIn("check that the contract as it will be written carries the `COORDINATION-SECTION` marker", text)
+        self.assertIn("Without the marker, install neither the section nor the script", text)
+        execute = section_of(MIGRATE, "4. Execute")
+        self.assertLess(execute.index("no marker means neither the section nor the script"),
+                        execute.index("With the marker, install the lease script"))
 
     def test_every_contract_only_pr_list_carries_the_lease_script(self):
         for path, count in ((SETUP, 1), (MIGRATE, 2), (RETROFIT, 1), (ROOT / "references/folder-projects.md", 1)):
