@@ -11,7 +11,7 @@ Words used below:
 - `simulated`: the session that wrote this record carried out some of a scenario's steps by hand in scratch repositories, following the shipped skill text. It shows what those commands do, not that a session takes them; this is weaker than the `simulated` tag of `tests/coordination-scenarios.md`, an agent session with supplied Linear and GitHub responses.
 - `not run`: nothing of the check was run. A precondition observed on the way is named and counts for nothing.
 
-The scenarios not run need someone with a scratch Linear project, GitHub access, and two agent sessions; the Codex rows also need a Codex session, and a row that needs more says so.
+The scenarios not run, except 55, need someone with a scratch Linear project, GitHub access, and two agent sessions. Scenario 55 needs harness-plugin's leases installed in a scratch clone and a session of each plugin, not Linear or GitHub. The Codex rows also need a Codex session, and a row that needs more says so.
 
 Environment of every check run here, on 2026-12-26: Claude Code 2.1.357 on macOS, in a linked git worktree; `/bin/bash` 3.2.57; Python 3.12.10; git 2.56.1.
 
@@ -40,7 +40,7 @@ Unit tests named by a scenario ran in the full suite (see "Release checks"). The
 
 | Scenario | Date | What was run by hand | Result |
 |---|---|---|---|
-| 45. Setup with coordination | 2026-12-26 | In a scratch repository: the contract template with stand-in values, the section template rendered with a merge grant and a `migrations` row, then setup step 6's install commands, `git add`, and commit | `simulated`, the file steps of the yes answer only. Seen: no `{{` and no marker left; the script executable, mode 100755, blob `f625a90`, byte-identical to the plugin's copy, committed with the contract. Not exercised: the questions of step 5f, the Linear provisioning, and the second repository answering no; they need a setup session and Linear |
+| 45. Setup with coordination | 2026-12-26 | In a scratch repository: the contract template with stand-in values, the section template rendered, then setup step 6's install commands, `git add`, and commit | `simulated`, the file steps of the yes answer only. Seen: no `{{` and no marker left; the script executable, mode 100755, blob `f625a90`, byte-identical to the plugin's copy, committed with the contract. Not exercised: the questions of step 5f, the Linear provisioning, and the second repository answering no; they need a setup session and Linear |
 | 46. Two coordinators | | nothing | `not run`. Needs two agent sessions and a Linear project |
 | 47. Dispatch | | nothing | `not run`. Needs Linear and worker sessions |
 | 48. Results | | nothing | `not run`. Every step needs GitHub, Linear, and a worker session |

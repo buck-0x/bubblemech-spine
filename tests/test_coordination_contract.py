@@ -41,18 +41,18 @@ ADDITIONS = [  # the four passages the lifecycle skill gained, word for word
     "issue as always, since the brief copies no acceptance criteria.",
     "When the contract has a `## Coordination` section, cut the branch from the brief's `Base` SHA when there is "
     "a brief, and before the step a \"Shared resources\" row names in its \"Take before\" cell, take that row's "
-    "lease as `references/coordination.md`, \"Shared resources and the lease\", describes; a refused take or a "
-    "script that cannot run stops only that step.",
+    "lease as `references/coordination.md`, \"Shared resources and the lease\", describes; a refused take or "
+    "no working lease stops only that step.",
     "When the contract has a `## Coordination` section, first check standing authority "
     "(`references/coordination.md`, \"Standing authority\"): the baseline, the contract's list, an `Authority:` "
     "line on the issue or its parent, and an existing answer in the comments. Stop only for what none of them "
-    "covers or for anything under \"What always stops for a person\". A held lease or a brief that is wrong is "
+    "covers, or for an action under \"What always stops for a person\" that no line in the contract's list names exactly. A held lease or a brief that is wrong is "
     "not a question for a person: it is `blocked` or `needs-context` in the result.",
     "When the contract has a `## Coordination` section, heartbeat each lease you hold immediately before the "
-    "effect it guards (the merge, the deploy command) and do not perform the effect on a refusal; release each "
+    "effect it guards (the merge, the deploy command) and perform the effect only when that heartbeat answers `ok`; release each "
     "lease when its row's \"Hold until\" is true and anything still held at finish. Under that section, merge your own PR only when "
     "a standing grant or your human partner's own word covers merging; otherwise stop at `PR ready`. Stopping at `PR ready` is not finish: keep a "
-    "lease whose \"Hold until\" is not yet true and list it under `Leases:` in the result. When you were started "
+    "lease whose \"Hold until\" is not yet true and list it under `Leases:` in the result, or, with no brief, name it in your report. When you were started "
     "with a task brief, end your last message with the result block of `references/coordination.md`, "
     "\"The result\".",
 ]

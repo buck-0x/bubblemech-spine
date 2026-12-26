@@ -198,14 +198,14 @@ Anyone with write access to the repository can read the secret through a workflo
 Use this when several agent sessions work one repository at once. It is opt-in: setup asks, defaulting to no, and migration offers it to a repository already configured. Opting in writes a `## Coordination` section in the tracker contract and installs the lease script, `scripts/agent-lease.sh` by default. The section applies to every session in that repository, with or without a coordinator:
 
 - **Standing authority:** the grants you record, so a session does not ask again for what you already allowed. Some actions, such as a deployment, still ask unless the contract's `### Standing authority` list names the exact action and target; an `Authority:` line on an issue never covers them.
-- **Shared resources:** things only one session may use at a time, such as migration numbering or a staging target. A session takes a lease before it touches one.
+- **Shared resources:** things only one session may use at a time, such as migration numbering or a staging target. A session takes a lease before it touches one. A lease whose "Hold until" is a merge protects only when a session merges the pull request, because the session checks its lease immediately before merging. A pull request merged by hand, by auto-merge or by a merge queue is not checked: look at the entry branch for a clash first, or give the merge grant.
 - **Local resources:** your rule for ports, database names, and the like, so that two worktrees do not collide.
 
 Run `$bubblemech-spine:coordinate-sessions` in Codex or `/coordinate-sessions` in Claude Code to have one session brief a worker per ready issue and check what comes back. Without the section it stops with one line, and other sessions behave as before. `references/coordination.md` has the rules.
 
 ### Releasing a stuck lease
 
-A lease nobody heartbeats runs out by itself at its TTL. To clear one sooner, list the leases, find the session that holds the stuck one, and make sure it is no longer working and that the work the lease guards (a deploy, a merge) is not still in progress: the row's "Hold until" cell says when release is safe. Releasing a lease too early lets a second session use the resource. Then release it:
+A lease nobody heartbeats runs out by itself at its TTL. To clear one sooner, list the leases, find the session that holds the stuck one, and make sure it is no longer working and that the work the lease guards (a deploy, a merge) is not still in progress: the "Hold until" cell of that resource's row in the section's "Shared resources" table says when release is safe. Releasing a lease too early lets a second session use the resource. Then release it:
 
 ```bash
 "<target root>/<lease script>" -C "<target root>" list

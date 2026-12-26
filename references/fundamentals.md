@@ -88,7 +88,7 @@ Verify the applicable branch rules before calling serialization active; an insta
 
 ## Coordination
 
-A `## Coordination` section in the tracker contract turns three rules on for every session in that repository: standing authority is read before any question, each declared shared resource is used only under a lease, and each local resource value is derived from the issue number. `coordinate-sessions` adds one dispatcher on top and runs only on request.
+A `## Coordination` section in the tracker contract turns three rules on for every session in that repository: standing authority is read before any question, each declared shared resource is used only under a lease, and each local resource value is derived by the section's rule. `coordinate-sessions` adds one dispatcher on top and runs only on request.
 
 Nothing is enforced by a hook, and a missing lease stops only the step that needs the resource. Coordination adds no Linear state, label, or record. The procedures are in `references/coordination.md`. A contract without the section behaves as before.
 

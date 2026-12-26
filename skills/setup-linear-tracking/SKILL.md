@@ -149,6 +149,7 @@ python3 .github/scripts/status_action.py --render-workflow <plugin>/templates/st
 
 ```bash
 mkdir -p "<target root>/<folder of the lease script path>"
+# cp only when the path is free, or your human partner agreed to replace the file there
 cp "<plugin>/templates/agent-lease.sh" "<target root>/<lease script path>"
 chmod +x "<target root>/<lease script path>"
 git -C "<target root>" hash-object "<lease script path>"
