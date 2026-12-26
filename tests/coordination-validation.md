@@ -58,5 +58,5 @@ Run in the linked worktree against `origin/main`, the base the branch was cut fr
 
 - `python3 -m unittest discover -s tests`: 1060 tests, OK, 1 expected failure (the known gap above).
 - `git diff --check origin/main...HEAD`: no output, exit 0.
-- The four manifests (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`) parsed. Both plugin manifests and both version fields of `.claude-plugin/marketplace.json` read `0.15.0`; `.agents/plugins/marketplace.json` has no version field.
+- The four manifests (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`) parsed. Both plugin manifests and both version fields of `.claude-plugin/marketplace.json` read `0.16.0`; `.agents/plugins/marketplace.json` has no version field.
 - The packaging check of `tests/README.md` (a new task in each agent offering every skill, explicit invocation in both): `not run`. Needs an install in Codex and in Claude Code.

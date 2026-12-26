@@ -1,6 +1,6 @@
 {
   "name": "bubblemech-spine",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Track agent work in Linear with lifecycle, setup, migration, settings validation, project spine, and session coordination skills for Codex and Claude Code.",
   "author": {
     "name": "Brad Weiers"
