@@ -2,6 +2,18 @@
 
 Notable changes to BubbleMech Spine. Versions follow the `version` field in the plugin manifests; each version lists what reached `main` after the previous version change, up to and including the change that set it. Releases before the rename were published as `linear-tracking`.
 
+## 0.15.0 (2026-12-26)
+
+- New skill `coordinate-sessions`: one coordinator per clone selects the issues, briefs a worker session for each, checks every result against GitHub and Linear, and reports. It runs only when you ask for it. ([#29](https://github.com/buck-0x/bubblemech-spine/issues/29))
+- A contract can opt in with a `## Coordination` section. With it every session, dispatched or not, follows three rules: standing authority is read before anything is asked, a declared shared resource is leased before it is used, and local resources are derived by the section's rule.
+- The leases are taken with `templates/agent-lease.sh`, `lease.sh` from `buck-0x/harness-plugin` copied byte for byte. It is installed in the consuming repository only with the section.
+- `setup-linear-tracking` gains step 5f, which offers the section; the default is no.
+- `migrate-linear-tracking` proposes the section's marker, the section with the script as one opt-in defaulting to no, and a replacement for an installed script that differs from the plugin's. It reports a repository's own coordinator and never writes over it.
+- `validate-linear-settings` gains two local rows: the section parses, and the installed script equals the plugin's. Both read `N/A` without the section.
+- Known limit: on a record that names another lease, the script's `list` prints it under the name it carries and exits 0 instead of reporting `error`. Every operation that grants or guards an effect still fails closed, and sessions never conclude from `list` that a resource is free.
+- No live Linear, Codex, or multi-session check has been run for this release; `tests/coordination-validation.md` records what was and was not run.
+- An installed contract needs no change. A repository opts in through setup or migration.
+
 ## 0.14.0 (2026-12-21)
 
 - One rule now says which copy of the GraphQL reference a session reads, stated once at the top of `references/graphql.md`: a session with the plugin reads the plugin's copy in every repository it works on, target repositories included, and the installed `docs/agents/linear-graphql.md` is a generated file for sessions without the plugin. Before, `linear-tracking` and `references/target-repo.md` read the target's installed copy, `orient-spine` read the repository's copy and fell back to the plugin's, and each listed what an older copy lacked. ([#44](https://github.com/buck-0x/bubblemech-spine/pull/44))
