@@ -19,7 +19,7 @@
 
 ## Global Constraints
 
-- **Checked against** `origin/main` at `55c33e1` (plugin 0.14.0). Line numbers below are from that commit; re-read each cited line before editing it.
+- **Checked against** `origin/main` at `4ba88a3` (plugin 0.14.0). Line numbers below are from `55c33e1`; `4ba88a3` added the spec freeze check and shifted lines in the setup and migration skills, the guide, and `tests/README.md`, so find each cited place by its text and re-read it before editing.
 - **The lease script is copied, never edited.** Source: `buck-0x/harness-plugin` at merge commit `d5a7e32`, path `skills/harness-scaffold/assets/harness-skeleton/hooks/scripts/lease.sh`, git blob `f625a90ebe88716e5e4321ff5bd9773906af589f`. The copy is `templates/agent-lease.sh`, mode 755. A test fails if its blob id differs.
 - **Python 3.10 or later, standard library only.** CI runs the suite on 3.10 and 3.13 on Ubuntu; the lease tests must also pass under macOS `/bin/bash` 3.2.
 - **No em dash** in any file this plan writes; use a colon or a semicolon. The `UNVERIFIED` and `N/A` literals that already carry one are not touched.
@@ -603,7 +603,7 @@ class MigrationTest(unittest.TestCase):
     def test_the_four_items(self):
         text = (ROOT / "references/migrate-retrofit.md").read_text()
         for phrase in ("COORDINATION-SECTION", "both or neither", "defaulting to no",
-                       "git ls-files 'SKILL.md' '*/SKILL.md'", "docs/agents/coordination-*.md",
+                       "ls-files 'SKILL.md' '*/SKILL.md'", "docs/agents/coordination-*.md",
                        "never rewrites or deletes", "adds no `SYNC-TODO`"):
             self.assertIn(phrase, text)
     def test_the_skill_carries_the_items_into_the_manifest(self):
@@ -639,7 +639,7 @@ A hand-rolled adapter gets the `COORDINATION-SECTION` marker through the merge s
 
 - [ ] **Step 5: Extend the migration skill**
 
-- Inventory: a paragraph "**Coordination, every lane.**" that reads the retrofit reference's Coordination item and adds its lines to the manifest.
+- Inventory: a paragraph "**Coordination, every lane.**", beside the spec freeze check's, that reads the retrofit reference's Coordination item, adds its lines to the manifest, and says the opt-in asks the questions of setup step 5f.
 - Execute step 2: the approved section and script are written with the adapter; the `git add` block gains `git add <lease script path> # only an approved or replaced lease script`.
 
 - [ ] **Step 6: Add the validation rows and the scenario**
@@ -666,7 +666,7 @@ git commit -m "Migration offers coordination; validation checks the section and 
 
 **Files:**
 - Create: `tests/coordination-scenarios.md`
-- Modify: `README.md` (Quick start table near line 59, Skills list near line 78, "What it changes" at line 80, the guide row at line 104), `docs/guide.md` (Repository layout at line 5; a new `## Coordinating sessions` before "Escalation path", line 187), `tests/README.md` (after line 109), `CONTRIBUTING.md` (the table at line 16 and "Making a change"), the three manifests' description strings, `docs/specs/2026-12-11-session-coordination-design.md` ("Deviations" only)
+- Modify: `README.md` (Quick start table near line 59, Skills list near line 78, "What it changes" at line 80, the guide row at line 104), `docs/guide.md` (Repository layout at line 5; a new `## Coordinating sessions` before "Escalation path", line 187), `tests/README.md` (after the last scenario), `tests/test_target_repo_contract.py`, `CONTRIBUTING.md` (the table at line 16 and "Making a change"), the three manifests' description strings, `docs/specs/2026-12-11-session-coordination-design.md` ("Deviations" only)
 - Test: `tests/test_coordination_contract.py`
 
 - [ ] **Step 1: Add the failing test**
@@ -682,9 +682,9 @@ class DocsTest(unittest.TestCase):
         text = section_of(ROOT / "docs/guide.md", "Coordinating sessions")
         for phrase in ("release resource:", "agent-leases", "cancel superseded runs", "harness-plugin", "one clone on one machine"):
             self.assertIn(phrase, text)
-    def test_scenarios_44_to_54_are_listed(self):
+    def test_scenarios_45_to_55_are_listed(self):
         text = (ROOT / "tests/README.md").read_text()
-        self.assertEqual(re.findall(r"(?m)^(4[4-9]|5[0-4])\. ", text), [str(n) for n in range(44, 55)])
+        self.assertEqual(re.findall(r"(?m)^(4[5-9]|5[0-5])\. ", text), [str(n) for n in range(45, 56)])
     def test_fixed_strings_are_spelled_one_way_everywhere(self):
         # in every file this plan creates or modifies: no "lease-held", "needs context", "done with concerns",
         # "PR-ready", "coordinate-session " (singular), or "Co-ordination"
@@ -697,16 +697,16 @@ class DocsTest(unittest.TestCase):
 - **README:** a Quick start row "Coordinate several sessions | `/coordinate-sessions` | `$bubblemech-spine:coordinate-sessions`"; a Skills bullet in the list's form; under "What it changes", that an opted-in repository gains the `## Coordination` section and `scripts/agent-lease.sh`, and nothing otherwise; "session coordination" in the guide row.
 - **Guide, `## Coordinating sessions`:** what the section turns on and that it is opt-in; how to release a stuck lease by hand (`"<lease script>" list`, then `"<lease script>" release resource:<name> <holder>` with the holder `list` shows), and that the leases live in `agent-leases` under the git common directory; the two CI practices as advice the plugin installs nothing for (cancel superseded runs per PR; name databases and ports per run); repositories that also use harness-plugin (one lease directory, both see each other's leases, a harness role session goes through harness-plugin's own script); the limit: a lease covers one clone on one machine, so cloud sessions and other clones are not seen; what to do when a sandbox refuses the script (allow writes under the repository's git common directory, or tell the session it is the only one).
 - **Guide, Repository layout:** the new files.
-- **`tests/README.md`:** a heading "Session coordination acceptance:" and the spec's eleven scenarios, renumbered 44 to 54 in the spec's order, each tagged as the neighbouring lists are; the packaging sentence already updated in Task 5.
+- **`tests/README.md`:** a heading "Session coordination acceptance:" and the spec's eleven scenarios, renumbered 45 to 55 in the spec's order, each tagged as the neighbouring lists are; the packaging sentence already updated in Task 5. `tests/test_target_repo_contract.py` asserts the scenario numbers are `range(1, 45)`: change it to `range(1, 56)`.
 - **`tests/coordination-scenarios.md`:** the same eleven, expanded into steps and expected observations, tagged `unit`, `simulated`, or `live`, in the form of `tests/cross-repo-scenarios.md`.
 - **CONTRIBUTING:** `templates/agent-lease.sh` is upstream's file, copied by blob id and pinned by a test; a change to it is a new copy from a named harness-plugin commit, never an edit.
 - **Manifests:** "session coordination" added to each description's list of skills.
-- **Spec, "Deviations":** replace "None recorded; implementation has not started." with two bullets: the acceptance scenarios are numbered 44 to 54, because 41 to 43 were taken on `main` after the draft; and migration proposes the marker through the contract upgrade map (issue 25's resolution), with the script comparing nothing inside an installed section. Touch nothing else in the spec.
+- **Spec, "Deviations":** replace "None recorded; implementation has not started." with two bullets: the acceptance scenarios are numbered 45 to 55, because 41 to 44 were taken on `main` after the draft; and migration proposes the marker through the contract upgrade map (issue 25's resolution), with the script comparing nothing inside an installed section. Touch nothing else in the spec.
 
 - [ ] **Step 4: Run the tests; commit**
 
 ```bash
-git add README.md docs/guide.md tests/README.md tests/coordination-scenarios.md CONTRIBUTING.md .claude-plugin .codex-plugin docs/specs/2026-12-11-session-coordination-design.md tests/test_coordination_contract.py
+git add README.md docs/guide.md tests/README.md tests/test_target_repo_contract.py tests/coordination-scenarios.md CONTRIBUTING.md .claude-plugin .codex-plugin docs/specs/2026-12-11-session-coordination-design.md tests/test_coordination_contract.py
 git commit -m "Document session coordination and list its scenarios (#29)"
 ```
 
@@ -720,7 +720,7 @@ git commit -m "Document session coordination and list its scenarios (#29)"
 
 - [ ] **Step 1: Run what this environment can and record it**
 
-`tests/coordination-validation.md`, in the form of `tests/cross-repo-validation.md`: one row per "Open before building" item and per scenario 44 to 54, with the date, the agent and version, what was run, and the result. Record separately what was simulated and what was live. For this plan's executor in Claude Code:
+`tests/coordination-validation.md`, in the form of `tests/cross-repo-validation.md`: one row per "Open before building" item and per scenario 45 to 55, with the date, the agent and version, what was run, and the result. Record separately what was simulated and what was live. For this plan's executor in Claude Code:
 
 | Item | Run here | How |
 |---|---|---|
@@ -730,9 +730,9 @@ git commit -m "Document session coordination and list its scenarios (#29)"
 | 4, Claude Code half | yes | record which mechanisms started a worker in its own worktree and returned its last message |
 | 5, the upstream gate | no | needs a scratch repository with harness-plugin; its gate is changing in its draft PR 5; record as not run and name the harness-plugin commit it should be run against |
 | 6, git housekeeping | yes | `test_git_housekeeping_leaves_the_directory` |
-| Scenarios 44, 47, 49, 50 | simulated | a scratch repository and the scenario file's steps, without a live Linear project where the step allows it |
-| Scenarios 42, 43, 45, 46, 48 | live only | need a scratch Linear project and several sessions; record what was and was not run |
-| Scenario 54 | no | needs harness-plugin's leases installed in a scratch clone |
+| Scenarios 45, 48, 51, 53, 54 | simulated | a scratch repository and the scenario file's steps, without a live Linear project where the step allows it |
+| Scenarios 46, 47, 49, 50, 52 | live only | need a scratch Linear project and several sessions; record what was and was not run |
+| Scenario 55 | no | needs harness-plugin's leases installed in a scratch clone |
 
 Never mark a row passed that was not run. A row not run says who can run it and what it needs.
 
