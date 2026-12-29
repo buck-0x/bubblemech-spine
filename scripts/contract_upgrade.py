@@ -871,7 +871,23 @@ def _offsets(sections: list[Section]) -> dict[int, int]:
 def _tree(t: Templates, top: str) -> list[Section]:
     """The template sections a path starting at top is compared against, as differences reads them."""
     marker = next((k for k, v in SECTION_MARKERS.items() if v == top), None)
-    return parse({"WAYFINDING-SECTION": t.wayfinding, "SPINE-SECTION": t.spine}[marker] if marker else t.contract)
+    bodies = {"WAYFINDING-SECTION": t.wayfinding, "SPINE-SECTION": t.spine}
+    if marker and marker not in bodies:   # Coordination: every line is the repository's own, so nothing inside it is compared
+        raise ValueError(f"no template is compared inside the {top!r} section")
+    return parse(bodies[marker] if marker else t.contract)
+
+
+def _end(at: dict[int, int], section: Section) -> int:
+    """Where a section's own text ends: before the section markers that trail it, which the parser files under it."""
+    last = section
+    while last.items and isinstance(last.items[-1], Section):
+        last = last.items[-1]
+    where = at[id(section)] + len(section.raw)
+    for item in reversed(last.items):
+        if not (item.kind == "marker" and item.label in SECTION_MARKERS):
+            break
+        where = at[id(item)]
+    return where
 
 
 def _at(sections: list[Section], names: list[str]) -> tuple[list[Section], Section | None]:
@@ -943,16 +959,25 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
                 where = at[id(nxt)]
             else:   # else at the end of its parent: the file, or the "##" section of a "###"
                 parent = _at(mine, names[:-1])[1] if len(names) > 1 else None
-                where = at[id(parent)] + len(parent.raw) if parent else len(installed)
-        else:   # an absent block: after the installed partner of the nearest earlier template block that has one
+                where = _end(at, parent) if parent else len(installed)
+                if where < len(installed):   # a marker follows: the template's last subsection ends without a blank line
+                    new = _text(new) + nl
+        else:   # an absent block: after the installed partner of the nearest earlier template block that has one,
+            # or after the installed section that stands for an earlier marker
             items = [b for b in tsec.items if isinstance(b, Block) and b.text]
             tb, ib = _blocks(tsec), _blocks(isec)
             partner = {j: ib[k] for k, j in _partners(m, d.section, tb, ib).items()}
             where = at[id(isec)] + (len(isec.head.raw) if isec.head else 0)
             unit = items[next(n for n, b in enumerate(items) if b.raw == d.template)]
             for b in reversed(items[:items.index(unit)]):
-                anchor = (markers.get(b.label) if b.kind == "marker" and b.label in SECTION_MARKERS
-                          else partner.get(next(n for n, x in enumerate(tb) if x is b)))
+                if b.kind == "marker" and b.label in SECTION_MARKERS:
+                    anchor = markers.get(b.label)
+                    stands = next((s for s in mine if s.name == SECTION_MARKERS[b.label]), None)
+                    if anchor is None and stands is not None:
+                        where = _end(at, stands)
+                        break
+                else:
+                    anchor = partner.get(next(n for n, x in enumerate(tb) if x is b))
                 if anchor is not None:
                     where = at[id(anchor)] + len(anchor.raw)
                     break

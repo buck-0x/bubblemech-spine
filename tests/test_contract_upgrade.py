@@ -673,6 +673,38 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(out, CURRENT)
         self.assertEqual(cu.differences(out), [])
 
+    def test_an_absent_marker_lands_after_the_installed_section_before_it(self):   # issue 49
+        spine, wayfinding = SPINE.read_text(), WAYFINDING.read_text()
+        for name, whole, line in (
+                ("spine installed", with_sections(CURRENT, spine=spine), COORDINATION_LINE),
+                ("both installed", with_sections(CURRENT, spine, wayfinding), COORDINATION_LINE),
+                ("wayfinding installed", with_sections(CURRENT, wayfinding=wayfinding),
+                 next(l for l in CURRENT.splitlines() if l.startswith("<!-- SPINE-SECTION")))):
+            with self.subTest(name):
+                bare = whole.replace(line + "\n\n", "")
+                self.assertNotEqual(bare, whole)
+                (only,) = cu.differences(bare)
+                out = cu.apply_ids(bare, [only.id]).text
+                self.assertEqual(out, whole)
+                self.assertEqual(cu.differences(out), [])
+
+    def test_a_missing_last_subsection_lands_before_the_markers_after_it(self):   # issue 49
+        whole = with_sections(CURRENT, wayfinding=WAYFINDING.read_text())
+        last = "### " + WAYFINDING.read_text().split("\n### ")[-1]
+        bare = whole.replace(last + "\n", "")
+        self.assertNotEqual(bare, whole)
+        (only,) = cu.differences(bare)
+        out = cu.apply_ids(bare, [only.id]).text
+        self.assertEqual(out, whole)
+        self.assertEqual(cu.differences(out), [])
+
+    def test_no_template_tree_inside_coordination(self):   # issue 49
+        with self.assertRaisesRegex(ValueError, "Coordination"):
+            cu._tree(cu.Templates.current(), "Coordination")
+        for name in cu.SECTION_MARKERS.values():
+            if name != "Coordination":
+                self.assertTrue(cu._tree(cu.Templates.current(), name))
+
     def test_applying_leaves_an_installed_coordination_section_alone(self):
         for version in RENDERED:
             with self.subTest(version):
