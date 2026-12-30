@@ -688,6 +688,17 @@ class ApplyTest(unittest.TestCase):
                 self.assertEqual(out, whole)
                 self.assertEqual(cu.differences(out), [])
 
+    def test_a_section_kept_earlier_in_the_file_does_not_draw_the_marker(self):   # issue 49
+        spine_line = next(l for l in CURRENT.splitlines() if l.startswith("<!-- SPINE-SECTION"))
+        early = CURRENT.replace(spine_line + "\n\n", "").replace(
+            "## Triage labels", "## Spine\n\nOur own spine notes.\n\n## Triage labels", 1)
+        bare = early.replace(COORDINATION_LINE + "\n\n", "")
+        self.assertNotEqual(bare, early)
+        (only,) = cu.differences(bare)
+        out = cu.apply_ids(bare, [only.id]).text
+        self.assertEqual(out, early)   # after the Wayfinding marker, inside its own section
+        self.assertEqual(cu.differences(out), [])
+
     def test_a_missing_last_subsection_lands_before_the_markers_after_it(self):   # issue 49
         whole = with_sections(CURRENT, wayfinding=WAYFINDING.read_text())
         last = "### " + WAYFINDING.read_text().split("\n### ")[-1]

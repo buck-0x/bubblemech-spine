@@ -973,7 +973,7 @@ def apply_ids(installed: str, ids: Sequence[str], **kwargs) -> Applied:
                 if b.kind == "marker" and b.label in SECTION_MARKERS:
                     anchor = markers.get(b.label)
                     stands = next((s for s in mine if s.name == SECTION_MARKERS[b.label]), None)
-                    if anchor is None and stands is not None:
+                    if anchor is None and stands is not None and at[id(stands)] > at[id(isec)]:   # one kept earlier draws nothing
                         where = _end(at, stands)
                         break
                 else:
